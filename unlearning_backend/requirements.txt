@@ -1,0 +1,6 @@
+flask>=3.0
+numpy>=1.24
+pytest>=7.0
+# 실제 데이터셋(CIFAR-10/SVHN) 사용 시 필요. 설치하지 않으면 synthetic 모드로 동작합니다.
+# torch
+# torchvision
