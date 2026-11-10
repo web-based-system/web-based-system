@@ -1,6 +1,10 @@
 venv/
-
 .venv/
 __pycache__/
 *.pyc
 .DS_Store
+backend_api/data/
+backend_api/instance/
+/artifacts/
+/.test-tmp/
+/.pytest_cache/

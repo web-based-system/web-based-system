@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "mock",
+  "operation": "unlearn",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "split_id": "split_demo_001",
+  "deletion_request_id": "del_demo_s1",
+  "seed": 21,
+  "scenario": "S1",
+  "history": "early",
+  "model_variant": "B1",
+  "method": "M1",
+  "base_model_id": "model_demo_base",
+  "original_model_id": "model_demo_original_early",
+  "reference_model_id": "model_demo_reference_early",
+  "memory_bank_id": "bank_demo_full",
+  "comparison_group_id": "cmp_demo_001",
+  "method_params": {},
+  "evaluation": {
+    "reference_policy": "paired_original",
+    "extra_reference_policies": [],
+    "prediction_types": [
+      "model",
+      "knn",
+      "combined"
+    ]
+  }
+}

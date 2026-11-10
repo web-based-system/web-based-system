@@ -1,0 +1,163 @@
+{
+  "checked_at_utc": "2026-11-10T16:03:50.715443+00:00",
+  "scope": "saved_public_baseline_evidence_only",
+  "evidence_path_base": "--handoff (default artifacts/b_step1_public_baseline)",
+  "retrained_in_this_session": false,
+  "checks": [
+    {
+      "name": "sha256:START_HERE.md",
+      "status": "PASS",
+      "evidence": "START_HERE.md"
+    },
+    {
+      "name": "sha256:evidence/cifar_net.pt",
+      "status": "PASS",
+      "evidence": "evidence/cifar_net.pt"
+    },
+    {
+      "name": "sha256:evidence/project6_B_step1(1).zip",
+      "status": "PASS",
+      "evidence": "evidence/project6_B_step1(1).zip"
+    },
+    {
+      "name": "sha256:evidence/public_baseline_metrics.csv",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    },
+    {
+      "name": "sha256:evidence/unlearning_environment.json",
+      "status": "PASS",
+      "evidence": "evidence/unlearning_environment.json"
+    },
+    {
+      "name": "sha256:notebooks/B_step1_cnn.ipynb",
+      "status": "PASS",
+      "evidence": "notebooks/B_step1_cnn.ipynb"
+    },
+    {
+      "name": "sha256:notebooks/B_step1_unlearning.ipynb",
+      "status": "PASS",
+      "evidence": "notebooks/B_step1_unlearning.ipynb"
+    },
+    {
+      "name": "sha256:reference/Project 6.pdf",
+      "status": "PASS",
+      "evidence": "reference/Project 6.pdf"
+    },
+    {
+      "name": "sha256:reference/팀 공통개발 규격_v1.1.pdf",
+      "status": "PASS",
+      "evidence": "reference/팀 공통개발 규격_v1.1.pdf"
+    },
+    {
+      "name": "nested_copy:metrics.csv",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    },
+    {
+      "name": "nested_copy:environment.json",
+      "status": "PASS",
+      "evidence": "evidence/unlearning_environment.json"
+    },
+    {
+      "name": "upstream_commit",
+      "status": "PASS",
+      "evidence": "evidence/project6_B_step1(1).zip::upstream/.git/refs/heads/main"
+    },
+    {
+      "name": "starting_kit_license",
+      "status": "PASS",
+      "evidence": "ml/provenance/starting-kit/LICENSE"
+    },
+    {
+      "name": "finetuned_checkpoint_hash",
+      "status": "PASS",
+      "evidence": "evidence/project6_B_step1(1).zip::unlearned_resnet18.pth"
+    },
+    {
+      "name": "cnn_recorded_accuracy",
+      "status": "PASS",
+      "evidence": "notebooks/B_step1_cnn.ipynb outputs"
+    },
+    {
+      "name": "baseline_record_count",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    },
+    {
+      "name": "baseline_metrics:original",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    },
+    {
+      "name": "baseline_metrics:finetuned",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    },
+    {
+      "name": "baseline_metrics:public_retrained",
+      "status": "PASS",
+      "evidence": "evidence/public_baseline_metrics.csv"
+    }
+  ],
+  "passed": 19,
+  "failed": 0,
+  "saved_metrics": [
+    {
+      "model": "original",
+      "test_accuracy": "0.8834",
+      "mia_attack_accuracy": "0.5778",
+      "unlearning_seconds": ""
+    },
+    {
+      "model": "finetuned",
+      "test_accuracy": "0.835",
+      "mia_attack_accuracy": "0.5158",
+      "unlearning_seconds": "68.58091023700035"
+    },
+    {
+      "model": "public_retrained",
+      "test_accuracy": "0.8796",
+      "mia_attack_accuracy": "0.4992000000000001",
+      "unlearning_seconds": ""
+    }
+  ],
+  "environment": {
+    "source_url": "https://github.com/unlearning-challenge/starting-kit",
+    "source_commit": "901e784c4243eee541a5748a075d132c1724f5ed",
+    "seed": 42,
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "torchvision": "0.26.0+cu130",
+    "numpy": "2.4.6",
+    "sklearn": "1.6.1",
+    "gpu": "Tesla T4"
+  },
+  "nested_artifacts": [
+    {
+      "path": "evidence/project6_B_step1(1).zip::upstream/LICENSE",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "evidence/project6_B_step1(1).zip::upstream/README.md",
+      "bytes": 1303,
+      "sha256": "f62cd040d43a66d40ae955439cba3c8181a6e0e66bc8b7d673ba6a090e70fc60"
+    },
+    {
+      "path": "evidence/project6_B_step1(1).zip::upstream/unlearning-CIFAR10.ipynb",
+      "bytes": 784714,
+      "sha256": "fb35f896ef365dc37e9ed4c9e222d1e67a8b75de6bceaf6ea5dc40a9f5ca6f23"
+    },
+    {
+      "path": "evidence/project6_B_step1(1).zip::unlearned_resnet18.pth",
+      "bytes": 44807179,
+      "sha256": "33dddc4c7f7f82e2324878d7aca938363fab2a9f45d569cdc17c81933d50520a"
+    }
+  ],
+  "limitations": [
+    "Historical CNN source commit unknown",
+    "No fresh training or checkpoint inference performed",
+    "MIA metric is attack accuracy, not ROC-AUC"
+  ]
+}

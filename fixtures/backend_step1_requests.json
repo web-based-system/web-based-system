@@ -1,0 +1,18 @@
+{
+  "run_mode": "mock",
+  "backend_base_commit": "769292d",
+  "dataset_ids": ["cifar10", "svhn"],
+  "dataset_version": "v1",
+  "seeds": [21, 42],
+  "scenarios": ["S1", "S2"],
+  "target_class": 3,
+  "routes": {
+    "datasets": "/api/datasets/",
+    "summary": "/api/datasets/{dataset_id}/summary",
+    "generate_split": "/api/splits/generate",
+    "split": "/api/splits/{id}",
+    "create_deletion": "/api/deletion-requests/",
+    "deletion": "/api/deletion-requests/{id}"
+  },
+  "notes": "Numeric split/deletion IDs come from live responses. Predictions/history/unlearn APIs are absent in this main. Labels are injected by the test runner, never downloaded."
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "mock",
+  "experiment_id": "exp_demo_before",
+  "model_id": "model_demo_original_early",
+  "history": "early",
+  "schedule_id": "schedule_demo_early",
+  "items": [
+    {
+      "step": 0,
+      "phase": "additional_training",
+      "checkpoint_id": "ckpt_demo_original_0",
+      "loss": null,
+      "accuracy": null,
+      "prediction_gap": null,
+      "status": "pending"
+    },
+    {
+      "step": 40,
+      "phase": "additional_training",
+      "checkpoint_id": "ckpt_demo_original_40",
+      "loss": null,
+      "accuracy": null,
+      "prediction_gap": null,
+      "status": "pending"
+    },
+    {
+      "step": 100,
+      "phase": "additional_training",
+      "checkpoint_id": "ckpt_demo_original_100",
+      "loss": null,
+      "accuracy": null,
+      "prediction_gap": null,
+      "status": "pending"
+    },
+    {
+      "step": 160,
+      "phase": "additional_training",
+      "checkpoint_id": "ckpt_demo_original_160",
+      "loss": null,
+      "accuracy": null,
+      "prediction_gap": null,
+      "status": "pending"
+    },
+    {
+      "step": 200,
+      "phase": "additional_training",
+      "checkpoint_id": "ckpt_demo_original_200",
+      "loss": null,
+      "accuracy": null,
+      "prediction_gap": null,
+      "status": "pending"
+    }
+  ]
+}

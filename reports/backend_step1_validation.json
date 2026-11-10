@@ -1,0 +1,598 @@
+{
+  "checked_at_utc": "2026-11-10T16:03:51.627570+00:00",
+  "backend_base_commit": "769292d",
+  "run_mode": "mock",
+  "label_source": "synthetic arrays injected only in this process",
+  "downloaded_data": false,
+  "retrained_model": false,
+  "checks": [
+    {
+      "name": "init-db CLI creates fresh tables",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/datasets/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "required datasets are listed",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/datasets/cifar10/summary status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "cifar10 synthetic summary",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "cifar10 split counts",
+      "status": "PASS"
+    },
+    {
+      "name": "cifar10 no split overlap",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/splits/1 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "split GET agrees with creation",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential split re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "same seed re-generates selection",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/1 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/2 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "cifar10 split counts",
+      "status": "PASS"
+    },
+    {
+      "name": "cifar10 no split overlap",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/splits/2 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "split GET agrees with creation",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential split re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "same seed re-generates selection",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/3 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/4 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/datasets/svhn/summary status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "svhn synthetic summary",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "svhn split counts",
+      "status": "PASS"
+    },
+    {
+      "name": "svhn no split overlap",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/splits/3 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "split GET agrees with creation",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential split re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "same seed re-generates selection",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/5 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/6 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "svhn split counts",
+      "status": "PASS"
+    },
+    {
+      "name": "svhn no split overlap",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/splits/4 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "split GET agrees with creation",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential split re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "same seed re-generates selection",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/7 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 201",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/deletion-requests/8 status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/deletion-requests/ status 200",
+      "status": "PASS"
+    },
+    {
+      "name": "sequential deletion re-use",
+      "status": "PASS"
+    },
+    {
+      "name": "B input matches deletion detail",
+      "status": "PASS"
+    },
+    {
+      "name": "B IDs uniquely preserve all source indices",
+      "status": "PASS"
+    },
+    {
+      "name": "Base/Episode counts",
+      "status": "PASS"
+    },
+    {
+      "name": "init-db preserves existing rows",
+      "status": "PASS"
+    },
+    {
+      "name": "four splits/eight requests preserved",
+      "status": "PASS"
+    },
+    {
+      "name": "GET /api/splits/99999 status 404",
+      "status": "PASS"
+    },
+    {
+      "name": "POST /api/splits/generate status 400",
+      "status": "PASS"
+    }
+  ],
+  "cases": [
+    {
+      "dataset_id": "cifar10",
+      "seed": 21,
+      "scenario": "S1",
+      "backend_split_id": 1,
+      "backend_deletion_request_id": 1,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "f94fb29fa4d00bc8c630f5817e709495f52c1a99a62f8eca36f3e1239e214a84",
+      "episode_sha256": "b9fe01b90e8723fbcb7cdab973a532c947c27141a9800ebb9777c204ceb89a21",
+      "first_b_input": {
+        "sample_id": "cifar10_v1_train_000001",
+        "backend_image_id": "cifar10-train-00001",
+        "dataset_id": "cifar10",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 1,
+        "label": 1,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 21,
+      "scenario": "S2",
+      "backend_split_id": 1,
+      "backend_deletion_request_id": 2,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "f94fb29fa4d00bc8c630f5817e709495f52c1a99a62f8eca36f3e1239e214a84",
+      "episode_sha256": "d931216cbe0982806520671f60884d8cef98b0163278aea0f939bc2c9808b8c1",
+      "first_b_input": {
+        "sample_id": "cifar10_v1_train_000001",
+        "backend_image_id": "cifar10-train-00001",
+        "dataset_id": "cifar10",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 1,
+        "label": 1,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 42,
+      "scenario": "S1",
+      "backend_split_id": 2,
+      "backend_deletion_request_id": 3,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "016406ffd6c4150254e38b0148a82755dc4b0e7dd888b9c8eb7a0198581a016f",
+      "episode_sha256": "8ff25dad5505efa731df3ad70c00b07c8fab69c9f633e4feab2501c68bbf237e",
+      "first_b_input": {
+        "sample_id": "cifar10_v1_train_000004",
+        "backend_image_id": "cifar10-train-00004",
+        "dataset_id": "cifar10",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 4,
+        "label": 4,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 42,
+      "scenario": "S2",
+      "backend_split_id": 2,
+      "backend_deletion_request_id": 4,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "016406ffd6c4150254e38b0148a82755dc4b0e7dd888b9c8eb7a0198581a016f",
+      "episode_sha256": "5903561af93f3eb7055f32ef4df06fb4e95e5eb0327fd46ffeeb52969b5648ad",
+      "first_b_input": {
+        "sample_id": "cifar10_v1_train_000004",
+        "backend_image_id": "cifar10-train-00004",
+        "dataset_id": "cifar10",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 4,
+        "label": 4,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 21,
+      "scenario": "S1",
+      "backend_split_id": 3,
+      "backend_deletion_request_id": 5,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "72c86595a657ecf1360f68abdb4d4d5c94e94774a4960eca7e49c646b4f25e65",
+      "episode_sha256": "e28a108fb4cac0b22913d4d875a4fd28db24f8bc682342dd0d1a0bb52d7033f9",
+      "first_b_input": {
+        "sample_id": "svhn_v1_train_000001",
+        "backend_image_id": "svhn-train-00001",
+        "dataset_id": "svhn",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 1,
+        "label": 1,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 21,
+      "scenario": "S2",
+      "backend_split_id": 3,
+      "backend_deletion_request_id": 6,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "72c86595a657ecf1360f68abdb4d4d5c94e94774a4960eca7e49c646b4f25e65",
+      "episode_sha256": "dfac733a1a449d76b2bff470a492e7ccc1d5193ccee77874bf10b6a8c65bd0e2",
+      "first_b_input": {
+        "sample_id": "svhn_v1_train_000001",
+        "backend_image_id": "svhn-train-00001",
+        "dataset_id": "svhn",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 1,
+        "label": 1,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 42,
+      "scenario": "S1",
+      "backend_split_id": 4,
+      "backend_deletion_request_id": 7,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "99bb4c163771929a790c770a77d1ac66e66229d58d27a8e2c483eadc1a9cd7f7",
+      "episode_sha256": "b52688da476d68c44f758cfee2b924c61bd76b04b2312ec808327372921437f9",
+      "first_b_input": {
+        "sample_id": "svhn_v1_train_000004",
+        "backend_image_id": "svhn-train-00004",
+        "dataset_id": "svhn",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 4,
+        "label": 4,
+        "role": "base"
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 42,
+      "scenario": "S2",
+      "backend_split_id": 4,
+      "backend_deletion_request_id": 8,
+      "base_count": 9500,
+      "episode_count": 500,
+      "manifest_sha256": "99bb4c163771929a790c770a77d1ac66e66229d58d27a8e2c483eadc1a9cd7f7",
+      "episode_sha256": "4cb69aa72879a025772a77e8697b7b8df42a22d9e66cc3bfeaafa3204e975f01",
+      "first_b_input": {
+        "sample_id": "svhn_v1_train_000004",
+        "backend_image_id": "svhn-train-00004",
+        "dataset_id": "svhn",
+        "dataset_version": "v1",
+        "source_split": "train",
+        "source_index": 4,
+        "label": 4,
+        "role": "base"
+      }
+    }
+  ],
+  "known_limits": [
+    "Not actual dataset verification",
+    "No prediction/history/model API in main",
+    "D UI and whole-team S1-10 remain unverified",
+    "Concurrent duplicate creation, cached artifact integrity, float-seed errors remain C follow-up"
+  ],
+  "status": "PASS",
+  "packages": {
+    "Flask": "3.1.3",
+    "flask-restx": "1.3.2",
+    "Flask-SQLAlchemy": "3.1.1",
+    "SQLAlchemy": "2.1.8",
+    "numpy": "2.3.5"
+  },
+  "source_sha256": {
+    "backend_api/app.py": "fd96e4dac825c0c7f20af13fcc1293579f562a45500207af714d0e4e703748ca",
+    "backend_api/datasets.py": "da9c01100e68b4ecf69a0f2b0e34dd6470d7d79e8b2955a11b5c82975c958eef",
+    "backend_api/deletions.py": "ea7e68c9da5d110de792bc1b2b541ca580b0a347a2e54a75e4b0d30e9a77a9a8",
+    "backend_api/splits.py": "e3ad4a4c1d98e3de19848281cb09653b6614f684a3171cf62b9546b8797ecdb9"
+  },
+  "passed": 99,
+  "failed": 0
+}

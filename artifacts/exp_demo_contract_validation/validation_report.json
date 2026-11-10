@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "run_mode": "mock",
   "scope": "B-local fixture contract proposal only; no team integration or research completion claim",
-  "checked_at_utc": "2026-11-09T14:56:57.259882Z",
+  "checked_at_utc": "2026-11-10T16:03:50.998454Z",
   "checks": [
     {
       "name": "all documents explicitly use mock schema 1.1",
@@ -60,6 +60,7 @@
   "status": "PASS",
   "fixture_sha256": {
     "b_local_inputs.json": "16c188daa5e366d7827be0721372f177a152b3a74f6977f382d0c55b0bc914e3",
+    "backend_step1_requests.json": "38b7c7d23b78311e9996aedad30c6a1952869192407db40fc2183f96f96a6b2a",
     "experiment_config.json": "a09385b224ea351ba1afc9d8244affa129f7c92b0754a0e030a10b0262fda193",
     "history.json": "cd76b3b63a29b5a3a42c679768d2660547221010295aa12ca81db0028bbe5955",
     "predictions_after_m1.json": "87a43ac8b92d6eeec6ca00ed65d2eb4faee517887a322e088646ac66501913ca",
@@ -69,7 +70,7 @@
     "tests_run": 23,
     "failures": 0,
     "errors": 0,
-    "output": ".......................\n----------------------------------------------------------------------\nRan 23 tests in 0.072s\n\nOK\n",
+    "output": ".......................\n----------------------------------------------------------------------\nRan 23 tests in 0.106s\n\nOK\n",
     "note": "Suite uses checked-in fixtures; --fixtures changes only the direct validation input."
   }
 }
