@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/pytorch/tutorials",
+  "commit": "9e8a306f78aaea3dfa867f9d7466f231f3a9c62f",
+  "selected_on": "2026-11-11",
+  "role": "New comparison reference; not the verified historical source",
+  "historical_source_commit": null,
+  "code_path": "beginner_source/blitz/cifar10_tutorial.py",
+  "code_git_blob": "1acc4bcf220e6eb7b7824e5a352da9d6adb8a365",
+  "license_git_blob": "338dffbfe74250782ba30466dc9f6a7aed0f3187",
+  "local_sha256": {
+    "cifar10_tutorial.py": "ccd6fe44e98f97b354fe153f4e22531b73ff565ff93cbce2ff351d704dd61222",
+    "LICENSE": "5703fcbe2d5dfcc48d486d26e4b9d2e48255c24602e1bd0270b60b8978116f86"
+  }
+}

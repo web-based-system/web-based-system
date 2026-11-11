@@ -1,10 +1,8 @@
 import csv
+import argparse
 import random
 from collections import Counter
 from pathlib import Path
-
-from torchvision.datasets import CIFAR10, SVHN
-
 
 # 같은 원본과 시드로 실행하면 같은 분할이 생성된다.
 SEED = 21
@@ -159,7 +157,10 @@ def validate_rows(rows):
             raise ValueError(f"{split}: 원본 출처가 잘못됐습니다.")
 
 
-def main():
+def main(seed=None):
+    seed = SEED if seed is None else seed
+    if type(seed) is not int or seed not in (21, 42):
+        raise ValueError("분할 시드는 정수 21 또는 42여야 합니다.")
     # 기존 분할을 실수로 바꾸지 않도록 덮어쓰기를 막는다.
     output_files = [
         DATA_DIR / "manifests" / "split_manifest.csv",
@@ -178,6 +179,8 @@ def main():
 
     # 이전 단계에서 다운로드한 공식 원본을 불러온다.
     # download=False이므로 원본이 없으면 오류가 발생한다.
+    from torchvision.datasets import CIFAR10, SVHN
+
     sources = {
         "cifar10": {
             "train": CIFAR10(
@@ -214,10 +217,10 @@ def main():
 
         # 분할 명단을 생성하고 같은 설정의 재생성 결과와 비교한다.
         rows = make_rows(
-            dataset_name, dataset_sources, labels, SEED
+            dataset_name, dataset_sources, labels, seed
         )
         repeated_rows = make_rows(
-            dataset_name, dataset_sources, labels, SEED
+            dataset_name, dataset_sources, labels, seed
         )
 
         if rows != repeated_rows:
@@ -301,7 +304,7 @@ def main():
         ["sample_id", "label"],
     )
 
-    print(f"\n사용한 시드: {SEED}")
+    print(f"\n사용한 시드: {seed}")
     print("분할 간 중복 ID: 0건")
     print("동일 시드 분할 재현: 통과")
     print(f"Holdout 이미지 저장: {len(input_rows):,}장")
@@ -309,4 +312,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="공식 이미지 분할을 seed 21 또는 42로 생성합니다.")
+    parser.add_argument("--seed", type=int, choices=(21, 42), default=SEED)
+    args = parser.parse_args()
+    main(seed=args.seed)

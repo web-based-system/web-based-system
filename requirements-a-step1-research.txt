@@ -1,0 +1,5 @@
+-r requirements-a-step1.txt
+# Install torch/torchvision as a compatible pair for the target CPU/CUDA environment.
+torch>=2.2
+torchvision>=0.17
+scipy>=1.11

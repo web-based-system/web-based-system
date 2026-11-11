@@ -1,0 +1,4 @@
+# Preserve archived evidence and upstream source bytes across platforms.
+artifacts/b_step1_public_baseline/** -text
+ml/provenance/** -text
+data_pipeline/contrib/aran/** -text
