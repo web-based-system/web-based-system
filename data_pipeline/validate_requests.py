@@ -6,7 +6,7 @@ from create_episode import select_episode
 
 
 # 기존 코드와 같은 데이터 경로를 사용한다.
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 
 

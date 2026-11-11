@@ -6,7 +6,7 @@ from torchvision.datasets import CIFAR10, SVHN
 
 
 # 앞서 사용한 데이터 경로를 그대로 사용한다.
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 

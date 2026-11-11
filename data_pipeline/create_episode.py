@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 # 앞서 생성한 데이터 경로를 그대로 사용한다.
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 
 TRAIN_PATH = DATA_DIR / "labeled" / "train_labels.csv"

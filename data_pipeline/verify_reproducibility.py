@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 
@@ -77,7 +77,7 @@ project_dir = Path(sys.argv[1])
 temporary_project = Path(sys.argv[2])
 module_name = sys.argv[3]
 
-sys.path.insert(0, str(project_dir))
+sys.path.insert(0, str(project_dir) / "data_pipeline")
 module = importlib.import_module(module_name)
 
 module.PROJECT_DIR = temporary_project
@@ -189,7 +189,7 @@ def main():
     )
 
     for module_name in modules:
-        path = PROJECT_DIR / f"{module_name}.py"
+        path = PROJECT_DIR / "data_pipeline" / f"{module_name}.py"
 
         if not path.is_file():
             raise FileNotFoundError(f"코드 파일이 없습니다: {path}")

@@ -10,7 +10,7 @@ from torchvision.datasets import CIFAR10, SVHN
 SEED = 21
 
 # 현재 코드 파일을 기준으로 명세서의 데이터 경로를 설정한다.
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 

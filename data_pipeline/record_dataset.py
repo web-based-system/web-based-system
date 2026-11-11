@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 # 기존 코드와 같은 데이터 경로를 사용한다.
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 
@@ -79,7 +79,7 @@ def main():
         "record_dataset.py",
     ]
     code_files = [
-        PROJECT_DIR / name
+        PROJECT_DIR / "data_pipeline" / name
         for name in code_names
     ]
 
