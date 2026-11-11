@@ -8,7 +8,7 @@
 
 원본은 [보관 폴더](../data_pipeline/contrib/aran/README.md)의 `ORIGINAL_SOURCE.zip`에 그대로 남긴다. `UPSTREAM.json`에서 원본 commit, ZIP 해시, 각 파일의 SHA-256과 Git blob SHA-1을 확인한다. import용 `split_dataset.py`는 torchvision import를 `main()` 안으로 옮기고 순수 선택 함수는 유지한다. 원본 대비 함수 AST와 선택 결과의 동등성은 최신 검증 보고서로 확인한다.
 
-작업 시작 기준의 로컬 A 코드는 `b4880ba` 위에 개발되어 있다. 최신 main에는 별도 C·D의 backend/frontend 변경이 있다. 이번 aran 선택기 연결이 그 C 변경의 병합·API·DB·프론트엔드 통합까지 수행했다는 뜻은 아니다. 파일 경로와 자원 ID는 실제 C 연결 때 다시 확인한다.
+작업 시작 기준의 로컬 A 코드는 `b4880ba` 위에 개발되어 있다. 최신 main에는 별도 C·D의 backend/frontend 변경이 있다. 최신 aran 4b27ea5에 포함된 backend/frontend와 A 모듈을 연결하고 합성 API 검증을 추가했다. 공식 데이터·실제 화면 상호작용과 자원 등록의 공동 검증은 별도로 확인한다.
 
 ## 원본과 공통 규격의 차이
 
@@ -32,7 +32,7 @@
 저장소 루트에서 A 개발용 의존성을 설치한 환경을 사용한다.
 
 ```console
-python -m pip install -r requirements-a-step1.txt
+python -m pip install -r backend/requirements-step1.txt
 python scripts/prepare_a_step1.py --config configs/a_step1_aran_mock.json --output artifacts/a_step1_aran_demo
 python scripts/validate_a_step1.py --bundle artifacts/a_step1_aran_demo
 python scripts/verify_a_step1_aran.py

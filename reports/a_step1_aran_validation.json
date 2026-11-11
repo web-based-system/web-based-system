@@ -1,5 +1,6 @@
 {
-  "base_commit": "70721a52e4cfa360a14eb04846ce0af9517f1fc2",
+  "api_interface_source": "18dd7ff",
+  "base_commit": "4b27ea539081e75bcb9ead66fb99ca08a38cd15d",
   "cases": [
     {
       "case": "cifar10_seed21_S1",
@@ -58,17 +59,18 @@
       "status": "PASS"
     }
   ],
-  "checked_at_utc": "2026-11-11T10:20:07.390619+00:00",
+  "checked_at_utc": "2026-11-11T10:30:31.514166+00:00",
   "downloaded_official_data": false,
   "exact_regeneration": "All 8 cases: bundle IDs, CSV/image hashes and source mapping files identical",
   "formal_data_status": "NOT_RUN",
-  "formatting_note": "Trailing blank lines removed after validation; Python ASTs and JSON values compared unchanged",
   "joint_team_status": "BLOCKED",
   "preserved_branch_head": "b4880ba80722786ee79280209211aa225cf575d0",
   "push_performed_by_validator": false,
   "python": "3.12.14",
   "run_mode": "mock",
   "source_sha256": {
+    "backend/app.py": "e622ee8e2bc3cf7747c8bfdb7406d27b719ed1eec777d308274188c227e9087f",
+    "backend/requirements-step1.txt": "d0154c3f4a8618d6a046be4c1948d8731fcb089b39e5cff52e5f53e1a0888a45",
     "configs/a_step1_aran_mock.json": "afb547dba97def4fb4c58bf47c51bcc13a313aa6e2285c5b1849f3f16f9ae5dc",
     "configs/a_step1_aran_research.json": "f72fd5c6b90f8346ea6e7529f348964fe94203f19eb0380874bceb777bc006a7",
     "configs/a_step1_existing_backend.example.json": "3c0fe5499a9a925b1e3f695f950d941fc14c2d5829a36a353d610081d6aa1cc7",
@@ -87,6 +89,8 @@
     "data_pipeline/contrib/aran_selector.py": "0fa861536b2af6cb56782b2f7945b7bf214eea5825d2e9a105cfced60776d087",
     "data_pipeline/contrib/demo_source.py": "3eacec0584821aab8a0959aec84ef2934e68a5e9f8d24e3579d0f0bf03fde589",
     "data_pipeline/create_episode.py": "9143a027fcea8642ecba512ab96f2e4b601f49390bcfd58dd060a362a22cb64c",
+    "data_pipeline/datasets.py": "77516a554cef70c19ba02b7166f50eeb4b1634fbdcf54196221acb91135abc53",
+    "data_pipeline/deletions.py": "6e11450a0f5dabc41c223119b30006aa7a487388d77b6c0a8fc74358f6809a80",
     "data_pipeline/errors.py": "3e754a2aae1cf7869845889385c09ae98b5cb96b03cdf4278beeca59030e706f",
     "data_pipeline/identifiers.py": "30b1fd8354f4209d105c648e127098423eee54cf8a9263696aa0161a451798b9",
     "data_pipeline/io.py": "09bd41f53f94c44c49649bde94e5acc35d2006df10574fc0a6564e17bb0a8586",
@@ -97,17 +101,20 @@
     "data_pipeline/record_dataset.py": "d07df15a90d506ebb1f19386e05faa66c39de154812c45fdd9cef70ce03f3987",
     "data_pipeline/selection.py": "da241ef7e37f91aae874e908eaa1a483ce34d6f586386ba129e5852a08617bb3",
     "data_pipeline/split_dataset.py": "b4f3cfa9dd716f96f9a8397214ad0140b960a38eace89658aa5aa0d20b2df6ba",
+    "data_pipeline/splits.py": "ada5bbb797a83b09e744099152ed029cd7389ba0bf0d5065568ee22b8b9f2859",
     "data_pipeline/validate_labels.py": "5c985352fa52cc2c2e7c38ccae9fc8187a26a8d045d89ebea7b475a54d027932",
     "data_pipeline/validate_requests.py": "b3034cdf53a9f102809dffff212345a274f12591d34c9a04897626b92be63f03",
     "data_pipeline/validation.py": "210f38e63ad9c4a223d752be65fd934acfd13acbdc40c3f69e81d14bb9f34625",
-    "data_pipeline/verify_reproducibility.py": "5b9f8b156f4e67f077b1d29b417546df4963bd7c436c996d6b335c89e0df0d05"
+    "data_pipeline/verify_reproducibility.py": "5b9f8b156f4e67f077b1d29b417546df4963bd7c436c996d6b335c89e0df0d05",
+    "frontend/templates/index.html": "66d89f3ac629d062edac6cb70791aa2299641cbe76475415a8d9c221cade9a44"
   },
   "status": "PASS",
   "unit_tests": {
     "errors": 0,
     "failures": 0,
-    "output": "........................................................................................................\n----------------------------------------------------------------------\nRan 104 tests in 53.672s\n\nOK\n",
-    "run": 104,
+    "output": ".............................................................................................................\n----------------------------------------------------------------------\nRan 109 tests in 59.745s\n\nOK\n",
+    "run": 109,
+    "skipped": 0,
     "status": "PASS"
   },
   "upstream_branch": "aran",

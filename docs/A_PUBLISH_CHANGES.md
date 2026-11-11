@@ -15,7 +15,7 @@
 ## 보존과 범위
 
 - 기존 KIMJUNHYUK의 공개 예제 증거·모델·출처·B 코드와 과거 검증 기록을 보존한다.
-- aran에서 삭제한 구형 `backend_api`는 되살리지 않는다. C·D 코드의 main 병합과 API·화면 검증은 별도 단계다.
+- aran에서 삭제한 구형 `backend_api`는 되살리지 않는다. 작업 중 추가된 최신 aran의 backend/frontend 변경도 함께 반영하며, 실제 데이터·화면 상호작용의 공동 검증은 별도 단계다.
 - 원본 코드는 `data_pipeline/contrib/aran/ORIGINAL_SOURCE.zip`, commit·해시는 `UPSTREAM.json`으로 보존한다.
 - 원본의 버전 없는 ID는 대응표를 남겨 공통 ID로 정규화한다. 선택 결과가 다르면 새 split/deletion ID를 부여한다.
 - 기존 결과를 덮어쓰지 않고 새 작업 폴더를 사용한다.
@@ -31,3 +31,20 @@ python scripts/audit_handoff.py
 최신 [A 검증 보고서](../reports/a_step1_aran_validation.json)는 합성 8개 조건의 정확한 재생성과 전체 단위 테스트를 기록한다. 재현 실행기는 실제 별도 Python 프로세스에서 import 경로·seed 전달·출력 격리·실패 전파를 검사한다. 공개 예제 증거 감사는 모델을 실행하지 않고 저장 파일을 대조한다.
 
 공식 CIFAR-10·SVHN 데이터의 새 실행은 수행하지 않았다. S1-03~08 정식 데이터 완료와 S1-07·10의 C/D 공동 확인은 이 합성 검증으로 대체하지 않는다. [공식 체크 상태](../reports/a_step1_verification_results.csv)를 따른다.
+
+## 최신 aran의 웹 연결 보완
+
+작업 중 `aran`에 `4b27ea5`가 추가되어 main의 backend/frontend도 반영했다. 이 병합에는 백엔드가 import하는 A 모듈 3개가 빠져 있었다. C의 기존 인터페이스 구현(`18dd7ff`)을 바탕으로 `data_pipeline/datasets.py`, `splits.py`, `deletions.py`를 연결하고, 선택은 같은 AranSelector를 사용한다. 빈 requirements 목록도 실제 직접 의존성으로 복구했다.
+
+백엔드는 명시적 패키지 import를 사용하며 실제 frontend 템플릿 경로를 참조한다. 이 연결의 API·이미지·화면 렌더링 검사는 합성 원본과 격리된 SQLite/데이터 디렉터리를 사용한다. 공식 이미지 기반 화면 검증과 최종 연구 완료는 별도다.
+
+```console
+python -m pip install -r backend/requirements-step1.txt
+python -m flask --app backend/app.py run
+```
+
+위 가벼운 의존성은 합성 검증용이다. 실제 데이터 API에는 공식 원본과 torch/torchvision이 추가로 필요하며 root requirements로 설치할 수 있다. 네트워크 데이터 다운로드를 수행한 검증 결과로 표기하지 않는다.
+
+후속 C 검토 항목: 동시 생성 요청의 중복 제어와, 기존 DB 행을 재사용할 때 해당 CSV 파일의 누락·변조를 다시 확인하는 처리는 별도 개선이 필요하다. 이번 연결 검증은 순차 실행과 새 작업의 유효 입력·거절 조건을 확인한다.
+
+웹 API의 공식 원본 위치는 기본 `data/raw`이며 `PROJECT6_RAW_DIR`로 명시할 수 있다. `PROJECT6_SVHN_SUBDIR`은 기본 빈 문자열(평면 raw 폴더), `PROJECT6_DOWNLOAD_DATA=1`은 명시적 다운로드 허용이다. 기본값은 자동 다운로드를 하지 않는다. API 테스트는 원본 provider만 합성 입력으로 대체하며 실제 모델을 학습하지 않는다.

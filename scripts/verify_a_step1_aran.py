@@ -16,7 +16,8 @@ from data_pipeline.io import file_hash,write_json
 def main():
     report={"status":"FAIL","checked_at_utc":datetime.now(timezone.utc).isoformat(),"run_mode":"mock",
             "upstream_branch":"aran","upstream_commit":"70721a52e4cfa360a14eb04846ce0af9517f1fc2",
-            "base_commit":"70721a52e4cfa360a14eb04846ce0af9517f1fc2",
+            "base_commit":"4b27ea539081e75bcb9ead66fb99ca08a38cd15d",
+            "api_interface_source":"18dd7ff",
             "preserved_branch_head":"b4880ba80722786ee79280209211aa225cf575d0",
             "python":platform.python_version(),"downloaded_official_data":False,"push_performed_by_validator":False,
             "formal_data_status":"NOT_RUN","joint_team_status":"BLOCKED"}
@@ -53,15 +54,16 @@ def main():
         stream=io.StringIO()
         result=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)
         report["unit_tests"]={"status":"PASS" if result.wasSuccessful() else "FAIL","run":result.testsRun,
-                              "failures":len(result.failures),"errors":len(result.errors),"output":stream.getvalue()}
+                              "failures":len(result.failures),"errors":len(result.errors),
+                              "skipped":len(result.skipped),"output":stream.getvalue()}
         if not result.wasSuccessful():
             raise RuntimeError(stream.getvalue())
         report["status"]="PASS"
     except Exception as exc:
         report["error"]=str(exc)
     report["source_sha256"]={p.relative_to(ROOT).as_posix():file_hash(p)
-        for folder in ("data_pipeline","configs") for p in sorted((ROOT/folder).rglob("*"))
-        if p.is_file() and "__pycache__" not in p.parts}
+        for folder in ("data_pipeline","configs","backend","frontend") for p in sorted((ROOT/folder).rglob("*"))
+        if p.is_file() and p.suffix in (".py",".json",".html",".md",".txt",".zip") and "__pycache__" not in p.parts}
     write_json(ROOT/"reports/a_step1_aran_validation.json",report)
     print(f'Aran integration: {report["status"]}; {len(report.get("cases",[]))} mock cases; {report.get("unit_tests",{}).get("run","not run")} unit tests')
     if report.get("error"):
