@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>데이터 및 삭제 요청</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --text: #1d2330;
+        --muted: #677085;
+        --line: #dfe3ea;
+        --accent: #2f6fde;
+        --base: #8fb3ef;
+        --episode: #e2574c;
+        --ok: #1f8a4c;
+        --bad: #c62f2f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          "Malgun Gothic",
+          sans-serif;
+        font-size: 14px;
+      }
+      header {
+        padding: 20px 24px 8px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      header p {
+        margin: 4px 0 0;
+        color: var(--muted);
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 12px 16px 40px;
+        display: grid;
+        gap: 16px;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+      }
+      section h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      .step {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        line-height: 22px;
+        text-align: center;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 12px;
+        margin-right: 6px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      select,
+      input {
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        min-width: 110px;
+      }
+      button {
+        font: inherit;
+        padding: 7px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+      }
+      button.ghost {
+        background: #e9eef8;
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .msg {
+        margin-top: 10px;
+        color: var(--muted);
+        min-height: 18px;
+      }
+      .msg.error {
+        color: var(--bad);
+      }
+      .hidden {
+        display: none;
+      }
+
+      .cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 14px;
+        min-width: 120px;
+      }
+      .card .k {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .card .v {
+        font-size: 20px;
+        font-weight: 600;
+        margin-top: 2px;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .bad {
+        color: var(--bad);
+      }
+
+      /* 막대그래프: 클래스마다 한 줄 */
+      .bars {
+        display: grid;
+        grid-template-columns: 90px 1fr 60px;
+        gap: 4px 10px;
+        align-items: center;
+      }
+      .bars .name {
+        color: var(--muted);
+        font-size: 12px;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bars .track {
+        background: #eef1f5;
+        border-radius: 4px;
+        height: 16px;
+        display: flex;
+        overflow: hidden;
+      }
+      .bars .seg {
+        height: 100%;
+      }
+      .bars .num {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .two h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      @media (max-width: 760px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 8px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 6px 8px;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+      }
+
+      /* 삭제 대상 이미지 */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .grid figure {
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px;
+        text-align: center;
+      }
+      .grid img {
+        width: 64px;
+        height: 64px;
+        image-rendering: pixelated;
+        background: #eef1f5;
+        display: block;
+        margin: 0 auto;
+      }
+      .grid figcaption {
+        font-size: 10px;
+        color: var(--muted);
+        word-break: break-all;
+        margin-top: 2px;
+      }
+      .grid figcaption b {
+        color: var(--text);
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>데이터 및 삭제 요청</h1>
+      <p>
+        Step 1 · 데이터셋 선택 → 분할 만들기 → 삭제 요청 만들기 순서로
+        진행합니다.
+      </p>
+    </header>
+
+    <main>
+      <!-- 1. 데이터셋 선택과 요약 -->
+      <section>
+        <h2><span class="step">1</span>데이터셋 선택과 요약</h2>
+        <div class="row">
+          <label
+            >데이터셋
+            <select id="dataset"></select
+          ></label>
+          <button id="btn-summary">요약 보기</button>
+        </div>
+        <div id="dataset-info" class="msg"></div>
+        <div id="summary" class="hidden">
+          <div class="cards" id="summary-cards"></div>
+          <div class="two">
+            <div>
+              <h3>공식 Train 클래스별 개수</h3>
+              <div class="bars" id="bars-train"></div>
+            </div>
+            <div>
+              <h3>공식 Test 클래스별 개수</h3>
+              <div class="bars" id="bars-test"></div>
+            </div>
+          </div>
+        </div>
+        <div id="msg-summary" class="msg"></div>
+      </section>
+
+      <!-- 2. 분할 -->
+      <section>
+        <h2>
+          <span class="step">2</span>데이터 분할 (Train / Validation / Public
+          Test / Holdout)
+        </h2>
+        <div class="row">
+          <label
+            >분할 시드 <input id="split-seed" type="number" value="21"
+          /></label>
+          <button id="btn-split">분할 만들기</button>
+          <label
+            >분할 ID
+            <input
+              id="split-id"
+              type="text"
+              placeholder="예: split_20835ba5092846d1"
+          /></label>
+          <button class="ghost" id="btn-split-get">ID로 불러오기</button>
+        </div>
+        <div id="split" class="hidden">
+          <div class="cards" id="split-cards"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>분할</th>
+                <th>원본</th>
+                <th>이미지 수</th>
+                <th>클래스별 개수 (0~9)</th>
+              </tr>
+            </thead>
+            <tbody id="split-table"></tbody>
+          </table>
+        </div>
+        <div id="msg-split" class="msg"></div>
+      </section>
+
+      <!-- 3. 삭제 요청 -->
+      <section>
+        <h2><span class="step">3</span>삭제 요청 (Base / Episode)</h2>
+        <div class="row">
+          <label
+            >시나리오
+            <select id="scenario">
+              <option value="S1">S1 · Balanced Random (클래스마다 50장)</option>
+              <option value="S2">
+                S2 · Class-Concentrated (한 클래스에서 500장)
+              </option>
+            </select>
+          </label>
+          <label
+            >삭제 시드 <input id="del-seed" type="number" value="21"
+          /></label>
+          <label id="target-wrap" class="hidden"
+            >대상 클래스
+            <select id="target-class"></select
+          ></label>
+          <button id="btn-del">삭제 요청 저장</button>
+          <label
+            >삭제 요청 ID
+            <input
+              id="del-id"
+              type="text"
+              placeholder="예: del_b82078ff561eaf12"
+          /></label>
+          <button class="ghost" id="btn-del-get">ID로 불러오기</button>
+        </div>
+        <div id="msg-del" class="msg"></div>
+
+        <div id="deletion" class="hidden">
+          <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
+          <div class="cards" id="del-cards"></div>
+
+          <!-- Stacked Bar Chart: 클래스별 Base/Episode 구성 -->
+          <h3 style="font-size: 13px; margin: 16px 0 8px">
+            클래스별 Base / Episode 구성
+          </h3>
+          <div class="bars" id="bars-deletion"></div>
+          <div class="legend">
+            <span><i style="background: var(--base)"></i>Base (남길 것)</span>
+            <span
+              ><i style="background: var(--episode)"></i>Episode (삭제
+              대상)</span
+            >
+          </div>
+
+          <!-- Image Grid: 삭제 대상 이미지 -->
+          <h3 style="font-size: 13px; margin: 20px 0 0">
+            삭제 대상 이미지
+            <span
+              id="grid-count"
+              style="color: var(--muted); font-weight: 400"
+            ></span>
+          </h3>
+          <div class="row" style="margin-top: 8px">
+            <label
+              >클래스로 거르기
+              <select id="grid-filter">
+                <option value="">전체</option>
+              </select></label
+            >
+          </div>
+          <div class="grid" id="grid"></div>
+          <div style="text-align: center; margin-top: 12px">
+            <button class="ghost hidden" id="btn-more">더 보기</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // ------------------------------------------------------------------ 공통
+      let datasets = []; // GET /api/datasets/ 결과
+      let currentSplit = null;
+      let episodeSamples = [];
+      let gridLimit = 100; // 이미지 그리드는 100장씩 보여 줍니다
+
+      const $ = (id) => document.getElementById(id);
+
+      // API 를 부르고 JSON 을 돌려줍니다. 실패하면 서버가 보낸 message 를 에러로 던집니다.
+      async function api(method, url, body) {
+        const res = await fetch(url, {
+          method,
+          headers: body ? { "Content-Type": "application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detail = data.errors ? " " + JSON.stringify(data.errors) : "";
+          throw new Error(
+            `${res.status} · ${data.message || "요청 실패"}${detail}`,
+          );
+        }
+        return { status: res.status, data };
+      }
+
+      function setMsg(id, text, isError = false) {
+        $(id).textContent = text;
+        $(id).className = "msg" + (isError ? " error" : "");
+      }
+
+      // 버튼을 누르는 동안 비활성화하고, 에러는 그 구역의 메시지 칸에 보여 줍니다.
+      async function run(button, msgId, work) {
+        button.disabled = true;
+        try {
+          await work();
+        } catch (e) {
+          setMsg(msgId, e.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      function className(c) {
+        const d = datasets.find((x) => x.dataset_id === $("dataset").value);
+        return d ? d.class_names[c] : String(c);
+      }
+
+      function card(k, v, cls = "") {
+        return `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+      }
+
+      const fmt = (n) => n.toLocaleString("ko-KR");
+
+      // 막대그래프. rows = [{name, values: [{n, color}]}]
+      function drawBars(el, rows) {
+        const max = Math.max(
+          ...rows.map((r) => r.values.reduce((s, v) => s + v.n, 0)),
+          1,
+        );
+        el.innerHTML = rows
+          .map((r) => {
+            const total = r.values.reduce((s, v) => s + v.n, 0);
+            const segs = r.values
+              .map(
+                (v) =>
+                  `<div class="seg" style="width:${(v.n / max) * 100}%;background:${v.color}" title="${fmt(v.n)}"></div>`,
+              )
+              .join("");
+            const label =
+              r.values.length > 1
+                ? r.values.map((v) => fmt(v.n)).join(" / ")
+                : fmt(total);
+            return `<div class="name" title="${r.name}">${r.name}</div><div class="track">${segs}</div><div class="num">${label}</div>`;
+          })
+          .join("");
+      }
+
+      // ------------------------------------------------------------------ 1. 데이터셋
+      async function loadDatasets() {
+        const { data } = await api("GET", "/api/datasets/");
+        datasets = data;
+        $("dataset").innerHTML = data
+          .map((d) => `<option value="${d.dataset_id}">${d.name}</option>`)
+          .join("");
+        showDatasetInfo();
+      }
+
+      function showDatasetInfo() {
+        const d = datasets.find((x) => x.dataset_id === $("dataset").value);
+        $("dataset-info").textContent =
+          `${d.purpose} · ${d.image_shape.join("×")} · 클래스 ${d.num_classes}개`;
+        $("target-class").innerHTML = d.class_names
+          .map(
+            (c, i) =>
+              `<option value="${i}" ${i === 3 ? "selected" : ""}>${i} · ${c}</option>`,
+          )
+          .join("");
+        $("grid-filter").innerHTML =
+          `<option value="">전체</option>` +
+          d.class_names
+            .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
+            .join("");
+        $("summary").classList.add("hidden");
+      }
+
+      async function loadSummary() {
+        setMsg(
+          "msg-summary",
+          "불러오는 중… 처음이면 데이터를 내려받느라 몇 분 걸릴 수 있습니다.",
+        );
+        const { data } = await api(
+          "GET",
+          `/api/datasets/${$("dataset").value}/summary`,
+        );
+        $("summary-cards").innerHTML =
+          card("전체 이미지", fmt(data.total)) +
+          card("공식 Train", fmt(data.train.count)) +
+          card("공식 Test", fmt(data.test.count)) +
+          card("클래스 수", data.num_classes);
+        for (const sourceSplit of ["train", "test"]) {
+          drawBars(
+            $(`bars-${sourceSplit}`),
+            data[sourceSplit].class_counts.map((c) => ({
+              name: `${c.class_id} · ${c.class_name}`,
+              values: [{ n: c.count, color: "var(--accent)" }],
+            })),
+          );
+        }
+        $("summary").classList.remove("hidden");
+        setMsg("msg-summary", "");
+      }
+
+      // ------------------------------------------------------------------ 2. 분할
+      function showSplit(split, status) {
+        currentSplit = split;
+        $("split-id").value = split.split_id;
+        if ($("dataset").value !== split.dataset_id) {
+          $("dataset").value = split.dataset_id;
+          showDatasetInfo();
+        }
+        const ok = split.checks.duplicate_ids === 0 && split.checks.sizes_ok;
+        $("split-cards").innerHTML =
+          card("분할 ID", split.split_id) +
+          card("데이터셋", `${split.dataset_id} ${split.dataset_version}`) +
+          card("시드", split.seed) +
+          card(
+            "중복 sample_id",
+            split.checks.duplicate_ids,
+            split.checks.duplicate_ids === 0 ? "ok" : "bad",
+          ) +
+          card(
+            "개수 확인",
+            split.checks.sizes_ok ? "통과" : "실패",
+            ok ? "ok" : "bad",
+          );
+        $("split-table").innerHTML = split.splits
+          .map(
+            (s) =>
+              `<tr><td>${s.split}</td><td>공식 ${s.source_split}</td><td>${fmt(s.count)}</td><td>${s.class_counts.join(", ")}</td></tr>`,
+          )
+          .join("");
+        $("split").classList.remove("hidden");
+        const note =
+          status === 201
+            ? "새로 만들었습니다."
+            : status === 200 && $("split-seed").dataset.posted
+              ? "같은 시드의 분할이 이미 있어 그것을 불러왔습니다."
+              : "불러왔습니다.";
+        setMsg(
+          "msg-split",
+          `분할 ${split.split_id} · ${note} manifest 해시 ${split.manifest_sha256.slice(0, 12)}…`,
+        );
+      }
+
+      async function createSplit() {
+        setMsg("msg-split", "분할을 만드는 중…");
+        $("split-seed").dataset.posted = "1";
+        const { status, data } = await api("POST", "/api/splits/generate", {
+          dataset_id: $("dataset").value,
+          dataset_version: "v1",
+          seed: Number($("split-seed").value),
+        });
+        showSplit(data, status);
+      }
+
+      async function getSplit() {
+        delete $("split-seed").dataset.posted;
+        const { status, data } = await api(
+          "GET",
+          `/api/splits/${$("split-id").value}`,
+        );
+        showSplit(data, status);
+      }
+
+      // ------------------------------------------------------------------ 3. 삭제 요청
+      async function createDeletion() {
+        if (!currentSplit)
+          throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
+        setMsg("msg-del", "삭제 요청을 만드는 중…");
+        const body = {
+          split_id: currentSplit.split_id,
+          scenario: $("scenario").value,
+          seed: Number($("del-seed").value),
+        };
+        if (body.scenario === "S2")
+          body.target_class = Number($("target-class").value);
+        const { status, data } = await api(
+          "POST",
+          "/api/deletion-requests/",
+          body,
+        );
+        await getDeletion(
+          data.deletion_request_id,
+          status === 201
+            ? "새로 만들었습니다."
+            : "같은 설정의 삭제 요청이 이미 있어 그것을 불러왔습니다.",
+        );
+      }
+
+      async function getDeletion(id, note = "불러왔습니다.") {
+        const { data } = await api("GET", `/api/deletion-requests/${id}`);
+        $("del-id").value = data.deletion_request_id;
+        if ($("dataset").value !== data.dataset_id) {
+          $("dataset").value = data.dataset_id;
+          showDatasetInfo();
+        }
+
+        // Summary Card: 삭제 수 · 시나리오 · 시드
+        const c = data.checks;
+        const allOk =
+          c.overlap_ids === 0 && c.union_equals_train && c.episode_count_ok;
+        $("del-cards").innerHTML =
+          card("삭제 수 (Episode)", fmt(data.episode_count), "bad") +
+          card("남는 수 (Base)", fmt(data.base_count)) +
+          card("시나리오", `${data.scenario} · ${data.scenario_name}`) +
+          card("시드", data.seed) +
+          (data.target_class !== null
+            ? card(
+                "대상 클래스",
+                `${data.target_class} · ${className(data.target_class)}`,
+              )
+            : "") +
+          card(
+            "필수 데이터 검증",
+            allOk ? "통과" : "실패",
+            allOk ? "ok" : "bad",
+          );
+
+        // Stacked Bar Chart: 클래스별 Base/Episode
+        drawBars(
+          $("bars-deletion"),
+          data.base_class_counts.map((b, i) => ({
+            name: `${i} · ${className(i)}`,
+            values: [
+              { n: b, color: "var(--base)" },
+              { n: data.episode_class_counts[i], color: "var(--episode)" },
+            ],
+          })),
+        );
+
+        // Image Grid: 삭제 대상 이미지
+        episodeSamples = data.episode_samples;
+        $("grid-filter").value = "";
+        gridLimit = 100;
+        drawGrid();
+        $("deletion").classList.remove("hidden");
+        setMsg(
+          "msg-del",
+          `삭제 요청 ${data.deletion_request_id} · 분할 ${data.split_id} · ${note} ` +
+            `(중복 ${c.overlap_ids} · 합집합=Train ${c.union_equals_train ? "예" : "아니오"} · 500장 ${c.episode_count_ok ? "예" : "아니오"})`,
+        );
+      }
+
+      function drawGrid() {
+        const f = $("grid-filter").value;
+        const shown =
+          f === ""
+            ? episodeSamples
+            : episodeSamples.filter((im) => im.label === Number(f));
+        $("grid-count").textContent =
+          `${fmt(Math.min(gridLimit, shown.length))} / ${fmt(shown.length)}장`;
+        $("btn-more").classList.toggle("hidden", shown.length <= gridLimit);
+        // loading="lazy": 화면에 보이는 이미지부터 불러옵니다.
+        $("grid").innerHTML = shown
+          .slice(0, gridLimit)
+          .map(
+            (im) =>
+              `<figure><img loading="lazy" src="/api/samples/${im.sample_id}/image" alt="${im.sample_id}">` +
+              `<figcaption><b>${im.label} · ${className(im.label)}</b><br>${im.sample_id}</figcaption></figure>`,
+          )
+          .join("");
+      }
+
+      // ------------------------------------------------------------------ 버튼 연결
+      $("dataset").addEventListener("change", showDatasetInfo);
+      $("btn-summary").addEventListener("click", (e) =>
+        run(e.target, "msg-summary", loadSummary),
+      );
+      $("btn-split").addEventListener("click", (e) =>
+        run(e.target, "msg-split", createSplit),
+      );
+      $("btn-split-get").addEventListener("click", (e) =>
+        run(e.target, "msg-split", getSplit),
+      );
+      $("btn-del").addEventListener("click", (e) =>
+        run(e.target, "msg-del", createDeletion),
+      );
+      $("btn-del-get").addEventListener("click", (e) =>
+        run(e.target, "msg-del", () => getDeletion($("del-id").value)),
+      );
+      $("scenario").addEventListener("change", () =>
+        $("target-wrap").classList.toggle(
+          "hidden",
+          $("scenario").value !== "S2",
+        ),
+      );
+      $("grid-filter").addEventListener("change", () => {
+        gridLimit = 100;
+        drawGrid();
+      });
+      $("btn-more").addEventListener("click", () => {
+        gridLimit += 100;
+        drawGrid();
+      });
+
+      loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+    </script>
+  </body>
+</html>
