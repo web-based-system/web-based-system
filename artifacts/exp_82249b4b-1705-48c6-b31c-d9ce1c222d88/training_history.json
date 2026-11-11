@@ -1,0 +1,22 @@
+{
+  "experiment_id": "exp_82249b4b-1705-48c6-b31c-d9ce1c222d88",
+  "completed_epochs": 2,
+  "training_seconds": 120.69492398100033,
+  "timing_scope": "학습 루프·데이터 로딩·진행 출력 포함, 백업 제외",
+  "epochs": [
+    {
+      "epoch": 1,
+      "mean_train_loss": 1.6816370532393456,
+      "n_samples": 50000,
+      "optimizer_steps": 12500,
+      "epoch_seconds": 60.84733461100018
+    },
+    {
+      "epoch": 2,
+      "mean_train_loss": 1.3390413762807847,
+      "n_samples": 50000,
+      "optimizer_steps": 12500,
+      "epoch_seconds": 59.84758937000015
+    }
+  ]
+}

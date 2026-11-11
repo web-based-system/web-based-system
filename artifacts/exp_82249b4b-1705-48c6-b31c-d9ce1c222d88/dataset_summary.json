@@ -1,0 +1,17 @@
+{
+  "data_protocol": "pytorch_cifar10_tutorial",
+  "train_count": 50000,
+  "test_count": 10000,
+  "class_order": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ]
+}

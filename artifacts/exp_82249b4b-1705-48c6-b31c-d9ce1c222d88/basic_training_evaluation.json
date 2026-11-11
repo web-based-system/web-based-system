@@ -1,0 +1,62 @@
+{
+  "experiment_id": "exp_82249b4b-1705-48c6-b31c-d9ce1c222d88",
+  "data_protocol": "pytorch_cifar10_tutorial",
+  "evaluation_set": "CIFAR10 official test, tutorial only",
+  "accuracy": 0.5527,
+  "mean_cross_entropy": 1.259602717795968,
+  "n_samples": 10000,
+  "class_order": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ],
+  "per_class": {
+    "airplane": {
+      "accuracy": 0.537,
+      "n_samples": 1000
+    },
+    "automobile": {
+      "accuracy": 0.718,
+      "n_samples": 1000
+    },
+    "bird": {
+      "accuracy": 0.545,
+      "n_samples": 1000
+    },
+    "cat": {
+      "accuracy": 0.437,
+      "n_samples": 1000
+    },
+    "deer": {
+      "accuracy": 0.181,
+      "n_samples": 1000
+    },
+    "dog": {
+      "accuracy": 0.376,
+      "n_samples": 1000
+    },
+    "frog": {
+      "accuracy": 0.658,
+      "n_samples": 1000
+    },
+    "horse": {
+      "accuracy": 0.755,
+      "n_samples": 1000
+    },
+    "ship": {
+      "accuracy": 0.72,
+      "n_samples": 1000
+    },
+    "truck": {
+      "accuracy": 0.6,
+      "n_samples": 1000
+    }
+  }
+}

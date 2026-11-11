@@ -1,0 +1,23 @@
+{
+  "experiment_id": "exp_23dce5bc-747d-4b80-809f-8f0ccc247a22",
+  "stage": "before_unlearning",
+  "data_protocol": "starting_kit_original",
+  "metrics": {
+    "train": {
+      "accuracy": 0.99462,
+      "n_samples": 50000
+    },
+    "retain": {
+      "accuracy": 0.9947777777777778,
+      "n_samples": 45000
+    },
+    "forget": {
+      "accuracy": 0.9932,
+      "n_samples": 5000
+    },
+    "test": {
+      "accuracy": 0.8834,
+      "n_samples": 5000
+    }
+  }
+}

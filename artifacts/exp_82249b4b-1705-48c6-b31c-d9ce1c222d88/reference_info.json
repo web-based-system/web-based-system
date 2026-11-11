@@ -1,0 +1,13 @@
+{
+  "tutorial_url": "https://docs.pytorch.org/tutorials/beginner/blitz/cifar10_tutorial.html",
+  "repository_url": "https://github.com/pytorch/tutorials",
+  "upstream_commit": null,
+  "revision_status": "NOT_RECORDED",
+  "implementation": "공식 튜토리얼의 CNN 구성과 기본 설정을 참고한 실행용 변형",
+  "changes": [
+    "GPU 실행과 시드 설정",
+    "Sequential을 이용한 동일 크기의 CNN 구성",
+    "학습 로그 및 예측 결과 저장",
+    "가중치 재로드 검사와 Drive 백업"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "environment.json": {
+    "sha256": "c6986989ebe640345d5b4a542e51bb30d880b5738219319f61b77ff75bc01f4f",
+    "bytes": 236
+  },
+  "training_config.json": {
+    "sha256": "5a5ce5bf8555327ec14e58f0421db5b08162f546d487cdf1b2b82a53c7e06fee",
+    "bytes": 383
+  },
+  "reference_info.json": {
+    "sha256": "f65bd05db5a44ed4e505469c4e95acfe72f0f6a40933285f24fb1043cf75e657",
+    "bytes": 532
+  },
+  "dataset_summary.json": {
+    "sha256": "0690a393aee49538fe923ee583465f4a9a904e0204e3f3fc524383de655bdc06",
+    "bytes": 249
+  },
+  "tutorial_split_indices.npz": {
+    "sha256": "24f7dfcbc466ce15f145b2df0b473e069420f257ad6fb8d2634967a736d4f5fc",
+    "bytes": 91369
+  },
+  "training_examples.png": {
+    "sha256": "f821a12f68d225ee3cbe87edb4df70939e4af5d6df71cb05ef41249661a5eab6",
+    "bytes": 21707
+  },
+  "training_history.json": {
+    "sha256": "628abf59299ac757556c05ff8bde1c55aaf8216c2377e3c056aa1799a377e657",
+    "bytes": 590
+  },
+  "training_log.txt": {
+    "sha256": "99efcae32ba5eeb630e0c0cab599b9ae97d8aa14a1d5b8ed782dbe5660dad9db",
+    "bytes": 720
+  },
+  "basic_training_weights.pt": {
+    "sha256": "28e25ba7d2c92d43df5684b57717603063d903e8532e297b407b5dbc2b28e2c8",
+    "bytes": 252725
+  },
+  "basic_training_evaluation.json": {
+    "sha256": "70c56eb9c946dc866655d34e6b914f203dcd17459da28c04bda28b33ae6445af",
+    "bytes": 1140
+  },
+  "test_predictions.npz": {
+    "sha256": "2f0ead10eb2b6bf1c4ce2b8638bb90f3254d868bf70f55f63a64f33d1fcd064c",
+    "bytes": 405008
+  },
+  "reload_check.json": {
+    "sha256": "c1aecc167acd20f863b59e4a57e0106bbeee14c1818810f8057d27dfd651439d",
+    "bytes": 310
+  },
+  "training_curve.png": {
+    "sha256": "82751a43b00339f04adef9e0afc204ae14758df4129cd61649a4b1182ec73cf7",
+    "bytes": 38635
+  },
+  "requirements-lock.txt": {
+    "sha256": "a6eebfff272109bc4732b72d4bb1a0892d73e3db37c8f35d3afd7f32dcff0b80",
+    "bytes": 14161
+  }
+}

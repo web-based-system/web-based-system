@@ -1,0 +1,22 @@
+{
+  "experiment_id": "exp_82249b4b-1705-48c6-b31c-d9ce1c222d88",
+  "data_protocol": "pytorch_cifar10_tutorial",
+  "seed": 42,
+  "epochs": 2,
+  "batch_size": 4,
+  "num_workers": 2,
+  "model": "BasicCNN",
+  "optimizer": "SGD",
+  "learning_rate": 0.001,
+  "momentum": 0.9,
+  "normalization_mean": [
+    0.5,
+    0.5,
+    0.5
+  ],
+  "normalization_std": [
+    0.5,
+    0.5,
+    0.5
+  ]
+}

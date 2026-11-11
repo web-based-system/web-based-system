@@ -1,0 +1,57 @@
+{
+  "experiment_id": "exp_23dce5bc-747d-4b80-809f-8f0ccc247a22",
+  "data_protocol": "starting_kit_original",
+  "metric_name": "mia_attack_accuracy",
+  "cv": {
+    "splitter": "StratifiedShuffleSplit",
+    "n_splits": 10,
+    "random_state": 0
+  },
+  "results": {
+    "original": {
+      "mean": 0.5782999999999999,
+      "fold_scores": [
+        0.596,
+        0.575,
+        0.584,
+        0.571,
+        0.586,
+        0.567,
+        0.576,
+        0.579,
+        0.579,
+        0.57
+      ]
+    },
+    "fine_tuned": {
+      "mean": 0.5166000000000001,
+      "fold_scores": [
+        0.535,
+        0.526,
+        0.53,
+        0.497,
+        0.526,
+        0.498,
+        0.529,
+        0.506,
+        0.499,
+        0.52
+      ]
+    },
+    "public_retrained": {
+      "mean": 0.5033000000000001,
+      "fold_scores": [
+        0.517,
+        0.493,
+        0.51,
+        0.497,
+        0.507,
+        0.489,
+        0.512,
+        0.502,
+        0.5,
+        0.506
+      ]
+    }
+  }
+}

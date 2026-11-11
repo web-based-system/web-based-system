@@ -1,0 +1,7 @@
+{
+  "experiment_id": "exp_23dce5bc-747d-4b80-809f-8f0ccc247a22",
+  "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+  "pytorch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130",
+  "gpu": "Tesla T4"
+}
