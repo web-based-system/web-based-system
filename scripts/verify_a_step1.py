@@ -1,4 +1,4 @@
-"""Verify A's 8 mock cases, exact regeneration, legacy import and full unit suite."""
+"""Verify A's 8 mock cases, exact regeneration and A/API unit suite."""
 from datetime import datetime, timezone
 import csv
 import io
@@ -7,7 +7,6 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -48,32 +47,11 @@ def main():
                         print(name+": PASS (including exact regenerated file hashes)",flush=True)
             for dataset in ("cifar10","svhn"):
                 assert split_ids[(dataset,21)]!=split_ids[(dataset,42)],"Changing seed did not change split"
-            if (ROOT/"backend_api/splits.py").is_file():
-                # Exercise the saved-CSV adapter with the actual existing backend generator.
-                sys.path.insert(0,str(ROOT/"backend_api"))
-                import datasets, splits, deletions
-                provider=SyntheticProvider()
-                with patch.object(datasets,"load_labels",lambda dataset, part: provider.get_labels(part)),patch.object(splits,"SPLIT_DIR",str(temp/"legacy")):
-                    old=splits.generate("cifar10",21)
-                    deletion=deletions.generate(old["folder"],"S1",21)
-                    options={"dataset_id":"cifar10","dataset_version":"v1","seed":21,"scenario":"S1",
-                             "split_dir":str(temp/"legacy"/old["folder"]),"deletion_dir":str(temp/"legacy"/deletion["folder"])}
-                    config={"schema_version":"1.1","run_mode":"mock","dataset_id":"cifar10","dataset_version":"v1",
-                            "seed":21,"scenario":"S1","source":{"type":"synthetic"},
-                            "selector":{"factory":"data_pipeline.backend_snapshot:create_selector","options":options}}
-                    prepare_data(config,{},temp/"imported")
-                    for filename in ("split_manifest.csv","train_labels.csv","validation_labels.csv","public_test_labels.csv",
-                                     "private/holdout_labels.csv","deletion_manifest.csv"):
-                        assert (temp/"imported"/filename).read_bytes()==(temp/"cifar10_21_S1"/filename).read_bytes(),filename
-                    report["legacy_backend_import"]={"status":"PASS","preserved_selection_and_labels":True,
-                                                     "scope":"existing generator + CSV adapter, synthetic labels; not API/DB/UI"}
-            else:
-                report["legacy_backend_import"]={"status":"NOT_RUN","reason":"The latest aran base removed backend_api; CSV adapter unit tests still run"}
         suite=unittest.defaultTestLoader.discover(str(ROOT/"tests"),pattern="test_*.py")
         stream=io.StringIO()
         result=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)
         report["unit_tests"]={"run":result.testsRun,"failures":len(result.failures),"errors":len(result.errors),
-                              "status":"PASS" if result.wasSuccessful() else "FAIL","output":stream.getvalue()}
+                              "status":"PASS" if result.wasSuccessful() else "FAIL","skipped":len(result.skipped),"output":stream.getvalue()}
         assert result.wasSuccessful(),stream.getvalue()
         report["status"]="PASS"
     except Exception as exc:

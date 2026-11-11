@@ -59,12 +59,11 @@
       "status": "PASS"
     }
   ],
-  "checked_at_utc": "2026-11-11T10:30:31.514166+00:00",
+  "checked_at_utc": "2026-11-11T10:44:18.823091+00:00",
   "downloaded_official_data": false,
   "exact_regeneration": "All 8 cases: bundle IDs, CSV/image hashes and source mapping files identical",
   "formal_data_status": "NOT_RUN",
   "joint_team_status": "BLOCKED",
-  "preserved_branch_head": "b4880ba80722786ee79280209211aa225cf575d0",
   "push_performed_by_validator": false,
   "python": "3.12.14",
   "run_mode": "mock",
@@ -73,7 +72,7 @@
     "backend/requirements-step1.txt": "d0154c3f4a8618d6a046be4c1948d8731fcb089b39e5cff52e5f53e1a0888a45",
     "configs/a_step1_aran_mock.json": "afb547dba97def4fb4c58bf47c51bcc13a313aa6e2285c5b1849f3f16f9ae5dc",
     "configs/a_step1_aran_research.json": "f72fd5c6b90f8346ea6e7529f348964fe94203f19eb0380874bceb777bc006a7",
-    "configs/a_step1_existing_backend.example.json": "3c0fe5499a9a925b1e3f695f950d941fc14c2d5829a36a353d610081d6aa1cc7",
+    "configs/a_step1_existing_backend.example.json": "bf4c731ba1125f9b0b9435d88ba918a54d19573c2fe56389c0d518f70b434d2e",
     "configs/a_step1_mock.json": "fafcff699670a4ca00090be4ca20089ce4a66f5007547c6210e9302cc9698b1e",
     "configs/a_step1_research.json": "060d72e10b866d0ffa96aca35c187bafc9aa9cf665413a4e774d7b556d36a267",
     "data_pipeline/README.md": "ad87dd384cb479569d2c3879953e42b6e22f544088b15b69c47298ea52312cf9",
@@ -112,8 +111,8 @@
   "unit_tests": {
     "errors": 0,
     "failures": 0,
-    "output": ".............................................................................................................\n----------------------------------------------------------------------\nRan 109 tests in 59.745s\n\nOK\n",
-    "run": 109,
+    "output": "............................................................................\n----------------------------------------------------------------------\nRan 76 tests in 58.266s\n\nOK\n",
+    "run": 76,
     "skipped": 0,
     "status": "PASS"
   },

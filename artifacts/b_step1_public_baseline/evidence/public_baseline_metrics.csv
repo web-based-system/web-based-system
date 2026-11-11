@@ -1,4 +1,0 @@
-model,test_accuracy,mia_attack_accuracy,unlearning_seconds
-original,0.8834,0.5778,
-finetuned,0.835,0.5158,68.58091023700035
-public_retrained,0.8796,0.4992000000000001,

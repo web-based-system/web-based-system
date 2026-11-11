@@ -18,7 +18,6 @@ def main():
             "upstream_branch":"aran","upstream_commit":"70721a52e4cfa360a14eb04846ce0af9517f1fc2",
             "base_commit":"4b27ea539081e75bcb9ead66fb99ca08a38cd15d",
             "api_interface_source":"18dd7ff",
-            "preserved_branch_head":"b4880ba80722786ee79280209211aa225cf575d0",
             "python":platform.python_version(),"downloaded_official_data":False,"push_performed_by_validator":False,
             "formal_data_status":"NOT_RUN","joint_team_status":"BLOCKED"}
     parent=ROOT/".test-tmp"

@@ -19,169 +19,207 @@
       "label": 0,
       "role": "base",
       "sample_id": "cifar10_v1_train_000000",
-      "sha256": "fedf832c77cbfe90576d8b4a24b8b4db039e18ffc71f5d5059d1254b77dcf6e5"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000001.png",
-      "label": 0,
-      "role": "episode",
-      "sample_id": "cifar10_v1_train_000001",
-      "sha256": "fedf832c77cbfe90576d8b4a24b8b4db039e18ffc71f5d5059d1254b77dcf6e5"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000002.png",
-      "label": 1,
-      "role": "base",
-      "sample_id": "cifar10_v1_train_000002",
-      "sha256": "cec4fa475e0df1919ffeae5cb0d0a34ffdfcee3023870ca11a7fa64991129452"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000003.png",
-      "label": 1,
-      "role": "episode",
-      "sample_id": "cifar10_v1_train_000003",
-      "sha256": "cec4fa475e0df1919ffeae5cb0d0a34ffdfcee3023870ca11a7fa64991129452"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000004.png",
-      "label": 2,
-      "role": "base",
-      "sample_id": "cifar10_v1_train_000004",
-      "sha256": "cb916ec35148eb7f812dccc8cf3f24e0bfef0ab7b1203f5c7660c9670f15397f"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000005.png",
-      "label": 2,
-      "role": "episode",
-      "sample_id": "cifar10_v1_train_000005",
-      "sha256": "cb916ec35148eb7f812dccc8cf3f24e0bfef0ab7b1203f5c7660c9670f15397f"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000006.png",
-      "label": 3,
-      "role": "base",
-      "sample_id": "cifar10_v1_train_000006",
-      "sha256": "2c5eca0cae308b885ff590ec338af9ab23fac92c844261155ea1b1f8d1315a65"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000007.png",
-      "label": 3,
-      "role": "episode",
-      "sample_id": "cifar10_v1_train_000007",
-      "sha256": "2c5eca0cae308b885ff590ec338af9ab23fac92c844261155ea1b1f8d1315a65"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000008.png",
-      "label": 4,
-      "role": "base",
-      "sample_id": "cifar10_v1_train_000008",
-      "sha256": "eb6d8454eff5e4aca08fd2bba928923ecdeef6cbf1ca21057266dec754c5a8fe"
-    },
-    {
-      "dataset_id": "cifar10",
-      "dataset_version": "v1",
-      "input_path": "fixtures/images/cifar10_v1_train_000009.png",
-      "label": 4,
-      "role": "episode",
-      "sample_id": "cifar10_v1_train_000009",
-      "sha256": "eb6d8454eff5e4aca08fd2bba928923ecdeef6cbf1ca21057266dec754c5a8fe"
+      "sha256": "e1ea7c6a887b64c8faa234ff490e1606e04e7d92226ebd83da585017f11f34af",
+      "source_index": 0,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000010.png",
-      "label": 5,
-      "role": "base",
+      "label": 0,
+      "role": "episode",
       "sample_id": "cifar10_v1_train_000010",
-      "sha256": "49741668354a4e15c60c23a39a4ff1286b118fb40671c6be3734ea3462869fa1"
+      "sha256": "b7f16530767d1edae9e086e048306e212516229fd1918919cc7728495d034b55",
+      "source_index": 10,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000001.png",
+      "label": 1,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000001",
+      "sha256": "3f1c4f362c3459150eacbbd5096e6d0e4832c08f53cf340ea60d3f3a0aa779e5",
+      "source_index": 1,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000011.png",
-      "label": 5,
+      "label": 1,
       "role": "episode",
       "sample_id": "cifar10_v1_train_000011",
-      "sha256": "49741668354a4e15c60c23a39a4ff1286b118fb40671c6be3734ea3462869fa1"
+      "sha256": "5d5fb0021f1f4d5591795fc2316cc275dea513f978f37a088b699d08eac4330a",
+      "source_index": 11,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000002.png",
+      "label": 2,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000002",
+      "sha256": "f28b12ca8fbbe0064abbb9573eabf8e12e413c0bd8d68fc05bf3633a962c019b",
+      "source_index": 2,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000012.png",
-      "label": 6,
-      "role": "base",
+      "label": 2,
+      "role": "episode",
       "sample_id": "cifar10_v1_train_000012",
-      "sha256": "0f55a7bb73a1f5e026a6c6a0ae455b1c43e35b380c23b9450b8fddb48872e0c5"
+      "sha256": "5af51e3d517652ec4d53d0908688d4befbeeeb40dbf78dcca198db3c8f6433a0",
+      "source_index": 12,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000003.png",
+      "label": 3,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000003",
+      "sha256": "c16617a72d79bca700076be4f9b7259911647d0abb688a901cdb0ad66deeb820",
+      "source_index": 3,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000013.png",
-      "label": 6,
+      "label": 3,
       "role": "episode",
       "sample_id": "cifar10_v1_train_000013",
-      "sha256": "0f55a7bb73a1f5e026a6c6a0ae455b1c43e35b380c23b9450b8fddb48872e0c5"
+      "sha256": "9f240f98fecddeb2984dd19b35911963a8ba3b305e3a849edaacebad5169b58d",
+      "source_index": 13,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000004.png",
+      "label": 4,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000004",
+      "sha256": "1c8251ec2d2397f1a3ca23be635fe6b4bcfb4a2fa3b516fe1a26b012c3b85e38",
+      "source_index": 4,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000014.png",
-      "label": 7,
-      "role": "base",
+      "label": 4,
+      "role": "episode",
       "sample_id": "cifar10_v1_train_000014",
-      "sha256": "3b7d0729d7794d0b43e1638a8d90109b4d6605b504d67cb577b00d769172f989"
+      "sha256": "8ff3c510a96eb0fce02d725a87944bec73648ac836e03308fb803db7b0438ae6",
+      "source_index": 14,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000005.png",
+      "label": 5,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000005",
+      "sha256": "e7ca9281a80ab266377b6438af8ca906be681a76ce35655b109e5648ab5624c1",
+      "source_index": 5,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000015.png",
-      "label": 7,
+      "label": 5,
       "role": "episode",
       "sample_id": "cifar10_v1_train_000015",
-      "sha256": "3b7d0729d7794d0b43e1638a8d90109b4d6605b504d67cb577b00d769172f989"
+      "sha256": "f566f3dfa6a9d8aec50a728e61de98b4d0c42c8020dec91da39bd5fc3bfb22ba",
+      "source_index": 15,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000006.png",
+      "label": 6,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000006",
+      "sha256": "9f6d61d2e84f76059213f69295b4487de8313c88ec88061b674f645aa5f84277",
+      "source_index": 6,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000016.png",
-      "label": 8,
-      "role": "base",
+      "label": 6,
+      "role": "episode",
       "sample_id": "cifar10_v1_train_000016",
-      "sha256": "e45345c21c4d4b401be7527a3d9545a5badfbd43e440c4b51cc90bf47b1e86d3"
+      "sha256": "ec8ab3c4fd743f3d24040da0c81bdfa118f94d4f8153a4873aef8548af9acdf3",
+      "source_index": 16,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000007.png",
+      "label": 7,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000007",
+      "sha256": "f77de6766aa5d8d75533e6b1f878f5322fdc68086a4a1ca41e548a4dbb62d64d",
+      "source_index": 7,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000017.png",
-      "label": 8,
+      "label": 7,
       "role": "episode",
       "sample_id": "cifar10_v1_train_000017",
-      "sha256": "e45345c21c4d4b401be7527a3d9545a5badfbd43e440c4b51cc90bf47b1e86d3"
+      "sha256": "5e32bd40c0b8941affe26aae1760360225d12fa5786a116be0c0d5d65d2991ed",
+      "source_index": 17,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000008.png",
+      "label": 8,
+      "role": "base",
+      "sample_id": "cifar10_v1_train_000008",
+      "sha256": "7c2aa2cf1a0143d7156fb59ba25f07ae7d60538101ad454a94dc7b99d368d6ed",
+      "source_index": 8,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
       "dataset_version": "v1",
       "input_path": "fixtures/images/cifar10_v1_train_000018.png",
+      "label": 8,
+      "role": "episode",
+      "sample_id": "cifar10_v1_train_000018",
+      "sha256": "8e38854efb15a1659c2b61c965829ebed81cb87def665b996b0e187e742fff7a",
+      "source_index": 18,
+      "source_split": "train"
+    },
+    {
+      "dataset_id": "cifar10",
+      "dataset_version": "v1",
+      "input_path": "fixtures/images/cifar10_v1_train_000009.png",
       "label": 9,
       "role": "base",
-      "sample_id": "cifar10_v1_train_000018",
-      "sha256": "db5005f4faf10b643cf9419b3c4a689d1fdac7d6167e540bae13790511f94395"
+      "sample_id": "cifar10_v1_train_000009",
+      "sha256": "290a5439f246cc26f5e0cd3cf247e48293e52a3376d42ea2b7ae6b8527f3ca96",
+      "source_index": 9,
+      "source_split": "train"
     },
     {
       "dataset_id": "cifar10",
@@ -190,10 +228,17 @@
       "label": 9,
       "role": "episode",
       "sample_id": "cifar10_v1_train_000019",
-      "sha256": "db5005f4faf10b643cf9419b3c4a689d1fdac7d6167e540bae13790511f94395"
+      "sha256": "e4b4bed46ebc503c7c2c25ec075ff085b1b7524332a94dc7f4fd467e5e769133",
+      "source_index": 19,
+      "source_split": "train"
     }
   ],
   "run_mode": "mock",
   "schema_version": "1.1",
-  "scope": "20-record shared B/A synthetic contract; not official images or full mock-source subset"
+  "scope": "A-owned 20-record source fixture; not official images or a formal research split",
+  "source": {
+    "provider": "data_pipeline.providers.SyntheticProvider",
+    "revision": "synthetic-index-ramp-v1",
+    "source_split": "train"
+  }
 }

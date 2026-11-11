@@ -1,6 +1,6 @@
 # Project 6 — aran 기반 A Step 1 개선
 
-선택 알고리즘은 `aran`의 `70721a5`에 고정하고, 최신 main 통합인 `4b27ea5`도 반영했다. 기존 `KIMJUNHYUK`의 공개 예제·B 코드·출처 기록을 보존했다. A의 데이터 준비·삭제 요청·재생성 검증을 개선하고 공동개발자가 교체할 수 있는 입력·출력 경계를 추가했다.
+선택 알고리즘은 `aran`의 `70721a5`에 고정하고, 최신 main 통합인 `4b27ea5`도 반영했다. A의 데이터 준비·삭제 요청·재생성 검증을 개선하고 공동개발자가 교체할 수 있는 입력·출력 경계를 추가했다.
 
 ## 개선한 동작
 
@@ -55,10 +55,6 @@ python data_pipeline/verify_reproducibility.py
 - [작은 공통 샘플](fixtures/README.md)
 
 `selection_source.json`에 팀원 코드 commit을, `upstream_id_map.csv`에 원본 ID와 정규 ID 대응을 보존한다. CSV 검증은 Flask·DB에 의존하지 않는다. 구형 `backend_api/`는 복원하지 않고 최신 `backend/`와 frontend 템플릿에 A 모듈을 연결한다. API·이미지·화면 렌더링은 합성 입력으로 검사하며 실제 데이터 화면의 공동 검증은 별도다.
-
-## 기존 B 기록
-
-[B 작업 설명](B_STEP1_WORK_SUMMARY.md), `ml/`, 공개 예제 증거와 과거 검증 보고서를 보존했다. 해당 보고서는 당시 백엔드 기준의 이력이며 현재 A 코드의 검증 결과와 구분한다. `scripts/verify_b_step1_backend.py` 등 구형 API 검증은 삭제된 `backend_api` 코드가 필요하다. 이번 A 검증은 구형 서버를 실행하거나 팀 전체 API 완료를 주장하지 않는다.
 
 ## Step 1 웹 서버
 

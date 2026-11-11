@@ -1,6 +1,6 @@
 # aran 기반 A Step 1 개선 내역
 
-기준: `aran` commit `70721a52e4cfa360a14eb04846ce0af9517f1fc2`. 기존 `KIMJUNHYUK`의 `b4880ba` 이력을 함께 보존하는 변경이다.
+기준: `aran` commit `70721a52e4cfa360a14eb04846ce0af9517f1fc2`. KIMJUNHYUK에서 A 데이터·실험 관리 기능을 제공하는 변경이다.
 
 ## 수정한 문제
 
@@ -14,7 +14,7 @@
 
 ## 보존과 범위
 
-- 기존 KIMJUNHYUK의 공개 예제 증거·모델·출처·B 코드와 과거 검증 기록을 보존한다.
+- 현재 브랜치는 A 데이터 파이프라인과 백엔드·화면 연결을 유지한다.
 - aran에서 삭제한 구형 `backend_api`는 되살리지 않는다. 작업 중 추가된 최신 aran의 backend/frontend 변경도 함께 반영하며, 실제 데이터·화면 상호작용의 공동 검증은 별도 단계다.
 - 원본 코드는 `data_pipeline/contrib/aran/ORIGINAL_SOURCE.zip`, commit·해시는 `UPSTREAM.json`으로 보존한다.
 - 원본의 버전 없는 ID는 대응표를 남겨 공통 ID로 정규화한다. 선택 결과가 다르면 새 split/deletion ID를 부여한다.
@@ -25,10 +25,9 @@
 ```console
 python -m pip install -r requirements-a-step1.txt
 python scripts/verify_a_step1_aran.py
-python scripts/audit_handoff.py
 ```
 
-최신 [A 검증 보고서](../reports/a_step1_aran_validation.json)는 합성 8개 조건의 정확한 재생성과 전체 단위 테스트를 기록한다. 재현 실행기는 실제 별도 Python 프로세스에서 import 경로·seed 전달·출력 격리·실패 전파를 검사한다. 공개 예제 증거 감사는 모델을 실행하지 않고 저장 파일을 대조한다.
+최신 [A 검증 보고서](../reports/a_step1_aran_validation.json)는 합성 8개 조건의 정확한 재생성과 전체 단위 테스트를 기록한다. 재현 실행기는 실제 별도 Python 프로세스에서 import 경로·seed 전달·출력 격리·실패 전파를 검사한다.
 
 공식 CIFAR-10·SVHN 데이터의 새 실행은 수행하지 않았다. S1-03~08 정식 데이터 완료와 S1-07·10의 C/D 공동 확인은 이 합성 검증으로 대체하지 않는다. [공식 체크 상태](../reports/a_step1_verification_results.csv)를 따른다.
 
@@ -48,3 +47,7 @@ python -m flask --app backend/app.py run
 후속 C 검토 항목: 동시 생성 요청의 중복 제어와, 기존 DB 행을 재사용할 때 해당 CSV 파일의 누락·변조를 다시 확인하는 처리는 별도 개선이 필요하다. 이번 연결 검증은 순차 실행과 새 작업의 유효 입력·거절 조건을 확인한다.
 
 웹 API의 공식 원본 위치는 기본 `data/raw`이며 `PROJECT6_RAW_DIR`로 명시할 수 있다. `PROJECT6_SVHN_SUBDIR`은 기본 빈 문자열(평면 raw 폴더), `PROJECT6_DOWNLOAD_DATA=1`은 명시적 다운로드 허용이다. 기본값은 자동 다운로드를 하지 않는다. API 테스트는 원본 provider만 합성 입력으로 대체하며 실제 모델을 학습하지 않는다.
+
+## A 담당 범위 정리
+
+담당 정정에 따라 이전 모델·Unlearning 코드, 공개 Baseline 노트북·가중치·실험 자료, 전용 예측·이력 fixture와 검증 도구·보고서를 현재 브랜치에서 제거했다. A 공통 샘플은 SyntheticProvider의 원본 ID·정답·이미지로 독립 생성하며, 예측 지표는 생성하지 않는다. A 파이프라인·CSV 변환기·백엔드·화면과 공식 원본 로더의 의존성은 유지한다.
