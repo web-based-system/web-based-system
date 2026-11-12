@@ -3,5 +3,6 @@ venv/
 __pycache__/
 *.pyc
 .DS_Store
-backend_api/data/
+backend/data/
 data/
+instance/
