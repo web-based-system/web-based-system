@@ -77,7 +77,7 @@ project_dir = Path(sys.argv[1])
 temporary_project = Path(sys.argv[2])
 module_name = sys.argv[3]
 
-sys.path.insert(0, str(project_dir) / "data_pipeline")
+sys.path.insert(0, str(project_dir / "data_pipeline"))
 module = importlib.import_module(module_name)
 
 module.PROJECT_DIR = temporary_project
