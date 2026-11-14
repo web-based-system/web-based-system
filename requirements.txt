@@ -1,3 +1,8 @@
+# 기존 환경의 고정 버전 목록. 이번 문서화에서는 패키지 이름·버전을 바꾸지 않았다.
+# 직접 사용: Flask/flask-restx/Flask-SQLAlchemy(SQLAlchemy), torch/torchvision,
+# scipy(SVHN .mat 로딩), pillow(PIL 이미지). 나머지에는 전이 의존성과 기존 환경 패키지가 섞여 있다.
+# 전체 설치 조합의 호환성을 추정하지 말고 설치 후 python -m pip check로 확인한다.
+# pip freeze로 이 파일을 덮어쓰면 소스 해시 기록도 달라져 Manifest를 갱신해야 한다.
 aniso8601==10.0.1
 attrs==26.1.0
 blinker==1.9.0

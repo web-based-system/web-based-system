@@ -1,8 +1,15 @@
+# 가상환경은 PC별로 설치한다. 패키지 소스와 실행 파일을 저장소에 넣지 않는다.
 venv/
 .venv/
+# Python import/실행 캐시와 macOS 폴더 메타데이터.
 __pycache__/
 *.pyc
 .DS_Store
+# 기존 백엔드 데이터 경로도 제외한다. 현재 파이프라인 기본 경로는 아래 data/다.
 backend/data/
+# 원본뿐 아니라 CSV, Manifest, Holdout 입력·정답, API 시드별 산출물 전체를 제외한다.
 data/
+# Flask 상대 SQLite URI가 만드는 instance 디렉터리도 제외한다.
 instance/
+# Step 2 로컬 산출물에는 대용량 결과와 분리 관리할 Holdout 정답도 있을 수 있다.
+artifacts/

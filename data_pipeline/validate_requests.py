@@ -1,3 +1,6 @@
+# Train/Manifest/forget_requests.csv를 읽고 요청 4개를 다시 선택해 대조한다.
+# validate_labels와 함께 실행해야 원본 라벨 진위와 Holdout까지 검증된다.
+# select_episode를 재사용하므로 동일 생성기의 회귀 검증이며 다른 알고리즘의 독립 구현은 아니다.
 import csv
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -13,6 +16,7 @@ DATA_DIR = PROJECT_DIR / "data"
 def read_csv(path, expected_fields):
     """파일 존재 여부와 열 구성을 검사하고 CSV를 읽는다."""
 
+    # 헤더 순서를 포함해 엄격히 검사한다. 데이터 값은 문자열로 반환하고 호출부가 int로 해석한다.
     if not path.exists():
         raise FileNotFoundError(f"파일이 없습니다: {path}")
 
@@ -42,6 +46,8 @@ def read_csv(path, expected_fields):
 
 
 def main():
+    # 읽기 전용이다. 요청 그룹/개수/원본 연결을 검사한 뒤 동일 seed의 선택 집합과 비교한다.
+    # 요청 CSV 행 순서는 검사하지 않지만 파일 바이트 비교 단계에서는 순서 차이도 실패한다.
     # 실제 저장된 Train, 분할 명단, 삭제 요청을 읽는다.
     train_rows = read_csv(
         DATA_DIR / "labeled" / "train_labels.csv",

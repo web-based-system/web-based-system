@@ -1,3 +1,6 @@
+# 이 파일은 데이터 파이프라인의 CSV를 HTTP/JSON 및 이미지 응답으로 연결하는 단일 Flask 앱입니다.
+# 원본/분할/삭제 요청의 실제 저장소는 data/이며, DB에는 조회용 요약만 저장합니다.
+# 전체 계약과 재구현 순서는 backend/README.md를 참고하십시오. 아래 설명 주석은 실행 로직을 바꾸지 않습니다.
 import csv
 import functools
 import hashlib
@@ -26,6 +29,8 @@ import create_episode  # noqa: E402  (삭제 요청 생성: python data_pipeline
 from torchvision.datasets import CIFAR10, SVHN  # noqa: E402
 
 SCHEMA_VERSION = "1.1"
+# schema_version은 HTTP 응답 계약 버전, dataset_version은 데이터 구분용 고정 문자열입니다.
+# 두 값은 파이프라인 CSV에 새 열을 추가하거나 원본 데이터 버전을 검증하지 않습니다.
 
 # ----------------------------------------------------------------- 데이터 파이프라인 규칙
 # 아래 값들은 data_pipeline/ 코드에 고정되어 있는 규칙을 그대로 옮긴 것입니다.
@@ -88,6 +93,7 @@ app.config["ERROR_404_HELP"] = False
 # 한글을 그대로 내보냅니다.
 app.config["RESTX_JSON"] = {"ensure_ascii": False}
 db = SQLAlchemy(app)
+# 모듈 하단의 db.create_all()도 import 시 실행되므로, 단순 import도 DB 파일을 만들 수 있습니다.
 
 
 def utc_now():
@@ -101,6 +107,7 @@ def rel_path(path):
 
 
 def sha256_file(path):
+    # CSV의 행 의미가 아니라 파일 바이트 전체를 비교합니다. 줄바꿈/정렬 변화도 해시를 바꿉니다.
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
@@ -110,6 +117,8 @@ def sha256_file(path):
 
 def sha256_json(obj):
     """정렬된 JSON 으로 정규화한 객체의 SHA-256."""
+    # 키 정렬 + 공백 없는 구분자 + UTF-8 규칙까지 같아야 같은 split_hash/request_hash가 나옵니다.
+    # 리스트 순서는 json.dumps가 정렬하지 않으므로 호출자가 assignments/episode 목록을 정렬합니다.
     text = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -126,6 +135,8 @@ class PipelineError(Exception):
 @functools.lru_cache(maxsize=None)
 def load_source(dataset_id, source_split):
     """load_dataset.py 가 data/raw 에 받아 둔 공식 원본을 불러옵니다 (다운로드하지 않음)."""
+    # 캐시 키는 (dataset_id, source_split)입니다. 성공한 Dataset 객체는 프로세스 종료까지 재사용합니다.
+    # 파일이 실행 도중 교체되어도 캐시는 자동 무효화되지 않습니다. download=False를 유지합니다.
     try:
         if dataset_id == "cifar10":
             return CIFAR10(root=str(RAW_DIR), train=(source_split == "train"), download=False)
@@ -143,6 +154,7 @@ def source_labels(dataset_id, source_split):
 
 
 def summarize_dataset(dataset_id):
+    # 선택된 14,500개 분할이 아니라 공식 원본 train/test 전체의 클래스별 개수를 집계합니다.
     info = DATASETS[dataset_id]
     result = {}
     for source_split in ("train", "test"):
@@ -169,6 +181,7 @@ def summarize_dataset(dataset_id):
 
 def parse_sample_id(sample_id):
     """파이프라인 형식 'cifar10_train_000123' → (dataset_id, source_split, source_index)."""
+    # ID 형식만 검사합니다. 분할/삭제 요청 포함 여부와 원본 인덱스 범위는 여기서 검사하지 않습니다.
     parts = sample_id.split("_")
     if len(parts) != 3:
         return None
@@ -184,6 +197,7 @@ def parse_sample_id(sample_id):
 
 
 def sample_image_png(dataset_id, source_split, source_index):
+    # 매번 PIL 이미지를 메모리 PNG로 인코딩합니다. 디스크에 PNG 파일을 추가하지 않습니다.
     ds = load_source(dataset_id, source_split)
     if not 0 <= source_index < len(ds):
         return None
@@ -196,6 +210,7 @@ def sample_image_png(dataset_id, source_split, source_index):
 # ----------------------------------------------------------------- 파이프라인 산출물
 @functools.lru_cache(maxsize=64)
 def _read_csv(path, mtime_ns, size):
+    # mtime_ns/size는 함수 본문에서 사용하지 않아도 캐시 키에 포함됩니다. 행 값은 모두 문자열입니다.
     with open(path, "r", newline="", encoding="utf-8") as f:
         return tuple(csv.DictReader(f))
 
@@ -214,6 +229,7 @@ def manifest_seed(data_dir):
     path = Path(data_dir) / "manifests" / "split_manifest.csv"
     if not path.is_file():
         return None
+    # 현재 구현은 첫 행의 seed만 읽습니다. 모든 행의 seed 일치나 파일 완전성 검사는 하지 않습니다.
     rows = read_csv(path)
     return int(rows[0]["seed"]) if rows else None
 
@@ -225,6 +241,8 @@ def run_data_dir(seed):
     return API_RUNS_DIR / f"seed{seed}"
 
 
+# 모듈 전역 경로를 바꾸는 동안 한 프로세스 안의 생성 요청을 직렬화합니다.
+# 이 Lock은 별도 서버 프로세스, 별도 CLI 실행, 아래 DB insert 트랜잭션까지 보호하지 않습니다.
 _pipeline_lock = threading.Lock()
 
 
@@ -233,6 +251,9 @@ def run_pipeline(data_dir, seed):
 
     verify_reproducibility.py 와 같은 방법으로 모듈의 경로·시드 변수만 바꾸고 main() 을 부릅니다.
     """
+    # 호출자는 _pipeline_lock을 보유해야 안전합니다. 경로와 seed만 잠시 바꾸고 finally에서 복구합니다.
+    # 두 스크립트는 한 데이터셋이 아니라 CIFAR-10과 SVHN을 함께 생성합니다.
+    # validate_*.py / record_dataset.py / verify_reproducibility.py는 여기서 실행하지 않습니다.
     saved_split = (split_dataset.DATA_DIR, split_dataset.RAW_DIR, split_dataset.SEED)
     saved_episode = (
         create_episode.DATA_DIR,
@@ -277,6 +298,7 @@ def ensure_run(seed):
         return data_dir
 
     with _pipeline_lock:
+        # forget_requests.csv의 존재만 완료 표시로 삼습니다. 기존 모든 CSV의 무결성을 재검증하지 않습니다.
         if (data_dir / "forget_requests.csv").is_file():
             return data_dir
         # 파이프라인 스크립트는 기존 파일을 덮어쓰지 않으므로, 임시 폴더에 만든 뒤 옮깁니다.
@@ -284,6 +306,7 @@ def ensure_run(seed):
         tmp = Path(tempfile.mkdtemp(prefix=f".seed{seed}_", dir=API_RUNS_DIR))
         try:
             run_pipeline(tmp, seed)
+            # 생성에 성공한 임시 폴더만 최종 위치로 옮깁니다. DB 등록과 이 이동은 별도 단계입니다.
             if data_dir.exists():  # 중간에 실패했던 흔적
                 shutil.rmtree(data_dir)
             tmp.rename(data_dir)
@@ -301,6 +324,8 @@ def ensure_run(seed):
 def label_rows(data_dir, dataset_id):
     """정답 파일들에서 이 데이터셋의 {sample_id: label}."""
     data_dir = Path(data_dir)
+    # Holdout도 분할별 개수 집계를 위해 읽습니다. 이 함수가 학습/모델 선택을 실행하는 것은 아닙니다.
+    # 같은 sample_id가 반복되면 뒤 행이 앞 라벨을 덮어씁니다. 엄격한 검사는 validate_labels.py 역할입니다.
     labels = {}
     for split in ("train", "validation", "public_test"):
         for row in read_csv(data_dir / "labeled" / f"{split}_labels.csv"):
@@ -317,6 +342,7 @@ def summarize_split(data_dir, dataset_id, seed):
     """파이프라인 산출물에서 데이터셋 하나의 분할 요약을 만듭니다 (DB 에 저장할 값)."""
     num_classes = DATASETS[dataset_id]["num_classes"]
     manifest_path = Path(data_dir) / "manifests" / "split_manifest.csv"
+    # 공유 manifest에서 해당 데이터셋만 선택하지만 manifest_sha256은 두 데이터셋을 담은 전체 파일 해시입니다.
     rows = [r for r in read_csv(manifest_path) if r["dataset"] == dataset_id]
     labels = label_rows(data_dir, dataset_id)
 
@@ -337,9 +363,11 @@ def summarize_split(data_dir, dataset_id, seed):
         )
 
     ids = [r["sample_id"] for r in rows]
+    # ID는 seed만으로 정해지지 않습니다. 정렬한 실제 (sample_id, split) 배정 전체도 해시에 포함합니다.
     assignments = sorted((r["sample_id"], r["split"]) for r in rows)
     config = {"dataset_id": dataset_id, "seed": seed, "sizes_per_class": SPLIT_SIZES_PER_CLASS}
     split_hash = sha256_json({"config": config, "assignments": assignments})
+    # checks는 저장할 진단값입니다. False/중복이 있어도 이 함수와 POST 핸들러는 등록을 중단하지 않습니다.
     return {
         "split_id": f"split_{split_hash[:16]}",
         "dataset_id": dataset_id,
@@ -363,6 +391,7 @@ def train_rows(data_dir, dataset_id):
 
 def episode_ids(data_dir, request_id):
     """forget_requests.csv 에서 요청 하나의 Episode sample_id 목록."""
+    # 중복을 제거하지 않고 정렬합니다. 따라서 중복 행은 request_hash와 episode_count_ok에 반영됩니다.
     return sorted(
         r["sample_id"]
         for r in read_csv(Path(data_dir) / "forget_requests.csv")
@@ -380,6 +409,8 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
     episode = episode_ids(data_dir, request_id)
     if not episode:
         raise PipelineError(500, f"forget_requests.csv 에 {request_id} 요청이 없습니다")
+    # Base는 별도 CSV가 아니라 Train - Episode의 집합 차이로 계산합니다.
+    # 목록(episode)은 해시/중복 검사에, 집합(episode_set)은 수량·분포 계산에 각각 사용합니다.
     episode_set = set(episode)
     base_set = train_ids - episode_set
 
@@ -423,6 +454,8 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
 class Split(db.Model):
     """데이터셋 하나의 분할 요약. sample_id 목록은 파이프라인 산출물(data_dir)에 있습니다."""
 
+    # 기본 테이블 이름은 split입니다. 원본 샘플 목록과 이미지 바이트는 DB에 저장하지 않습니다.
+    # (dataset_id, seed) 복합 UNIQUE 제약은 없고, split_id 기본키만 중복을 차단합니다.
     split_id = db.Column(db.String(40), primary_key=True)  # split_ + 해시 앞 16자
     dataset_id = db.Column(db.String(20), nullable=False)
     dataset_version = db.Column(db.String(20), nullable=False)
@@ -438,6 +471,8 @@ class Split(db.Model):
 class DeletionRequest(db.Model):
     """삭제 요청 하나. Episode sample_id 목록은 forget_requests.csv 에 있습니다."""
 
+    # 기본 테이블 이름은 deletion_request입니다. 외래키 선언은 있지만 별도의 ORM relationship은 없습니다.
+    # 요청 ID에는 split_id가 없어서 데이터셋/seed/시나리오가 같으면 같은 기본키를 사용합니다.
     deletion_request_id = db.Column(db.String(40), primary_key=True)  # 예: cifar10_seed21_S1
     split_id = db.Column(db.String(40), db.ForeignKey("split.split_id"), nullable=False)
     scenario = db.Column(db.String(2), nullable=False)
@@ -454,6 +489,7 @@ class DeletionRequest(db.Model):
 
 
 with app.app_context():
+    # import 시에도 실행됩니다. 테이블 생성만 하며 기존 스키마를 마이그레이션하지 않습니다.
     db.create_all()
 
 
@@ -474,6 +510,9 @@ api = Api(
     description="CIFAR-10 / SVHN 데이터셋 정보, 분할, 삭제 요청 (data_pipeline 산출물 기반)",
     doc="/docs",  # 문서는 /api/docs 에 열립니다
 )
+# api.model은 Swagger 스키마와 marshal 응답 형식을 함께 정의합니다.
+# expect(..., validate=True)는 JSON 입력 스키마 검사, marshal_with는 출력 필드 선택/직렬화를 담당합니다.
+# schema_version은 각 view/summary에서 명시해 반환하며, 데이터셋 목록에는 포함되지 않습니다.
 
 
 def abort_pipeline(namespace, error):
@@ -538,6 +577,7 @@ class DatasetList(Resource):
     @ns.marshal_list_with(dataset_model)
     def get(self):
         """사용할 수 있는 데이터셋을 전부 돌려준다"""
+        # 상수 목록이므로 원본 파일이나 DB 데이터가 없어도 조회할 수 있습니다.
         return list(DATASETS.values())
 
 
@@ -619,6 +659,7 @@ split_model = api.model(
 
 def split_view(split):
     """DB 의 Split 한 줄을 내보낼 모양으로 바꿉니다."""
+    # DB 스냅샷과 상대 경로 문자열로 응답을 구성합니다. CSV를 다시 읽거나 파일 존재를 확인하지 않습니다.
     root = split.data_dir
     return {
         "schema_version": SCHEMA_VERSION,
@@ -660,6 +701,7 @@ class SplitGenerate(Resource):
         dataset_id = api.payload["dataset_id"]
         seed = api.payload.get("seed", PIPELINE_SEEDS[0])
 
+        # 재요청은 DB에 저장된 요약을 즉시 반환합니다. CSV 존재/해시/최신 상태를 다시 확인하지 않습니다.
         # 같은 데이터셋 + 시드는 한 번만 만듭니다.
         old = Split.query.filter_by(dataset_id=dataset_id, seed=seed).first()
         if old is not None:
@@ -670,6 +712,7 @@ class SplitGenerate(Resource):
             result = summarize_split(data_dir, dataset_id, seed)
         except PipelineError as e:
             abort_pipeline(ns_splits, e)
+        # 파일 생성 후 별도의 DB 트랜잭션으로 요약을 저장합니다. 동시 insert 충돌을 처리하는 재시도는 없습니다.
         split = Split(**result)
         db.session.add(split)
         db.session.commit()
@@ -688,6 +731,7 @@ class SplitItem(Resource):
 
 
 def get_split_or_abort(split_id):
+    # ID 존재 여부만 검사합니다. 연결된 data_dir의 내용까지 검증하지 않습니다.
     split = db.session.get(Split, split_id)
     if split is None:
         ns_splits.abort(404, f"{split_id} 분할이 없습니다")
@@ -776,6 +820,7 @@ deletion_detail_model = api.inherit(
 
 def deletion_view(req):
     """DB 의 삭제 요청 한 줄을 deletion_model 모양으로 바꿉니다."""
+    # 데이터셋 정보/파일 경로는 연결된 Split에서 가져오고 수량/검사값은 저장 당시 DB 요약을 씁니다.
     split = db.session.get(Split, req.split_id)
     return {
         "schema_version": SCHEMA_VERSION,
@@ -829,6 +874,7 @@ class DeletionRequestList(Resource):
                 400, f"create_episode.py 의 S2 는 클래스 {S2_TARGET_CLASS} 만 지원합니다"
             )
 
+        # HTTP 응답 ID는 CSV request_id와 같습니다. request_hash는 무결성용 값이며 ID에 쓰지 않습니다.
         request_id = f"{split.dataset_id}_seed{seed}_{scenario}"
         old = db.session.get(DeletionRequest, request_id)
         if old is not None:
@@ -840,6 +886,7 @@ class DeletionRequestList(Resource):
             )
         except PipelineError as e:
             abort_pipeline(ns_deletions, e)
+        # checks 값이 실패여도 등록을 막지는 않습니다. validate_requests.py의 엄격한 검증과 구별하십시오.
         req = DeletionRequest(**result)
         db.session.add(req)
         db.session.commit()
@@ -861,6 +908,8 @@ class DeletionRequestItem(Resource):
         req = get_deletion_or_abort(deletion_request_id)
         split = db.session.get(Split, req.split_id)
         data_dir = PROJECT_ROOT / split.data_dir
+        # 상세 GET은 POST/요약 조회와 달리 현재 CSV를 읽어 sample_id 순으로 Episode 목록을 붙입니다.
+        # DB의 수량/해시는 생성 당시 값이므로 CSV가 바뀌면 목록과 요약이 서로 달라질 수 있습니다.
         try:
             label_of = {
                 r["sample_id"]: int(r["label"]) for r in train_rows(data_dir, split.dataset_id)
@@ -875,6 +924,7 @@ class DeletionRequestItem(Resource):
 
 
 def get_deletion_or_abort(deletion_request_id):
+    # ID 조회만 담당합니다. Episode CSV가 없거나 요청 목록이 변했는지는 상세 GET에서 별도로 드러납니다.
     req = db.session.get(DeletionRequest, deletion_request_id)
     if req is None:
         ns_deletions.abort(404, f"{deletion_request_id} 삭제 요청이 없습니다")
@@ -894,6 +944,7 @@ class SampleImage(Resource):
     @ns_samples.response(200, "32x32 PNG 이미지")
     def get(self, sample_id):
         """이미지 한 장을 PNG 로 돌려준다"""
+        # 형식과 원본 인덱스 범위만 검사합니다. DB 등록/Train 소속/삭제 요청 소속은 요구하지 않습니다.
         parsed = parse_sample_id(sample_id)
         try:
             png = sample_image_png(*parsed) if parsed else None
@@ -910,4 +961,5 @@ app.register_blueprint(api_bp)
 
 
 if __name__ == "__main__":
+    # 개발 서버 기본값(127.0.0.1:5000)으로 실행합니다. import 경로에서는 서버를 시작하지 않습니다.
     app.run(debug=True)

@@ -1,0 +1,34 @@
+{
+  "class_names": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ],
+  "dataset_id": "svhn",
+  "dataset_version": "v1",
+  "deletion_request_id": "del_demo_only",
+  "eval_sets": [
+    "validation"
+  ],
+  "experiment_id": "exp_demo_step2",
+  "fixture": true,
+  "memory_base_per_class": 1,
+  "memory_episode_count": 2,
+  "output_hashes": {
+    "eval_sets.json": "7e8d4641cc1727d7a0d567ae0500df3a2f48cabe7b7e8d31cd89b7b401c6fdbc",
+    "evaluation_labels.csv": "7fa004efb578ad454a6d162b79afa61ce679215b92210cb85516fe3a5cc5199c",
+    "memory_selection.csv": "758847f5b28ac652d2773bd60434e675e159bc8c3df529cf47d666ab3ccbb044"
+  },
+  "run_mode": "mock",
+  "scenario": "S1",
+  "schema_version": "1.1",
+  "seed": 21,
+  "split_id": "split_demo_only"
+}

@@ -1,10 +1,16 @@
 <!doctype html>
+<!--
+  Flask의 GET /가 제공하는 단일 화면이다. 별도 프런트엔드 빌드·라이브러리·정적 JS 파일 없이
+  아래 CSS와 JavaScript가 모두 실행된다. 데이터 파일/DB를 직접 읽지 않고 같은 서버의 /api만 호출한다.
+  DOM ID, API 필드, 상태 전이와 현재 제약의 상세 계약은 ../README.md에 정리되어 있다.
+-->
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>데이터 및 삭제 요청</title>
     <style>
+      /* 공통 색상: accent=조작/공식 분포, base=잔존 표본, episode=삭제 대상, ok/bad=검증 표시. */
       :root {
         --bg: #f6f7f9;
         --card: #fff;
@@ -17,6 +23,7 @@
         --ok: #1f8a4c;
         --bad: #c62f2f;
       }
+      /* 전체 레이아웃: 최대 1100px의 세 단계 카드를 세로로 배치하고 입력 행은 폭에 맞춰 줄바꿈한다. */
       * {
         box-sizing: border-box;
       }
@@ -72,6 +79,7 @@
         font-size: 12px;
         margin-right: 6px;
       }
+      /* 입력·버튼과 메시지: .hidden의 display:none이 결과 구역과 조건부 컨트롤의 표시를 결정한다. */
       .row {
         display: flex;
         flex-wrap: wrap;
@@ -121,6 +129,7 @@
         display: none;
       }
 
+      /* JavaScript의 card()가 만드는 공통 요약 카드. ok/bad 클래스는 값의 글자색만 바꾼다. */
       .cards {
         display: flex;
         flex-wrap: wrap;
@@ -149,7 +158,7 @@
         color: var(--bad);
       }
 
-      /* 막대그래프: 클래스마다 한 줄 */
+      /* 막대그래프: 클래스마다 이름/막대/수치 세 칸. 세그먼트 폭은 drawBars()가 행 합계의 최댓값으로 계산한다. */
       .bars {
         display: grid;
         grid-template-columns: 90px 1fr 60px;
@@ -193,6 +202,7 @@
         margin-right: 4px;
         vertical-align: -1px;
       }
+      /* 공식 Train/Test 분포는 두 열이며, 뷰포트 760px 이하에서 한 열로 바뀐다. */
       .two {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -208,6 +218,7 @@
         }
       }
 
+      /* 분할 응답의 splits 배열을 표시하는 표. 순서·개수·클래스 수치는 서버 응답을 그대로 따른다. */
       table {
         border-collapse: collapse;
         width: 100%;
@@ -226,7 +237,7 @@
         font-size: 12px;
       }
 
-      /* 삭제 대상 이미지 */
+      /* 삭제 대상 이미지: 76px 이상 셀을 자동 배치하고, 원본 32x32 이미지를 64x64로 확대 표시한다. */
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
@@ -270,7 +281,7 @@
     </header>
 
     <main>
-      <!-- 1. 데이터셋 선택과 요약 -->
+      <!-- 1. dataset 목록은 시작 시 API로 채우고, 요약 조회 성공 때만 summary의 hidden을 해제한다. -->
       <section>
         <h2><span class="step">1</span>데이터셋 선택과 요약</h2>
         <div class="row">
@@ -297,7 +308,7 @@
         <div id="msg-summary" class="msg"></div>
       </section>
 
-      <!-- 2. 분할 -->
+      <!-- 2. 만들기와 ID 조회가 모두 showSplit()으로 합류한다. split-id는 표시용이면서 조회 입력이다. -->
       <section>
         <h2>
           <span class="step">2</span>데이터 분할 (Train / Validation / Public
@@ -334,7 +345,7 @@
         <div id="msg-split" class="msg"></div>
       </section>
 
-      <!-- 3. 삭제 요청 -->
+      <!-- 3. 생성은 메모리의 currentSplit을 사용한다. del-id 직접 조회는 그 분할 상태를 갱신하지 않는다. -->
       <section>
         <h2><span class="step">3</span>삭제 요청 (Base / Episode)</h2>
         <div class="row">
@@ -409,14 +420,19 @@
 
     <script>
       // ------------------------------------------------------------------ 공통
+      // 이 네 값은 페이지 메모리에만 존재한다. 새로고침하면 초기화되며 DB의 목록을 자동 복원하지 않는다.
       let datasets = []; // GET /api/datasets/ 결과
+      // 마지막 showSplit() 응답 전체. 데이터셋 선택만 바꿔도 이 값은 지워지지 않는 현재 동작에 유의한다.
       let currentSplit = null;
+      // 마지막 삭제 요청의 전체 Episode 표본. 서버 페이지네이션 없이 필터/더 보기를 이 배열에서 처리한다.
       let episodeSamples = [];
       let gridLimit = 100; // 이미지 그리드는 100장씩 보여 줍니다
 
       const $ = (id) => document.getElementById(id);
 
-      // API 를 부르고 JSON 을 돌려줍니다. 실패하면 서버가 보낸 message 를 에러로 던집니다.
+      // 같은 origin의 API를 호출한다. body가 있을 때만 JSON 본문과 Content-Type을 붙인다.
+      // JSON 파싱 실패는 {}로 대체한다. HTTP 실패는 상태/message/errors를 합친 Error로 run()에 전달한다.
+      // 성공 응답은 {status, data}여서 POST의 201(새 생성)과 200(기존 결과 재사용)을 구분할 수 있다.
       async function api(method, url, body) {
         const res = await fetch(url, {
           method,
@@ -433,12 +449,14 @@
         return { status: res.status, data };
       }
 
+      // textContent로 메시지를 넣고 className을 통째로 교체한다. API 문자열을 메시지 영역의 HTML로 해석하지 않는다.
       function setMsg(id, text, isError = false) {
         $(id).textContent = text;
         $(id).className = "msg" + (isError ? " error" : "");
       }
 
-      // 버튼을 누르는 동안 비활성화하고, 에러는 그 구역의 메시지 칸에 보여 줍니다.
+      // 실행 중인 버튼 하나만 잠그고 finally에서 복구한다. 다른 버튼/선택 변경이나 요청 응답 순서는 잠그지 않는다.
+      // work()의 실패는 해당 msgId에 표시하며, 이미 보이던 성공 결과를 지우거나 자동으로 재시도하지 않는다.
       async function run(button, msgId, work) {
         button.disabled = true;
         try {
@@ -450,18 +468,22 @@
         }
       }
 
+      // 표본에 들어 있는 데이터셋이 아니라 현재 드롭다운의 class_names[c]를 참조한다.
       function className(c) {
         const d = datasets.find((x) => x.dataset_id === $("dataset").value);
         return d ? d.class_names[c] : String(c);
       }
 
+      // innerHTML에 합칠 마크업을 반환한다. 별도 HTML escape가 없으므로 현재 서버가 정한 값 형식을 전제로 한다.
       function card(k, v, cls = "") {
         return `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
       }
 
+      // 개수 필드는 서버에서 숫자로 제공된다는 계약이다. 예: 10000 -> "10,000".
       const fmt = (n) => n.toLocaleString("ko-KR");
 
-      // 막대그래프. rows = [{name, values: [{n, color}]}]
+      // rows = [{name, values: [{n, color}]}]. 모든 행의 합계 중 최댓값을 폭의 기준으로 사용한다(min=1).
+      // 단일 값은 한 막대, Base/Episode 두 값은 같은 트랙의 누적 막대와 "Base / Episode" 수치로 만든다.
       function drawBars(el, rows) {
         const max = Math.max(
           ...rows.map((r) => r.values.reduce((s, v) => s + v.n, 0)),
@@ -486,6 +508,8 @@
       }
 
       // ------------------------------------------------------------------ 1. 데이터셋
+      // 최초 1회 목록을 가져와 <option>을 채운다. 브라우저가 첫 항목을 선택하고 showDatasetInfo()를 호출한다.
+      // 목록/클래스 정보는 빈 배열이 아닌 정상 API 응답을 전제로 하며, 여기서 원본 이미지를 내려받지는 않는다.
       async function loadDatasets() {
         const { data } = await api("GET", "/api/datasets/");
         datasets = data;
@@ -495,6 +519,8 @@
         showDatasetInfo();
       }
 
+      // 선택 메타데이터, S2 대상 클래스(기본 3), 그리드 필터를 새로 그리고 기존 요약만 숨긴다.
+      // currentSplit·episodeSamples·분할/삭제 결과·ID 입력은 초기화하지 않는다. 재구현 시 이 제약을 구분한다.
       function showDatasetInfo() {
         const d = datasets.find((x) => x.dataset_id === $("dataset").value);
         $("dataset-info").textContent =
@@ -513,6 +539,9 @@
         $("summary").classList.add("hidden");
       }
 
+      // 공식 원본 train/test의 전체 수와 클래스 분포를 표시한다(선택한 분할의 수량이 아님).
+      // 안내 문구와 달리 현재 서버는 자동 다운로드하지 않는다. 원본이 없으면 API 오류를 표시한다.
+      // 응답 시점의 선택값을 대조하거나 이전 요청을 취소하지 않아 선택 변경과 응답이 엇갈릴 수 있다.
       async function loadSummary() {
         setMsg(
           "msg-summary",
@@ -541,6 +570,8 @@
       }
 
       // ------------------------------------------------------------------ 2. 분할
+      // POST/GET 공통 렌더러. 응답을 currentSplit으로 저장하고 필요하면 선택 데이터셋을 맞춘다.
+      // checks는 표시용이며 false여도 렌더링/후속 조작을 중단하지 않는다. 입력 seed 자체는 동기화하지 않는다.
       function showSplit(split, status) {
         currentSplit = split;
         $("split-id").value = split.split_id;
@@ -570,6 +601,7 @@
           )
           .join("");
         $("split").classList.remove("hidden");
+        // data-posted는 createSplit()이 설정하고 getSplit()이 지운다. HTTP 200의 안내 문구를 고르는 용도다.
         const note =
           status === 201
             ? "새로 만들었습니다."
@@ -582,6 +614,8 @@
         );
       }
 
+      // Number()로 읽은 시드를 고정 dataset_version="v1"과 전송한다. 허용값 검증은 서버에 맡긴다.
+      // 실패하더라도 data-posted와 이전 currentSplit은 남는다.
       async function createSplit() {
         setMsg("msg-split", "분할을 만드는 중…");
         $("split-seed").dataset.posted = "1";
@@ -593,6 +627,7 @@
         showSplit(data, status);
       }
 
+      // 사용자가 입력한 ID를 별도 trim/URL 인코딩 없이 URL에 이어 붙여 조회한다.
       async function getSplit() {
         delete $("split-seed").dataset.posted;
         const { status, data } = await api(
@@ -603,6 +638,8 @@
       }
 
       // ------------------------------------------------------------------ 3. 삭제 요청
+      // 현재 분할이 없으면 네트워크 호출 전에 실패한다. 분할 ID는 입력칸이 아닌 currentSplit에서 읽는다.
+      // S2에만 target_class를 넣고 POST 응답의 ID로 다시 GET하여 상세 표본/통계를 얻는다.
       async function createDeletion() {
         if (!currentSplit)
           throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
@@ -627,6 +664,8 @@
         );
       }
 
+      // ID 직접 조회와 생성 후 조회가 공유하는 렌더러. 데이터셋 드롭다운만 상세 응답에 맞춘다.
+      // 상세의 split_id로 currentSplit을 교체하거나 시나리오/시드/대상 클래스 입력을 맞추지는 않는다.
       async function getDeletion(id, note = "불러왔습니다.") {
         const { data } = await api("GET", `/api/deletion-requests/${id}`);
         $("del-id").value = data.deletion_request_id;
@@ -637,6 +676,7 @@
 
         // Summary Card: 삭제 수 · 시나리오 · 시드
         const c = data.checks;
+        // 필수 검증 카드는 세 검사만 AND한다. 실패는 색/문구로 표시하고 이미지나 버튼을 잠그지는 않는다.
         const allOk =
           c.overlap_ids === 0 && c.union_equals_train && c.episode_count_ok;
         $("del-cards").innerHTML =
@@ -668,7 +708,7 @@
           })),
         );
 
-        // Image Grid: 삭제 대상 이미지
+        // 새 상세를 받으면 전체 표본을 교체하고 필터/표시 수를 초기화해 처음 100장부터 그린다.
         episodeSamples = data.episode_samples;
         $("grid-filter").value = "";
         gridLimit = 100;
@@ -681,6 +721,8 @@
         );
       }
 
+      // 먼저 숫자 label로 필터링한 뒤 앞의 gridLimit개를 그린다. 서버에는 추가 목록 요청을 보내지 않는다.
+      // 이미지 요청은 각 <img>의 /api/samples/{sample_id}/image에서 발생하고 표본 순서는 API 배열 순서다.
       function drawGrid() {
         const f = $("grid-filter").value;
         const shown =
@@ -702,6 +744,8 @@
       }
 
       // ------------------------------------------------------------------ 버튼 연결
+      // 조회/생성 버튼은 run()으로 감싸 해당 버튼 잠금과 구역별 오류 표시를 공유한다.
+      // 선택·필터·더 보기 이벤트는 동기 렌더링만 하며 다른 API 요청을 취소하지 않는다.
       $("dataset").addEventListener("change", showDatasetInfo);
       $("btn-summary").addEventListener("click", (e) =>
         run(e.target, "msg-summary", loadSummary),
@@ -733,6 +777,7 @@
         drawGrid();
       });
 
+      // 스크립트가 body 끝에 있어 DOM 준비 후 실행된다. 최초 목록 실패는 요약 구역 메시지에 표시한다.
       loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
     </script>
   </body>

@@ -1,3 +1,6 @@
+# CSV 6개와 공식 원본의 라벨/ID/집합 관계를 검사하는 읽기 전용 진입점이다.
+# 성공하면 메시지만 출력한다. 예외는 잡지 않으므로 실패 시 traceback과 비정상 종료가 발생한다.
+# PNG 파일의 존재는 검사하지만 픽셀 내용/파일 해시는 여기서 비교하지 않는다.
 import csv
 from collections import Counter
 from pathlib import Path
@@ -24,6 +27,7 @@ EXPECTED_COUNTS = {
 def read_csv(path, expected_fields):
     """CSV의 열 구성을 확인하고 행 목록을 반환한다."""
 
+    # expected_fields와 헤더의 값/순서가 모두 같아야 한다. 추가 열도 허용하지 않는다.
     if not path.exists():
         raise FileNotFoundError(f"파일이 없습니다: {path}")
 
@@ -56,6 +60,7 @@ def read_csv(path, expected_fields):
 def index_by_id(rows, filename):
     """중복 ID를 검사하고 ID로 행을 찾을 수 있게 만든다."""
 
+    # 같은 sample_id가 두 번 나오면 즉시 실패하며 결과 dict는 원래 행 객체를 가리킨다.
     indexed = {}
 
     for row in rows:
@@ -74,6 +79,7 @@ def index_by_id(rows, filename):
 def load_original_labels():
     """저장된 공식 원본에서 정답 배열을 읽는다."""
 
+    # 반환 형태는 labels[dataset][source_split][source_index]다. 전처리/학습 transform은 적용하지 않는다.
     # 이미 다운로드한 원본만 사용한다.
     cifar_train = CIFAR10(
         root=str(RAW_DIR), train=True, download=False
@@ -111,6 +117,8 @@ def load_original_labels():
 
 
 def main():
+    # 단계: 엄격한 CSV 읽기/ID 인덱싱 -> Manifest 메타데이터/시드 -> 정답·입력 연결
+    # -> 공식 라벨 대조 -> 데이터셋/분할별 전체 수량 및 클래스 균형 검사.
     # 전체 분할 명단에는 정답 열이 없어야 한다.
     manifest_rows = read_csv(
         DATA_DIR / "manifests" / "split_manifest.csv",

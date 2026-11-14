@@ -1,0 +1,14 @@
+{
+  "dataset_id": "svhn",
+  "dataset_version": "v1",
+  "eval_sets": [
+    "validation"
+  ],
+  "experiment_id": "exp_demo_step2",
+  "memory_base_per_class": 1,
+  "memory_episode_count": 2,
+  "run_mode": "mock",
+  "scenario": "S1",
+  "schema_version": "1.1",
+  "seed": 21
+}

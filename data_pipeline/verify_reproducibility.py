@@ -1,3 +1,6 @@
+# 기존 기록 확인 -> 새 임시 폴더/별도 프로세스 재생성 -> CSV/PNG 바이트 비교 진입점이다.
+# 기존 data/는 읽기만 하며 임시 출력은 종료 시 정리한다. 네트워크 다운로드는 하지 않는다.
+# 현재 자식 프로세스는 기록된 seed를 전달하지 않아 split_dataset 기본값 21을 사용한다.
 import hashlib
 import json
 import subprocess
@@ -29,6 +32,8 @@ def calculate_sha256(path):
 def check_recorded_files():
     """기록 당시와 현재 파일이 같은지 먼저 검사한다."""
 
+    # JSON의 files 안 모든 그룹을 순회한다. 저장된 sha256을 비교하며 size_bytes는 직접 비교하지 않는다.
+    # JSON 자체를 별도 서명/해시로 검증하거나 기록 환경과 현재 패키지 버전을 비교하지는 않는다.
     manifest_path = (
         DATA_DIR / "manifests" / "dataset_manifest.json"
     )
@@ -68,6 +73,9 @@ def run_script(module_name, temporary_project):
     #
     # 원본 데이터는 기존 data/raw를 사용하므로
     # 다운로드하거나 큰 원본 파일을 복사하지 않는다.
+    # runner 문자열은 Python -c에 전달하는 실제 코드다. 모듈 import 후 전역 경로를 덮어쓴다.
+    # create_episode는 경로를 import 시 계산하므로 DATA_DIR뿐 아니라 세 파일 경로도 바꿔야 한다.
+    # SEED는 여기서 덮어쓰지 않는다. 기록 seed=42의 완전 재현이 미지원인 이유다.
     runner = """
 import importlib
 import sys
@@ -121,6 +129,7 @@ module.main()
 def compare_files(temporary_data):
     """기존 결과와 독립 재생성 결과를 파일 단위로 비교한다."""
 
+    # JSON 기록 파일 자체는 재생성/비교하지 않는다. CSV는 내용/순서/인코딩/개행까지 바이트가 같아야 한다.
     csv_paths = [
         "manifests/split_manifest.csv",
         "labeled/train_labels.csv",
@@ -180,6 +189,8 @@ def compare_files(temporary_data):
 
 
 def main():
+    # 네 모듈을 순서대로 서로 다른 자식 프로세스에서 실행한다. stdout/stderr는 부모 터미널을 상속한다.
+    # check=True이므로 자식의 첫 실패에서 CalledProcessError로 중단되며 앞선 stderr가 실제 원인이다.
     # 재실행에 필요한 기존 코드가 있는지 확인한다.
     modules = (
         "split_dataset",
