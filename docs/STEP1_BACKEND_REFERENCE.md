@@ -1,4 +1,4 @@
-# Backend 동작 계약과 재구현 설명
+# Step 1 Backend 동작 계약과 재구현 설명
 
 이 문서는 `app.py`의 현재 구현을 설명한다. 기준은 `8582a52`의 실행 로직이며, 함께 추가한 설명 주석은 그 로직을 변경하지 않는다. **수정되어야 할 점도 현재 동작과 구분해 기록**한다. 다른 구현체가 같은 결과를 내려면 URL뿐 아니라 CSV 선택, 정렬, 해시 입력, 캐시와 DB 저장 시점까지 맞춰야 한다.
 
@@ -9,7 +9,7 @@
 
 ## 1. 담당 범위와 파일
 
-`backend/app.py` 하나에 Flask 설정, 원본 로더, CSV 어댑터, SQLAlchemy 모델, RESTX 스키마, HTTP 핸들러를 모두 둔다. `backend/README.md`는 그 구조를 설명하는 문서다. 원본 이미지를 내려받거나 학습·Unlearning을 실행하는 서버가 아니다. 여기서 “삭제 요청 생성”은 삭제 대상 ID를 등록하고 조회하는 동작이다. 원본 이미지·Train CSV·모델 가중치를 지우지 않는다.
+`backend/app.py` 하나에 Flask 설정, 원본 로더, CSV 어댑터, SQLAlchemy 모델, RESTX 스키마, HTTP 핸들러를 모두 둔다. 이 문서는 KIMJUNHYUK의 Step 1 구조를 설명한다. 다른 팀원의 Step 2 `backend/README.md`와 함께 보존할 수 있도록 docs에 둔다. 원본 이미지를 내려받거나 학습·Unlearning을 실행하는 서버가 아니다. 여기서 “삭제 요청 생성”은 삭제 대상 ID를 등록하고 조회하는 동작이다. 원본 이미지·Train CSV·모델 가중치를 지우지 않는다.
 
 ```text
 브라우저 → Flask route / RESTX Resource

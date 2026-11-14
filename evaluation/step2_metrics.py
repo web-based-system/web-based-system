@@ -281,6 +281,9 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
     for key in ("schema_version", "run_mode", "dataset_id", "dataset_version", "seed", "scenario"):
         if metadata.get(key) != config.get(key):
             raise ProjectError("CONFLICT", "데이터 준비 설정과 평가 설정이 다릅니다.", {"field": key, "expected": config.get(key), "actual": metadata.get(key)})
+    for key, default in (("source_profile", "pipeline_v1"), ("memory_selection_policy", "a_python_v1")):
+        if metadata.get(key, default) != config.get(key, default):
+            raise ProjectError("CONFLICT", "평가의 호환 프로필과 데이터 준비가 다릅니다.", {"field": key})
     class_names = list(CLASS_NAMES[config["dataset_id"]])
     if metadata.get("class_names") != class_names:
         raise _error("준비 자료의 클래스 순서가 다릅니다.")

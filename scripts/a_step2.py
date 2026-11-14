@@ -57,6 +57,9 @@ def validate_preparation(config, directory):
     for key in ("schema_version", "run_mode", "dataset_id", "dataset_version", "seed", "scenario", "class_names"):
         if metadata.get(key) != config[key]:
             raise ProjectError("CONFLICT", "데이터 준비 설정과 검증 설정이 다릅니다", {"field": key})
+    for key, default in (("source_profile", "pipeline_v1"), ("memory_selection_policy", "a_python_v1")):
+        if metadata.get(key, default) != config.get(key, default):
+            raise ProjectError("CONFLICT", "데이터 준비의 호환 프로필과 설정이 다릅니다", {"field": key})
     verify_artifact_hashes(root, metadata, ["memory_selection.csv", "evaluation_labels.csv", "eval_sets.json"])
     return metadata
 
@@ -96,7 +99,7 @@ def prediction_context(config, explicit=None):
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
     commands = result.add_subparsers(dest="command", required=True)
-    for command in ("prepare", "seed-data", "validate-bank", "validate-predictions", "evaluate", "verify-m1"):
+    for command in ("prepare", "seed-data", "validate-bank", "validate-predictions", "evaluate", "verify-m1", "evaluate-backend", "export-backend"):
         part = commands.add_parser(command)
         part.add_argument("--config", required=True, help="JSON 설정; CLI가 operation을 명령에 맞게 확정")
         part.add_argument("--output-dir", required=True, help="기존 산출물이 없는 새 작업 폴더")
@@ -104,16 +107,24 @@ def parser():
             part.add_argument("--data-dir", required=True, help="Step 1 데이터 루트; seed-data는 raw만 재사용")
         else:
             part.add_argument("--preparation-dir", required=True)
-        if command in ("validate-bank", "validate-predictions", "evaluate"):
+        if command in ("validate-bank", "validate-predictions", "evaluate", "evaluate-backend", "export-backend"):
             part.add_argument("--bank", required=True)
             part.add_argument("--retain-only", action="store_true", help="M1 후 Base 전용 메모리")
-        if command in ("validate-predictions", "evaluate"):
+        if command in ("validate-predictions", "evaluate", "evaluate-backend"):
             part.add_argument("--predictions", required=True)
         if command == "validate-predictions":
             part.add_argument("--query-features", help="feature_pipeline_id와 features(ID->128-vector)를 담은 JSON")
         if command == "verify-m1":
             for name in ("before-bank", "after-bank", "before-predictions", "after-predictions", "before-checkpoint", "after-checkpoint"):
                 part.add_argument("--" + name, required=True)
+        if command in ("evaluate-backend", "export-backend"):
+            part.add_argument("--checkpoint", required=True, help="백엔드 tensor-only Base checkpoint")
+        if command == "evaluate-backend":
+            part.add_argument("--backend-phase", choices=("before", "after"), required=True,
+                              help="저장된 M1 NPZ에서 평가할 단계; 이웃 검증은 별도")
+        if command == "export-backend":
+            part.add_argument("--backend-dir", required=True, help="팀 모델의 cnn.py가 있는 폴더")
+            part.add_argument("--raw-dir", required=True, help="이미 내려받은 공식 원본 폴더")
     return result
 
 
@@ -125,6 +136,8 @@ def main(argv=None):
         if not isinstance(raw_config, dict):
             raise ProjectError("INVALID_CONFIG", "설정 JSON은 객체여야 합니다")
         raw_config["operation"] = operation
+        if args.command == "evaluate-backend":
+            raw_config["backend_phase"] = args.backend_phase
         if getattr(args, "retain_only", False):
             raw_config["memory_state"] = "retain_only"
         config = validate_config(raw_config, operation)
@@ -134,6 +147,19 @@ def main(argv=None):
             result = prepare_data(config, {"data_dir": args.data_dir}, output, progress)
         elif args.command == "seed-data":
             result = prepare_seed_data(config, {"data_dir": args.data_dir}, output, progress)
+        elif args.command == "evaluate-backend":
+            from evaluation.step2_backend import evaluate_backend
+            result = evaluate_backend(config, {
+                "preparation_dir": args.preparation_dir, "bank": args.bank,
+                "checkpoint": args.checkpoint, "predictions": args.predictions,
+            }, output, progress)
+        elif args.command == "export-backend":
+            from evaluation.step2_backend_export import export_backend_predictions
+            result = export_backend_predictions(config, {
+                "preparation_dir": args.preparation_dir, "bank": args.bank,
+                "checkpoint": args.checkpoint, "backend_dir": args.backend_dir,
+                "raw_dir": args.raw_dir,
+            }, output, progress)
         elif args.command == "evaluate":
             validate_preparation(config, args.preparation_dir)
             result = evaluate(config, {"preparation_dir": args.preparation_dir, "predictions": args.predictions, "memory_bank": args.bank}, output, progress)

@@ -52,3 +52,11 @@ schema_version,run_mode,experiment_id,comparison_group_id,model_id,reference_mod
 벡터 크기와 값만으로 실제 고정 Base CNN에서 추출됐음을 인증할 수 없다. report는 `scope=artifact_contract_validation`, `features_source_provenance_verified=false`를 명시한다. 쿼리 특징이 없으면 가장 가까운 이웃을 다시 계산하지 않으므로 `nearest_neighbors_recomputed=false`다. 연구 모델의 출처, C의 자원 등록, UUID 발급/등록 일치 여부, 실제 웹 표시 비교는 별도 역할의 증거가 필요하다.
 
 작은 예제는 `run_mode=mock`과 명시적 memory_base_per_class/memory_episode_count를 사용한다. 연구는 해당 override 자체를 거부한다. JSONL fixture의 성공을 정식 Parquet 보존·실파일 검증이나 실제 연구 Step 2 전체 완료로 기록하지 않는다.
+
+## 다른 브랜치의 NPZ·체크포인트 연결
+
+`evaluation.step2.evaluate_backend`는 저장된 NPZ를 확률 전용 범위로 읽는다. 정확한 A 메모리 선정·라벨·coverage·전후 확률을 검사하지만, 기록되지 않은 이웃은 생성하지 않는다. 보고서는 S2-06/07 BLOCKED와 최근접 미검증을 명시한다.
+
+`evaluation.step2.export_backend_predictions`는 외부 팀의 SpecCNN과 tensor-only checkpoint를 CPU로 읽어 canonical bank, 전체 평가 JSONL, query features를 생성한다. 모델을 학습하거나 메모리를 삭제하지 않는다. 출력은 기존 evaluate/validate-predictions/verify-m1에 사용할 수 있다.
+
+두 경로는 config와 준비 metadata에 `memory_selection_policy="backend_numpy_v1"`을 명시해야 한다. bank의 `neighbor_policy="backend_numpy_v1"`은 float32·bank 행 순서 동률 규칙을 뜻하며, 기본 A의 거리/ID 순서는 그대로다. 새 API의 반올림된 JSON은 확률 평가 입력으로 사용하지 않는다. [전체 연결 절차](../docs/A_STEP2_BRANCH_COMPATIBILITY.md)에 함수 입력·명령·출력·검증 범위를 정리했다.

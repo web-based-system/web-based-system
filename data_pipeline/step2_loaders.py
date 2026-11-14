@@ -57,7 +57,9 @@ class ImageBatchLoader:
             if split not in ("train", "validation", "public_test", "holdout") or source_split != ("train" if split in ("train", "validation") else "test"):
                 raise ProjectError("INVALID_CONFIG", "ID 매핑의 분할 출처가 다릅니다.")
             expected = canonical_sample_id(self.dataset_id, self.dataset_version, source_split, index)
-            source_id = f"{self.dataset_id}_{source_split}_{index:06d}"
+            source_id = (f"{self.dataset_id}-{source_split}-{index:05d}"
+                         if self.metadata.get("source_profile", "pipeline_v1") == "lsy_step1"
+                         else f"{self.dataset_id}_{source_split}_{index:06d}")
             if row["sample_id"] != expected or row["source_sample_id"] != source_id:
                 raise ProjectError("INVALID_CONFIG", "canonical/source ID와 원본 인덱스가 다릅니다.")
             if expected in self.samples or source_id in self.source_to_canonical:

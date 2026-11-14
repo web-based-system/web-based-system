@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | 함수별 입력·출력, CSV 스키마 | [data_pipeline/README.md](../data_pipeline/README.md) | 열 순서, ID, 수량, 덮어쓰기 동작 |
 | RNG 초기화와 순서 | 같은 문서의 분할·Episode 알고리즘 | 선택된 샘플과 전체 해시 |
-| API 입력·응답·직렬화 | [backend/README.md](../backend/README.md) | 상태 코드, JSON 타입, 응답 구조 |
+| API 입력·응답·직렬화 | [Step 1 Backend](STEP1_BACKEND_REFERENCE.md) | 상태 코드, JSON 타입, 응답 구조 |
 | ID 생성과 SHA-256 | 같은 문서의 ID·해시 규칙 | 기존 ID로 조회할 수 없음 |
 | DB 모델·초기화·캐시 | 같은 문서의 DB/운영 절 | 중복 등록, 재시작, 파일 변경 후 동작 |
 | HTML ID·함수·이벤트 | [frontend/README.md](../frontend/README.md) | 화면의 요청 순서와 표시 결과 |

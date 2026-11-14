@@ -66,6 +66,14 @@ def validate_config(config, operation=None):
         raise ProjectError("INVALID_CONFIG", "특징 차원은 128입니다")
     if result.get("memory_state", "full") not in ("full", "retain_only"):
         raise ProjectError("INVALID_CONFIG", "memory_state는 full 또는 retain_only여야 합니다")
+    # 호환 정책은 명시적으로 선택한다. 누락된 키는 기존 정책으로 해석하며
+    # 기본 설정/산출물의 바이트를 바꾸지 않도록 정규화 결과에 추가하지 않는다.
+    for key, choices in (
+        ("source_profile", ("pipeline_v1", "lsy_step1")),
+        ("memory_selection_policy", ("a_python_v1", "backend_numpy_v1")),
+    ):
+        if key in result and (not isinstance(result[key], str) or result[key] not in choices):
+            raise ProjectError("INVALID_CONFIG", f"{key} 값이 지원되지 않습니다", {"allowed": list(choices)})
     if operation is not None and result.get("operation", operation) != operation:
         raise ProjectError("INVALID_CONFIG", f"operation은 {operation}이어야 합니다")
     if result["run_mode"] == "research" and any(key in result for key in ("memory_base_per_class", "memory_episode_count")):

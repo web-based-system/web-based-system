@@ -1,6 +1,6 @@
 # 이 파일은 데이터 파이프라인의 CSV를 HTTP/JSON 및 이미지 응답으로 연결하는 단일 Flask 앱입니다.
 # 원본/분할/삭제 요청의 실제 저장소는 data/이며, DB에는 조회용 요약만 저장합니다.
-# 전체 계약과 재구현 순서는 backend/README.md를 참고하십시오. 아래 설명 주석은 실행 로직을 바꾸지 않습니다.
+# Step 1 계약은 docs/STEP1_BACKEND_REFERENCE.md를 참고하십시오. 아래 설명 주석은 실행 로직을 바꾸지 않습니다.
 import csv
 import functools
 import hashlib

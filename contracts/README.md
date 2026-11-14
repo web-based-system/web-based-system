@@ -65,3 +65,11 @@ bank와 쿼리에 같은 feature_pipeline_id의 고정 Base 특징을 사용한�
 실패는 `ProjectError(code,message,details)`다. 주요 code는 INVALID_CONFIG,UNSUPPORTED_SCHEMA,NOT_FOUND,CONFLICT,VALIDATION_FAILED,DEPENDENCY_MISSING,RUN_FAILED다. CLI는 `{"error":{"code":...,"message":...,"details":...}}`와 종료코드1, 성공은 RunResult JSON과 종료코드0을 반환한다. 일부 출력 후 실패한 폴더를 자동 삭제하지 않는다.
 
 작은 예제는 [fixtures/step2](../fixtures/step2/README.md), 전체 흐름은 [A Step 2 안내](../docs/A_STEP2_GUIDE.md)를 참고한다. B의 실제 모델이 없을 때 예제 결과를 연구 완료로 승격하지 않는다.
+
+## 명시적 호환 프로필
+
+config.source_profile은 pipeline_v1(기본)/lsy_step1, memory_selection_policy는 a_python_v1(기본)/backend_numpy_v1이다. 준비 metadata·호출 설정·bank의 해당 값은 생략 기본값까지 일치해야 한다. 다른 정책을 같은 결과로 표시하지 않는다.
+
+bank.neighbor_policy가 없으면 기존 distance_sample_id_v1 규칙이다. backend_numpy_v1이면 float32 계산·bank 행 순서 동률·자기 제외 후5개를 사용하고 API 반올림은 하지 않는다. 검증 보고서에 정책과 재계산 여부를 기록한다. 확률 허용 오차는 동일한1e-6이며, float32 norm overflow나 후보 부족은 오류다.
+
+NPZ 확률 전용 기록은 neighbor_ids/distances가 없는 별도 산출물이다. 기존 정식 예측 계약을 충족한다고 표시하지 않는다. [연결 계층 안내](../docs/A_STEP2_BRANCH_COMPATIBILITY.md)에 source ID 변환, SHA 기반 자원 ID, 전체 export와 부분 평가의 차이를 설명했다.

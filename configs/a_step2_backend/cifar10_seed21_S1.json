@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "seed": 21,
+  "scenario": "S1",
+  "source_profile": "pipeline_v1",
+  "memory_selection_policy": "backend_numpy_v1",
+  "experiment_id": "exp_team_evaluation",
+  "model_id": "model_team_base",
+  "checkpoint_id": "checkpoint_team_base",
+  "phase": "base",
+  "step": 0,
+  "batch_size": 128,
+  "eval_sets": [
+    "forget",
+    "retain",
+    "validation",
+    "public_test"
+  ]
+}

@@ -22,7 +22,7 @@
 
 ### 검증값 false가 저장을 자동 차단하지 않는다
 
-`summarize_split()`과 `summarize_deletion()`은 `checks`를 계산하지만, POST 핸들러가 그 값 전체를 통과 조건으로 삼지 않는다. CSV에 중복/누락이 있거나 Episode 수량이 잘못돼도 요약 계산이 예외 없이 끝나면 201로 저장될 수 있다. “응답에 checks가 있음”을 “항상 강제 검증함”으로 설명하면 안 된다. 상세 동작은 [백엔드 README](../backend/README.md)를 참고한다.
+`summarize_split()`과 `summarize_deletion()`은 `checks`를 계산하지만, POST 핸들러가 그 값 전체를 통과 조건으로 삼지 않는다. CSV에 중복/누락이 있거나 Episode 수량이 잘못돼도 요약 계산이 예외 없이 끝나면 201로 저장될 수 있다. “응답에 checks가 있음”을 “항상 강제 검증함”으로 설명하면 안 된다. 상세 동작은 [백엔드 README](STEP1_BACKEND_REFERENCE.md)를 참고한다.
 
 ### Manifest 시드는 첫 행만 읽는다
 

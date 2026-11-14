@@ -2,7 +2,7 @@
 
 > 아래 표와 CLI 설명은 기존 Step 1의 7개 스크립트 대상이다. 새 A Step 2는 `step2_data.py`, `step2_loaders.py`, `step2_seed.py`에 분리했다. 메모리 선정·ID 어댑터·로더·새 시드 실행은 [A Step 2 과정별 안내](../docs/A_STEP2_GUIDE.md)를 따른다. 기존 해시 대상 소스는 수정하지 않았다.
 
-이 문서는 현재 코드가 실제로 하는 일을 설명한다. 범위는 CIFAR-10/SVHN 원본 확보, 데이터 분할, 삭제 요청 명단, 검증, 파일 기록이다. 모델 학습·예측·Unlearning·실제 데이터 삭제는 구현하지 않는다. 삭제 요청은 후속 실험에 사용할 Episode ID 명단이다. [전체 안내](../README.md), [백엔드 연결](../backend/README.md), [화면 연결](../frontend/README.md)도 함께 읽는다.
+이 문서는 현재 코드가 실제로 하는 일을 설명한다. 범위는 CIFAR-10/SVHN 원본 확보, 데이터 분할, 삭제 요청 명단, 검증, 파일 기록이다. 모델 학습·예측·Unlearning·실제 데이터 삭제는 구현하지 않는다. 삭제 요청은 후속 실험에 사용할 Episode ID 명단이다. [전체 안내](../README.md), [백엔드 연결](../docs/STEP1_BACKEND_REFERENCE.md), [화면 연결](../frontend/README.md)도 함께 읽는다.
 
 ## 1. 파일별 책임과 호출 관계
 

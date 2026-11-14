@@ -65,6 +65,9 @@ def _metadata(bank, config=None):
     _require(isinstance(bank, Mapping), "Memory bank must be a JSON object")
     _require(bank.get("schema_version") == SCHEMA_VERSION, "Unsupported memory schema", code="INVALID_CONFIG")
     mode = bank.get("run_mode")
+    neighbor_policy = bank.get("neighbor_policy", "distance_sample_id_v1")
+    _require(neighbor_policy in ("distance_sample_id_v1", "backend_numpy_v1"),
+             "Unsupported neighbor_policy", code="INVALID_CONFIG")
     _require(isinstance(mode, str) and mode in {"mock", "research"}, "run_mode must be mock or research", code="INVALID_CONFIG")
     _text(bank.get("bank_id"), "bank_id")
     _text(bank.get("feature_pipeline_id"), "feature_pipeline_id")
@@ -88,6 +91,12 @@ def _metadata(bank, config=None):
         for field, bank_field in (("memory_bank_id", "bank_id"), ("feature_pipeline_id", "feature_pipeline_id")):
             if config.get(field) is not None:
                 _require(config[field] == bank[bank_field], "Bank/config resource ID conflict", code="CONFLICT", field=field)
+        if config.get("neighbor_policy") is not None:
+            _require(config["neighbor_policy"] == neighbor_policy,
+                     "Bank/config neighbor policy conflict", code="CONFLICT")
+        for field, default in (("source_profile", "pipeline_v1"), ("memory_selection_policy", "a_python_v1")):
+            _require(config.get(field, default) == bank.get(field, default),
+                     "Bank/config compatibility profile conflict", code="CONFLICT", field=field)
     return mode
 
 
@@ -203,6 +212,12 @@ def validate_prediction_records(records, bank, *, expected_context=None, expecte
     """
     mode = _metadata(bank)
     entries = _entries(bank)
+    neighbor_policy = bank.get("neighbor_policy", "distance_sample_id_v1")
+    bank_order = {sample_id: index for index, sample_id in enumerate(entries)}
+    backend_index = None
+    if neighbor_policy == "backend_numpy_v1" and query_features is not None:
+        from .step2_neighbors import BackendNeighborIndex
+        backend_index = BackendNeighborIndex(bank)
     _require(isinstance(records, (list, tuple)) and records, "Prediction records must be a nonempty list")
     _require(expected_context is None or isinstance(expected_context, Mapping), "expected_context must be an object", code="INVALID_CONFIG")
     _require(query_features is None or isinstance(query_features, Mapping), "query_features must map IDs to vectors", code="INVALID_CONFIG")
@@ -251,16 +266,23 @@ def validate_prediction_records(records, bank, *, expected_context=None, expecte
         distances = [_number(item, "neighbor_distance") for item in distances]
         _require(all(-ATOL <= item <= 2 + ATOL for item in distances), "Cosine distance outside [0, 2]")
         pairs = list(zip(distances, neighbors))
-        _require(pairs == sorted(pairs), "Neighbors must be ordered by distance, then sample_id")
+        sort_key = (lambda pair: (pair[0], bank_order[pair[1]])) if neighbor_policy == "backend_numpy_v1" else None
+        _require(pairs == sorted(pairs, key=sort_key),
+                 "Neighbors must follow the bank's declared distance/tie policy")
         votes = Counter(entries[item]["class_id"] for item in neighbors)
         _require(_close(knn, [votes[c] / count for c in range(CLASS_COUNT)]), "knn_probs differs from uniform neighbor vote")
         if query_features is not None:
             _require(sample_id in query_features, "Missing query feature", sample_id=sample_id)
             query = _vector(query_features[sample_id], "query_feature")
-            nearest = sorted((_cosine(query, entry["feature_vector"]), other_id)
-                             for other_id, entry in entries.items() if other_id != sample_id)[:count]
-            _require(neighbors == [other_id for _, other_id in nearest], "Reported neighbors are not nearest", sample_id=sample_id)
-            _require(_close(distances, [distance for distance, _ in nearest]), "Reported cosine distances differ from recomputation", sample_id=sample_id)
+            if backend_index is not None:
+                nearest_ids, nearest_distances, _ = backend_index.query(query, sample_id)
+            else:
+                nearest = sorted((_cosine(query, entry["feature_vector"]), other_id)
+                                 for other_id, entry in entries.items() if other_id != sample_id)[:count]
+                nearest_ids = [other_id for _, other_id in nearest]
+                nearest_distances = [distance for distance, _ in nearest]
+            _require(neighbors == nearest_ids, "Reported neighbors are not nearest", sample_id=sample_id)
+            _require(_close(distances, nearest_distances), "Reported cosine distances differ from recomputation", sample_id=sample_id)
     if expected_sample_ids is not None:
         _require(isinstance(expected_sample_ids, (list, tuple, set, frozenset)), "expected_sample_ids must be an ID collection", code="INVALID_CONFIG")
         _require(all(isinstance(item, str) and item for item in expected_sample_ids), "Invalid expected sample ID", code="INVALID_CONFIG")
@@ -274,6 +296,7 @@ def validate_prediction_records(records, bank, *, expected_context=None, expecte
         "self_exclusion_valid": True, "neighbor_votes_valid": True,
         "nearest_neighbors_recomputed": query_features is not None,
         "zero_vector_cosine_policy": "distance_one",
+        "neighbor_policy": neighbor_policy,
         "scope": "artifact_contract_validation",
     }
 
@@ -354,6 +377,8 @@ def validate_m1(before_bank, after_bank, selection_rows, before_predictions, aft
     _require(before_bank["bank_id"] != after_bank["bank_id"], "M1 requires a new bank_id", code="CONFLICT")
     for field in ("schema_version", "run_mode", "feature_pipeline_id", "class_names"):
         _require(before_bank[field] == after_bank[field], "M1 changed frozen metadata", code="CONFLICT", field=field)
+    _require(before_bank.get("neighbor_policy", "distance_sample_id_v1") == after_bank.get("neighbor_policy", "distance_sample_id_v1"),
+             "M1 changed neighbor policy", code="CONFLICT")
     before_entries, after_entries = _entries(before_bank), _entries(after_bank)
     for sample_id, entry in after_entries.items():
         _require(entry == before_entries[sample_id], "M1 changed retained Base features/metadata", code="CONFLICT", sample_id=sample_id)

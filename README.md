@@ -2,7 +2,9 @@
 
 CIFAR-10/SVHN의 데이터 분할·삭제 요청을 관리하는 기존 Flask 웹 프로그램에, A파트의 Step 2 데이터 준비·이미지 로더·모델 결과 검증·기본 평가를 추가한 저장소다.
 
-현재 A 코드는 **B에게 정확한 입력을 제공하고, B가 만든 Memory Bank·예측·M1 결과를 검증**한다. CNN 학습, 실제 특징 추출·kNN 검색·M1 실행은 B, 작업/API/DB 연결은 C, 화면 연결은 D의 담당이다. 기존 화면은 Step 1 기능이며 새 A 작업을 실행하는 Step 2 화면/API는 아직 연결하지 않았다.
+현재 A 코드는 **B에게 정확한 입력을 제공하고, B가 만든 Memory Bank·예측·M1 결과를 검증**한다. CNN 학습과 메모리 생성·삭제는 B, 작업/API/DB 연결은 C, 화면 연결은 D의 담당이다. A의 호환 계층은 기존 팀 CNN과 산출물을 읽어 평가용 추론 자료를 내보낸다. 기존 화면은 Step 1 기능이며 새 A 작업을 실행하는 Step 2 화면/API는 아직 연결하지 않았다.
+
+다른 브랜치의 파일을 연결할 때는 [브랜치 호환 안내](docs/A_STEP2_BRANCH_COMPATIBILITY.md)를 먼저 읽는다. 새 API의 NPZ를 그대로 평가하거나, 외부 팀 체크포인트로 전체 평가 명단과 이웃을 A JSONL 형식으로 내보낼 수 있다. LSY의 예전 CSV도 별도 출처 프로필로 읽는다.
 
 ## 1. 현재 구현·검증 상태
 
@@ -10,7 +12,7 @@ CIFAR-10/SVHN의 데이터 분할·삭제 요청을 관리하는 기존 Flask �
 | --- | --- |
 | Step 1 | 원본 다운로드, 분할, Episode 생성, 정답·파일 기록, 기존 웹 API/화면 |
 | A Step 2 코드 | 입력/ID 어댑터, 메모리 표본 선정, 이미지 배치, bank·예측·M1 검사, Accuracy/CE 평가, 로컬 CLI |
-| 로컬 테스트 | 76개 통과. 테스트는 합성 fixture와 실제 torch tensor 비교를 포함 |
+| 로컬 테스트 | 기존76개와 호환·오류 경로 검사를 포함. 최신 개수·범위는 [호환 검증 결과](docs/A_STEP2_COMPATIBILITY_VALIDATION.md) 참고 |
 | 실제 데이터 준비 | CIFAR-10/SVHN × seed21/42 × S1/S2, 8조건의 선정·재현성·공식 이미지 로더 확인 |
 | S2-03·S2-06·S2-07 정식 연구 검사 | 실제 B의 특징·예측·삭제 전후 체크포인트가 없어 BLOCKED |
 | Parquet 실파일 | 현재 검증 환경에 pyarrow가 없어 미검증. 없으면 DEPENDENCY_MISSING |
@@ -47,17 +49,23 @@ flowchart TD
 | `data_pipeline/step2_data.py` | `load_step1_inputs`, `canonical_sample_id`, `select_memory_samples`, `prepare_data` |
 | `data_pipeline/step2_loaders.py` | `ImageBatchLoader`, `resolve_sample_id`, `load`, `load_holdout` |
 | `data_pipeline/step2_seed.py` | `prepare_seed_data`: 기존 원본으로 새 seed 생성·별도 프로세스 재현 비교 |
+| `data_pipeline/step2_legacy.py` | LSY CSV의 원본 ID·분할·Episode를 보존하는 명시적 입력 어댑터 |
 | `evaluation/step2_validation.py` | `validate_memory_bank`, `validate_prediction_records`, `compare_state_dicts`, `validate_m1` |
 | `evaluation/step2_metrics.py` | `read_prediction_file`, `calculate_metric_rows`, `evaluate` |
+| `evaluation/step2_backend.py` | 안전한 NPZ bank 변환, 저장된 M1 확률의 제한 범위 평가 |
+| `evaluation/step2_backend_export.py` | 외부 팀 CNN·체크포인트로 전체 평가용 예측·이웃 내보내기 |
+| `evaluation/step2_neighbors.py` | 선언된 backend float32·행 순서 검색 규칙의 독립 재계산 |
 | `evaluation/step2.py` | C worker가 사용할 공개 함수 import 경로 |
 | `scripts/a_step2.py` | 명령/옵션 해석, 설정 확정, 작업 호출, 오류·검증 기록 저장 |
 | `scripts/make_step2_mock_fixture.py` | 모델 학습 없이 작은 합성 bank·예측·tensor 예제 생성 |
 | `configs/a_step2/*.json` | 데이터셋×seed×시나리오의 연구 조건 8개 |
+| `configs/a_step2_backend/*.json` | 새 API와 같은 메모리 선정, 전후 평가, LSY 입력 예제 |
 | `fixtures/step2/` | 명시적 mock 설정·bank·예측·질의 특징·작은 체크포인트 |
 | `tests/test_step2_data.py` | CSV/ID/선정 재현성, 이미지 변환, Holdout 분리 검사 |
 | `tests/test_step2_validation.py` | bank·확률·이웃·삭제 전후 CNN 검사 |
 | `tests/test_step2_metrics.py` | ID 정답 결합, 지표 손계산 비교, 파일·해시·coverage 검사 |
 | `tests/test_step2_cli.py` | 실제 CLI 연결, 설정 대조, 출력 보호, seed 출력 경로 검사 |
+| `tests/test_step2_*compat.py`, `test_step2_backend_*.py` | 프로필 바인딩, NPZ 변환, 외부 모델 추론·평가, 오류 경로 회귀 |
 
 기존 Step 1 및 웹 파일은 다음과 같다. 이 Python 코드의 실행 로직은 이번 A Step 2에서 변경하지 않았다.
 
@@ -73,7 +81,7 @@ flowchart TD
 | `backend/app.py` | 기존 Flask Dataset/분할/삭제 요청 API, SQLite 요약, 원본 이미지 조회 |
 | `frontend/templates/index.html` | 기존 Step 1 HTML·CSS·JavaScript 단일 화면 |
 
-`__init__.py`는 패키지 또는 공개 이름을 정리한다. 자세한 설명은 [데이터](data_pipeline/README.md), [평가](evaluation/README.md), [공통 계약](contracts/README.md), [Backend](backend/README.md), [Frontend](frontend/README.md)에 있다.
+`__init__.py`는 패키지 또는 공개 이름을 정리한다. 자세한 설명은 [데이터](data_pipeline/README.md), [평가](evaluation/README.md), [공통 계약](contracts/README.md), [Backend](docs/STEP1_BACKEND_REFERENCE.md), [Frontend](frontend/README.md)에 있다.
 
 ## 4. 환경 준비
 
@@ -329,3 +337,13 @@ Flask 계열 의존성과 data/raw를 준비한 환경에서 실행한다.
 5. B의 실제 학습 출처·특징·예측·삭제 전후 파일을 받아 연구 검증을 다시 수행하고 C/D가 자원·API·화면을 연결한다.
 
 `data/`, `artifacts/`, `.venv/`, `instance/`, Python 캐시는 Git에서 제외한다. 원본·정답·모델·실제 산출물은 별도 관리하고 hash를 보존한다. 소스와 문서, 작은 mock fixture만 이 저장소에서 공유한다.
+
+## 12. 다른 브랜치의 모델·파일과 연결
+
+새 Step2 API의 메모리와 연결할 때 config에 `memory_selection_policy="backend_numpy_v1"`을 지정하고 새 폴더에서 prepare한다. 기본 `a_python_v1` 결과를 수정해 재사용하지 않는다. 원본 train CSV 행 순서까지 보존하여 backend의 실제 선정과 일치시킨다.
+
+- `evaluate-backend`: `bank.npz`, `base.pt`, `predictions.npz`를 읽어 저장된 코호트의 Accuracy/CE를 계산한다. 이웃이 없는 확률 파일은 정식 예측·M1 완료 증거가 아니다.
+- `export-backend`: 외부 팀의 `backend/cnn.py`와 같은 Base checkpoint를 CPU로 읽어 전체 평가 명단의 bank JSON·예측 JSONL·query features를 내보낸다. 기존 evaluate/validate-predictions/verify-m1에 연결한다.
+- LSY export는 `source_profile="lsy_step1"`과 개별 split 폴더를 사용한다. 옛 ID·분할·Episode를 보존하고 현재 main과 같은 분할이라고 가정하지 않는다.
+
+입력 파일 해시, 정확한 선정 명단, 클래스 순서, 확률 허용 오차1e-6, 전체 코호트 coverage와 Holdout 분리를 검사한다. [단계별 명령·설정·남은 제약](docs/A_STEP2_BRANCH_COMPATIBILITY.md)과 [검증 기록](docs/A_STEP2_COMPATIBILITY_VALIDATION.md)을 함께 읽는다. 다른 브랜치의 서버·DB·M1 복구 결함은 별도 수정 대상이다.

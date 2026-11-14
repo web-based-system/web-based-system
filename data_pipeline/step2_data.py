@@ -82,6 +82,11 @@ def load_step1_inputs(config, inputs):
     validate_config(config, operation="prepare_data")
     if not isinstance(inputs, dict) or not isinstance(inputs.get("data_dir"), (str, Path)):
         _fail("inputs.data_dir에 기존 Step 1 data 폴더를 지정하세요.")
+    if config.get("source_profile", "pipeline_v1") == "lsy_step1":
+        # 이전 브랜치의 실제 명단을 소비한다. 현재 RNG로 다시 생성하거나
+        # 파일 헤더만 보고 다른 출처로 자동 전환하지 않는다.
+        from .step2_legacy import load_lsy_step1_inputs
+        return load_lsy_step1_inputs(config, inputs)
     root = Path(inputs["data_dir"]).resolve()
     sources = {
         "manifests/split_manifest.csv": MANIFEST_FIELDS,
@@ -160,10 +165,10 @@ def load_step1_inputs(config, inputs):
                 _fail("Episode 클래스 분포가 시나리오와 다릅니다.", request_id=request_id)
             if episode != select_episode(train, scenario, config["seed"]):
                 _fail("Episode ID가 Step 1 선택 알고리즘과 일치하지 않습니다.", request_id=request_id)
-    return {"root": root, "manifest": manifest, "labels": labels, "requests": dict(grouped), "input_hashes": {name: file_sha256(root / name) for name in sources}}
+    return {"root": root, "manifest": manifest, "labels": labels, "requests": dict(grouped), "train_order": [r["sample_id"] for r in loaded["labeled/train_labels.csv"] if r["dataset"] == config["dataset_id"]], "input_hashes": {name: file_sha256(root / name) for name in sources}}
 
 
-def select_memory_samples(base_ids, episode_ids, label_of, seed):
+def select_memory_samples(base_ids, episode_ids, label_of, seed, *, policy="a_python_v1", base_order=None):
     """Base 클래스당 100개와 Episode 전체를 결정적으로 선택한다.
 
     클래스 0..9마다 ID를 정렬한 후보에 같은 Random(seed)의 sample을 적용한다.
@@ -174,6 +179,28 @@ def select_memory_samples(base_ids, episode_ids, label_of, seed):
         _fail("메모리 입력의 Base/Episode 크기·교집합이 잘못됐습니다.")
     if any(sid not in label_of or type(label_of[sid]) is not int or label_of[sid] not in range(10) for sid in set(base_ids) | set(episode_ids)):
         _fail("메모리 입력 ID의 정답 라벨이 없거나 잘못됐습니다.")
+    if policy == "backend_numpy_v1":
+        # backend.memory_bank.build는 Base 입력 행의 위치를 표집하고 마지막에
+        # 선택 위치를 정렬한다. 같은 seed라도 ID 정렬 후 표집하면 다른 결과다.
+        if not isinstance(base_order, (list, tuple)) or len(base_order) != len(base_ids) or set(base_order) != set(base_ids):
+            _fail("backend 메모리 정책에는 원본 Train 순서의 Base 전체 ID가 필요합니다.")
+        try:
+            import numpy as np
+        except ImportError as error:
+            raise ProjectError("DEPENDENCY_MISSING", "backend_numpy_v1 정책에는 numpy가 필요합니다.") from error
+        labels = np.array([label_of[sid] for sid in base_order], dtype=np.int64)
+        rng = np.random.default_rng(seed)
+        picked = []
+        for class_id in range(10):
+            candidates = np.flatnonzero(labels == class_id)
+            if len(candidates) < 100:
+                _fail("Base에 클래스당 100개가 없습니다.", class_id=class_id)
+            picked.extend(rng.choice(candidates, size=100, replace=False).tolist())
+        selected = [{"sample_id": base_order[index], "class_id": label_of[base_order[index]], "role": "base"} for index in sorted(picked)]
+        selected.extend({"sample_id": sid, "class_id": label_of[sid], "role": "episode"} for sid in sorted(episode_ids))
+        return selected
+    if policy != "a_python_v1":
+        _fail("알 수 없는 메모리 선택 정책입니다.", policy=policy)
     rng = random.Random(seed)
     selected = []
     for class_id in range(10):
@@ -203,7 +230,9 @@ def prepare_data(config, inputs, output_dir, on_progress=None):
     source_request_id = f"{dataset}_seed{seed}_{scenario}"
     episode = {canonical_of[r["sample_id"]] for r in data["requests"][source_request_id]}
     base = set(sets["train"]) - episode
-    memory = select_memory_samples(base, episode, label_of, seed)
+    memory_policy = config.get("memory_selection_policy", "a_python_v1")
+    base_order = [canonical_of[sid] for sid in data["train_order"] if canonical_of[sid] in base]
+    memory = select_memory_samples(base, episode, label_of, seed, policy=memory_policy, base_order=base_order)
     eval_sets = {"forget": sorted(episode), "retain": sorted(base), "validation": sets["validation"], "public_test": sets["public_test"], "holdout": sets["holdout"]}
     deletions = [{"sample_id": sid, "role": "episode" if sid in episode else "base"} for sid in sets["train"]]
     eval_labels = [{"eval_set": name, "sample_id": sid, "label": label_of[sid]} for name in ("forget", "retain", "validation", "public_test") for sid in eval_sets[name]]
@@ -236,6 +265,25 @@ def prepare_data(config, inputs, output_dir, on_progress=None):
         "holdout_policy": "unlabeled IDs only; holdout_labels.csv is never read",
         "validation_scope": "CSV structure, IDs, metadata, counts, balance and deterministic Episode; original image labels require Step 1 validation",
     }
+    if "source_profile" in config:
+        metadata["source_profile"] = config["source_profile"]
+    if "memory_selection_policy" in config:
+        metadata["memory_selection_policy"] = memory_policy
+    if memory_policy == "backend_numpy_v1":
+        metadata["selection_policy"] = {
+            "algorithm": "numpy.random.default_rng.choice", "seed": seed,
+            "base_per_class": 100, "class_order": list(range(10)),
+            "candidate_order": "original train_labels.csv rows with Episode removed",
+            "output_order": "selected Base input positions ascending; episode source ID ascending",
+            "episode_policy": "all", "feature_generation": "B supplies fixed Base CNN 128-dimensional features",
+        }
+    if config.get("source_profile", "pipeline_v1") == "lsy_step1":
+        # 정수 DB ID는 CSV에 없으므로 임의로 현재 API ID라고 주장하지 않는다.
+        metadata["source_split_id"] = "lsy_split_" + data["input_hashes"]["manifests/split_manifest.csv"][:16]
+        metadata["source_request_id"] = data["source_request_id"]
+        metadata["source_identity_scope"] = "LSY export files; original DB integer IDs are not present"
+        metadata["source_split_seed_verified"] = False
+        metadata["validation_scope"] = "LSY CSV IDs, source indices, counts, class balance and deterministic Episode; split RNG and raw labels require separate original-data validation"
     write_json(root / "data_preparation.json", metadata)
     emit_progress(on_progress, "prepare_data", len(sample_map), len(sample_map))
     artifacts = [{"kind": "data_preparation" if name.endswith(".json") else "data", "path": name} for name in OUTPUT_NAMES]

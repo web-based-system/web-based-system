@@ -51,6 +51,8 @@ def prepare_seed_data(config, inputs, output_dir, on_progress=None):
     """
     started = time.perf_counter()
     config = validate_config(config, "prepare_data")
+    if config.get("source_profile", "pipeline_v1") != "pipeline_v1":
+        raise ProjectError("INVALID_CONFIG", "seed-data는 pipeline_v1 생성기입니다. LSY export는 prepare로 읽으세요")
     if not isinstance(inputs, dict) or not inputs.get("data_dir"):
         raise ProjectError("INVALID_CONFIG", "inputs.data_dir에 기존 Step 1 데이터 루트를 지정하세요")
     source_data = Path(inputs["data_dir"]).resolve()
