@@ -16,9 +16,10 @@ Memory Bank는 따로 API를 만들지 않고 기존 API(#7, #8, #12, #16) 안�
 1. 데이터 파이프라인 규칙과 `data_pipeline/` 산출물을 읽는 함수들 (Step 1)
 2. 학습용 데이터 함수 `split_samples`, `load_images`, `known_labels` (Step 2)
 3. DB 테이블: `Split`, `DeletionRequest` (Step 1) / `TrainedModel`, `Experiment`, `UnlearningRun`, `Job` (Step 2)
-4. Namespace: `datasets`, `splits`, `deletion-requests`, `samples` (Step 1) / `models`, `experiments`, `jobs`, `unlearning`, `predictions` (Step 2)
+4. 화면: `/` → `frontend/templates/index.html` (Step 1 화면), `/experiments` → `experiments.html` (Step 3 결과 비교 화면)
+5. Namespace: `datasets`, `splits`, `deletion-requests`, `samples` (Step 1) / `models`, `experiments`, `jobs`, `unlearning`, `predictions` (Step 2)
 
-요약은 DB(`instance/pipeline_api.db`)에, 큰 파일은 폴더에 저장됩니다. `data/`와 `artifacts/`는 git에 올리지 않습니다.
+요약은 DB(`instance/pipeline_api.db`)에, 큰 파일은 폴더에 저장됩니다. `data/`, `instance/`, `artifacts/`는 git에 올리지 않습니다.
 
 ```
 data/                                  ← data_pipeline 산출물 (분할 CSV, forget_requests.csv)

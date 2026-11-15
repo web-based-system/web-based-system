@@ -5,4 +5,5 @@ __pycache__/
 .DS_Store
 backend/data/
 data/
-instance/artifacts/
+instance/
+artifacts/
