@@ -373,6 +373,13 @@
               placeholder="예: del_b82078ff561eaf12"
           /></label>
           <label
+            >Base 모델 ID (선택)
+            <input
+              id="model-id"
+              type="text"
+              placeholder="비우면 Base 부터 학습"
+          /></label>
+          <label
             >시드
             <select id="seed">
               <option value="21">21</option>
@@ -407,7 +414,9 @@
         <div class="cards hidden" id="exp-cards"></div>
         <p class="note">
           한 실험은 같은 Base Checkpoint 에서 Early · Late · R_early · R_late
-          를 학습하고, Early / Late 각각에 M1 · M2 · M3 를 적용합니다.
+          를 학습하고, Early / Late 각각에 M1 · M2 · M3 를 적용합니다. Base
+          모델 ID 에 학습이 끝난 M0 모델을 넣으면 그 체크포인트를 Base 로
+          씁니다.
         </p>
       </section>
 
@@ -433,6 +442,13 @@
               </option>
               <option value="gap_retain">Prediction Gap (Retain)</option>
               <option value="gap_test">Prediction Gap (Public Test)</option>
+            </select>
+          </label>
+          <label
+            >예측 기준
+            <select class="basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
             </select>
           </label>
         </div>
@@ -519,6 +535,13 @@
               <option value="checkpoint_bytes">Checkpoint 용량</option>
             </select>
           </label>
+          <label
+            >예측 기준
+            <select class="basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
+            </select>
+          </label>
         </div>
         <div class="msg" id="msg-cmp"></div>
 
@@ -582,8 +605,7 @@
 
         <!-- 결과 다운로드 -->
         <div class="row" style="margin-top: 16px">
-          <a class="button" id="btn-export" href="#">실험 결과 내려받기</a>
-          <button class="ghost" id="btn-csv">비교표 CSV 저장</button>
+          <button id="btn-csv">비교표 CSV 저장</button>
         </div>
       </section>
 
@@ -619,7 +641,8 @@
             <select id="s-sort">
               <option value="gap_change">Gap 이 많이 줄어든 순 (개선)</option>
               <option value="-gap_change">Gap 이 늘어난 순 (악화)</option>
-              <option value="gap_after">Reference 와 가장 다른 순</option>
+              <option value="-gap_after">Reference 와 가장 다른 순</option>
+              <option value="sample_id">sample_id 순</option>
             </select>
           </label>
           <button id="btn-samples">불러오기</button>
@@ -734,8 +757,20 @@
           : b >= 1048576
             ? (b / 1048576).toFixed(1) + " MB"
             : (b / 1024).toFixed(0) + " KB";
-      const rowKey = (r) => `${r.history}-${r.method}`;
-      const rowName = (r) => `${HISTORY_NAMES[r.history]} · ${r.method}`;
+      const rowKey = (r) => `${r.history}|${r.method}|${r.run_id || ""}`;
+      const rowName = (r) =>
+        `${HISTORY_NAMES[r.history]} · ${r.method}` +
+        (r.run_id ? ` (${r.run_id.slice(0, 10)})` : "");
+
+      // 예측 기준: 결합 예측(기본) 또는 CNN 만. 백엔드는 CNN 값을 cnn 아래에 따로 줍니다.
+      const cnnOnly = () => document.querySelector(".basis").value === "cnn";
+      const pv = (p, key) => (cnnOnly() ? (p.cnn || {})[key] : p[key]);
+      const accOf = (r, sub) =>
+        cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : r.accuracy[sub];
+      const gapOf = (r, sub) =>
+        cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : r.gap[sub];
+      const aucOf = (r) =>
+        cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc;
       const className = (c) =>
         metrics && metrics.class_names ? `${c} · ${metrics.class_names[c]}` : c;
 
@@ -798,6 +833,8 @@
           run_mode: $("run-mode").value,
           config: { seed: Number($("seed").value) },
         };
+        const modelId = $("model-id").value.trim();
+        if (modelId) body.model_id = modelId;
         if (!body.split_id || !body.deletion_request_id)
           throw new Error("분할 ID 와 삭제 요청 ID 를 넣으십시오.");
         setMsg("msg-exp", "실험을 요청하는 중…");
@@ -854,6 +891,7 @@
           ) +
           card("분할", data.split_id) +
           card("삭제 요청", data.deletion_request_id) +
+          (data.model_id ? card("Base 모델", data.model_id) : "") +
           card("시드", (data.config && data.config.seed) ?? "–") +
           card("실행 모드", data.run_mode);
         $("exp-cards").classList.remove("hidden");
@@ -874,7 +912,6 @@
         history = h.data;
         metrics = m.data;
         selectedRow = null;
-        $("btn-export").href = `/api/experiments/${id}/export`;
         setupHistory();
         drawCompare();
         for (const s of ["sec-history", "sec-compare", "sec-samples"])
@@ -981,11 +1018,13 @@
         const metric = $("hist-metric").value;
         const isAcc = metric.endsWith("_acc");
         $("line-title").textContent =
-          "Step 별 " + $("hist-metric").selectedOptions[0].textContent.trim();
+          "Step 별 " +
+          $("hist-metric").selectedOptions[0].textContent.trim() +
+          (cnnOnly() ? " · CNN 만" : " · 결합 예측");
         const runs = history.runs.filter(
           (r) =>
             checkedRuns().includes(r.run) &&
-            r.points.some((p) => p[metric] != null),
+            r.points.some((p) => pv(p, metric) != null),
         );
         const W = 900,
           H = 300,
@@ -994,7 +1033,7 @@
           T = 14,
           B = 34;
         const vals = runs.flatMap((r) =>
-          r.points.map((p) => p[metric]).filter((v) => v != null),
+          r.points.map((p) => pv(p, metric)).filter((v) => v != null),
         );
         let lo = Math.min(...vals, isAcc ? 1 : Infinity),
           hi = Math.max(...vals, 0);
@@ -1016,15 +1055,15 @@
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
         for (const r of runs) {
           const st = RUNS[r.run] || { color: "#888", dash: "" };
-          const pts = r.points.filter((p) => p[metric] != null);
+          const pts = r.points.filter((p) => pv(p, metric) != null);
           const d = pts
-            .map((p, i) => `${i ? "L" : "M"}${x(p.step)},${y(p[metric])}`)
+            .map((p, i) => `${i ? "L" : "M"}${x(p.step)},${y(pv(p, metric))}`)
             .join(" ");
           s += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="2" stroke-dasharray="${st.dash}"/>`;
           // 체크포인트 위치의 점
           const ck = new Set((r.checkpoints || []).map((c) => c.step));
           for (const p of pts.filter((p) => ck.has(p.step)))
-            s += `<circle cx="${x(p.step)}" cy="${y(p[metric])}" r="3.5" fill="${st.color}"><title>${st.name || r.run} · Step ${p.step} · ${isAcc ? pct(p[metric]) : num(p[metric])}</title></circle>`;
+            s += `<circle cx="${x(p.step)}" cy="${y(pv(p, metric))}" r="3.5" fill="${st.color}"><title>${st.name || r.run} · Step ${p.step} · ${isAcc ? pct(pv(p, metric)) : num(pv(p, metric))}</title></circle>`;
         }
         s += `<line x1="${x(selectedStep)}" x2="${x(selectedStep)}" y1="${T}" y2="${H - B}" stroke="var(--text)" stroke-width="1.5"/>`;
         // 그래프를 누르면 그 위치의 Step 을 고릅니다.
@@ -1082,9 +1121,9 @@
               `<tr><td><span class="dot" style="background:${st.color}"></span>${st.name}</td>` +
               `<td class="num">${p.step ?? "–"}</td>` +
               `<td><span class="tag" style="background:${BATCH_COLORS[seg.batch_set]};color:#fff">${seg.batch_set}</span></td>` +
-              `<td class="num">${num(p.loss)}</td><td class="num">${pct(p.forget_acc)}</td>` +
-              `<td class="num">${pct(p.retain_acc)}</td><td class="num">${pct(p.test_acc)}</td>` +
-              `<td class="num">${num(p.gap_forget)} / ${num(p.gap_retain)} / ${num(p.gap_test)}</td>` +
+              `<td class="num">${num(p.loss)}</td><td class="num">${pct(pv(p, "forget_acc"))}</td>` +
+              `<td class="num">${pct(pv(p, "retain_acc"))}</td><td class="num">${pct(pv(p, "test_acc"))}</td>` +
+              `<td class="num">${num(pv(p, "gap_forget"))} / ${num(pv(p, "gap_retain"))} / ${num(pv(p, "gap_test"))}</td>` +
               `<td>${ck ? `<span class="tag ok">저장됨 · ${bytes(ck.size_bytes)}</span>` : `<span class="tag">없음</span>`}</td></tr>`
             );
           })
@@ -1125,7 +1164,7 @@
         selectedRow = selectedRow === key ? null : key;
         drawCompare();
         if (selectedRow) {
-          const [h, m] = selectedRow.split("-");
+          const [h, m] = selectedRow.split("|");
           $("s-history").value = h;
           if (m !== "M0") $("s-method").value = m;
           sampleOffset = 0;
@@ -1166,7 +1205,7 @@
           if (sel)
             s += `<rect x="${L + i * gw + 2}" y="${T}" width="${gw - 4}" height="${H - B - T}" fill="#e9eef8" rx="4"/>`;
           ["forget", "retain", "test"].forEach((sub, j) => {
-            const v = r.accuracy[sub];
+            const v = accOf(r, sub);
             if (v == null) return;
             s += `<rect class="clickable" data-key="${key}" x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${sub})"><title>${rowName(r)} · ${SUBSET_NAMES[sub]} ${pct(v)}</title></rect>`;
           });
@@ -1191,7 +1230,7 @@
         $("scatter-title").textContent =
           `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
         const pts = rows.filter(
-          (r) => r.cost && r.cost[costKey] != null && r.gap[sub] != null,
+          (r) => r.cost && r.cost[costKey] != null && gapOf(r, sub) != null,
         );
         const W = 440,
           H = 300,
@@ -1200,7 +1239,7 @@
           T = 14,
           B = 40;
         const xs = pts.map((r) => r.cost[costKey]);
-        const ys = pts.map((r) => r.gap[sub]);
+        const ys = pts.map((r) => gapOf(r, sub));
         const xhi = Math.max(...xs, 1) * 1.1;
         const yhi = Math.max(...ys, 0.01) * 1.15;
         const x = scale(0, xhi, L, W - R);
@@ -1217,7 +1256,7 @@
         for (const r of pts) {
           const key = rowKey(r);
           const cx = x(r.cost[costKey]),
-            cy = y(r.gap[sub]);
+            cy = y(gapOf(r, sub));
           const c = METHODS[r.method] ? METHODS[r.method].color : "#888";
           const sel = selectedRow === key;
           const size = sel ? 8 : 6;
@@ -1226,7 +1265,7 @@
             r.history === "early"
               ? `<circle class="clickable" data-key="${key}" cx="${cx}" cy="${cy}" r="${size}" fill="${c}" ${stroke}>`
               : `<rect class="clickable" data-key="${key}" x="${cx - size}" y="${cy - size}" width="${size * 2}" height="${size * 2}" transform="rotate(45 ${cx} ${cy})" fill="${c}" ${stroke}>`;
-          s += `<title>${rowName(r)} · ${costLabel} ${xl(r.cost[costKey])} · Gap ${num(r.gap[sub])}</title>`;
+          s += `<title>${rowName(r)} · ${costLabel} ${xl(r.cost[costKey])} · Gap ${num(gapOf(r, sub))}</title>`;
           s += r.history === "early" ? "</circle>" : "</rect>";
           s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${r.history === "early" ? "E" : "L"}·${r.method}</text>`;
         }
@@ -1272,7 +1311,9 @@
                 `<span><i style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></i>${rowName(r)} AUC ${num(r.mia.auc)}</span>`,
             )
             .join("") +
-          `<span>실선 Early · 점선 Late · 대각선 = AUC 0.5</span>`;
+          `<span>실선 Early · 점선 Late · 대각선 = AUC 0.5` +
+          (cnnOnly() ? " · 곡선은 결합 예측 기준 (CNN AUC 는 표에)" : "") +
+          `</span>`;
       }
 
       function drawCompareTable(rows) {
@@ -1283,14 +1324,14 @@
             const rcCell = rc
               ? `<span class="tag ${rc.passed ? "ok" : "bad"}">${rc.passed ? "일치" : "불일치"} · 최대 차 ${Number(rc.max_abs_diff).toExponential(1)}</span>`
               : `<span class="tag">해당 없음</span>`;
-            const gr = r.gap_reduction ? r.gap_reduction.forget : null;
+            const gr = gapReduction(r);
             return (
               `<tr class="clickable ${selectedRow === key ? "selected" : ""}" data-key="${key}">` +
-              `<td><span class="dot" style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></span>${HISTORY_NAMES[r.history]} · ${METHODS[r.method] ? METHODS[r.method].name : r.method}</td>` +
-              `<td class="num">${pct(r.accuracy.forget)}</td><td class="num">${pct(r.accuracy.retain)}</td><td class="num">${pct(r.accuracy.test)}</td>` +
-              `<td class="num">${num(r.gap.forget)} / ${num(r.gap.retain)} / ${num(r.gap.test)}</td>` +
+              `<td><span class="dot" style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></span>${HISTORY_NAMES[r.history]} · ${METHODS[r.method] ? METHODS[r.method].name : r.method}${r.run_id ? ` <span class="tag">${r.run_id.slice(0, 10)}</span>` : ""}</td>` +
+              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
+              `<td class="num">${num(gapOf(r, "forget"))} / ${num(gapOf(r, "retain"))} / ${num(gapOf(r, "test"))}</td>` +
               `<td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>` +
-              `<td class="num">${r.mia ? num(r.mia.auc) : "–"}</td>` +
+              `<td class="num">${num(aucOf(r))}</td>` +
               `<td class="num">${r.cost ? num(r.cost.seconds, 1) : "–"}</td>` +
               `<td class="num">${r.cost ? fmt(r.cost.gradient_updates) : "–"}</td>` +
               `<td>${rcCell}</td></tr>`
@@ -1298,6 +1339,18 @@
           })
           .join("");
         bindClicks($("cmp-table"));
+      }
+
+      // Gap 감소 = M0 의 Forget Gap − 이 방법의 Forget Gap. CNN 만 볼 때는 cnn 값으로 계산합니다.
+      function gapReduction(r) {
+        if (r.method === "M0") return null;
+        if (!cnnOnly()) return r.gap_reduction ? r.gap_reduction.forget : null;
+        const m0 = metrics.rows.find(
+          (x) => x.history === r.history && x.method === "M0" && !x.run_id,
+        );
+        const a = m0 && gapOf(m0, "forget"),
+          b = gapOf(r, "forget");
+        return a == null || b == null ? null : a - b;
       }
 
       // 선택한 결과의 클래스별 Public Test Accuracy 를 M0 과 나란히 보여 줍니다.
@@ -1344,6 +1397,8 @@
       // 화면의 비교표를 CSV 로 저장합니다.
       function downloadCsv() {
         const head = [
+          "basis",
+          "run_id",
           "history",
           "method",
           "forget_acc",
@@ -1361,16 +1416,18 @@
         ];
         const lines = shownRows().map((r) =>
           [
+            cnnOnly() ? "cnn" : "combined",
+            r.run_id,
             r.history,
             r.method,
-            r.accuracy.forget,
-            r.accuracy.retain,
-            r.accuracy.test,
-            r.gap.forget,
-            r.gap.retain,
-            r.gap.test,
-            r.gap_reduction ? r.gap_reduction.forget : "",
-            r.mia ? r.mia.auc : "",
+            accOf(r, "forget"),
+            accOf(r, "retain"),
+            accOf(r, "test"),
+            gapOf(r, "forget"),
+            gapOf(r, "retain"),
+            gapOf(r, "test"),
+            gapReduction(r),
+            aucOf(r),
             r.cost ? r.cost.seconds : "",
             r.cost ? r.cost.gradient_updates : "",
             r.cost ? r.cost.checkpoint_bytes : "",
@@ -1410,7 +1467,7 @@
             : `<span class="${p === label ? "ok" : "bad"}">${className(p)}</span>`;
         $("s-table").innerHTML = data.items
           .map((it) => {
-            const ch = it.gap_after - it.gap_before;
+            const ch = it.gap_change ?? it.gap_after - it.gap_before;
             return (
               `<tr><td><img loading="lazy" src="/api/samples/${it.sample_id}/image" alt=""></td>` +
               `<td>${it.sample_id}</td><td>${className(it.label)}</td>` +
@@ -1446,6 +1503,16 @@
       $("cmp-subset").addEventListener("change", drawCompare);
       $("cmp-cost").addEventListener("change", drawCompare);
       $("btn-csv").addEventListener("click", downloadCsv);
+      // 두 구역의 "예측 기준" 선택을 같은 값으로 맞춥니다.
+      document.querySelectorAll(".basis").forEach((sel) =>
+        sel.addEventListener("change", () => {
+          document
+            .querySelectorAll(".basis")
+            .forEach((o) => (o.value = sel.value));
+          if (history) drawHistory();
+          if (metrics) drawCompare();
+        }),
+      );
       $("btn-samples").addEventListener("click", (e) => {
         sampleOffset = 0;
         run(e.target, "msg-samples", loadSamples);
