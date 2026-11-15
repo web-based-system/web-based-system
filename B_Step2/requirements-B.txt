@@ -1,0 +1,9 @@
+# B ML dependencies. Colab uses its existing torch/torchvision/CUDA runtime.
+# Actual executed versions are in artifacts/runs/*/train/environment.json.
+torch
+torchvision
+numpy
+scipy
+pillow
+pyarrow
+threadpoolctl

@@ -1,0 +1,310 @@
+{
+  "schema_version": "1.1",
+  "prepared_date": "2026-11-15",
+  "scope": "B STEP 2 S2-01~07",
+  "source": "Saved actual Colab executions; original verification records preserved",
+  "b_step2_status": "PASS",
+  "b_step2_conditions_passed": 8,
+  "b_model_checks_passed": 56,
+  "artifact_file_count": 256,
+  "artifact_bytes": 536614885,
+  "sample_id_format": "{dataset}_v1_{source_split}_{source_index:06d}",
+  "conditions": [
+    {
+      "dataset_id": "cifar10",
+      "seed": 21,
+      "scenario": "S1",
+      "status": "PASS",
+      "experiment_id": "exp_88ec7e78-666e-46e4-aa6e-a36228efe1cb",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/cifar10_seed21_S1",
+      "preparation_dir": "artifacts/prepared/cifar10_seed21_S1",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 6.083195728999726,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.3239406829998188
+      },
+      "m1_cost": {
+        "evaluation_seconds": 26.666531217000284,
+        "gradient_updates": 0,
+        "memory_seconds": 0.17074358799982292,
+        "unlearn_seconds": 0.17074358799982292
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 21,
+      "scenario": "S2",
+      "status": "PASS",
+      "experiment_id": "exp_bd2a9c57-6a95-45ac-84bf-670f94886b85",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/cifar10_seed21_S2",
+      "preparation_dir": "artifacts/prepared/cifar10_seed21_S2",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 4.018323451000015,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.45202185799962535
+      },
+      "m1_cost": {
+        "evaluation_seconds": 26.1019214869998,
+        "gradient_updates": 0,
+        "memory_seconds": 0.37724145599986514,
+        "unlearn_seconds": 0.37724145599986514
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 42,
+      "scenario": "S1",
+      "status": "PASS",
+      "experiment_id": "exp_24d1a419-c7a8-4e0a-9378-96db11a9f6c5",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/cifar10_seed42_S1",
+      "preparation_dir": "artifacts/prepared/cifar10_seed42_S1",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 3.9443848389996674,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.39013285600003655
+      },
+      "m1_cost": {
+        "evaluation_seconds": 28.81254622000006,
+        "gradient_updates": 0,
+        "memory_seconds": 0.18506218799984708,
+        "unlearn_seconds": 0.18506218799984708
+      }
+    },
+    {
+      "dataset_id": "cifar10",
+      "seed": 42,
+      "scenario": "S2",
+      "status": "PASS",
+      "experiment_id": "exp_0740bafa-7cb1-4475-adf3-46e844da4152",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/cifar10_seed42_S2",
+      "preparation_dir": "artifacts/prepared/cifar10_seed42_S2",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 4.507909014999768,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.31581094900002427
+      },
+      "m1_cost": {
+        "evaluation_seconds": 26.60333797400017,
+        "gradient_updates": 0,
+        "memory_seconds": 0.36647380899967175,
+        "unlearn_seconds": 0.36647380899967175
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 21,
+      "scenario": "S1",
+      "status": "PASS",
+      "experiment_id": "exp_1e1d04e6-367a-4ddb-8e47-04ee147ee985",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/svhn_seed21_S1",
+      "preparation_dir": "artifacts/prepared/svhn_seed21_S1",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 3.8347655899997335,
+        "checkpoint_bytes": 6571130,
+        "gradient_updates": 950,
+        "memory_seconds": 0.33878747399967324
+      },
+      "m1_cost": {
+        "evaluation_seconds": 28.617505029000313,
+        "gradient_updates": 0,
+        "memory_seconds": 0.17720985699997982,
+        "unlearn_seconds": 0.17720985699997982
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 21,
+      "scenario": "S2",
+      "status": "PASS",
+      "experiment_id": "exp_112f8384-5892-48c9-971e-680361ecebb0",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/svhn_seed21_S2",
+      "preparation_dir": "artifacts/prepared/svhn_seed21_S2",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 4.135157189999973,
+        "checkpoint_bytes": 6571130,
+        "gradient_updates": 950,
+        "memory_seconds": 0.5261053859999265
+      },
+      "m1_cost": {
+        "evaluation_seconds": 29.73911385600013,
+        "gradient_updates": 0,
+        "memory_seconds": 0.3215459610000835,
+        "unlearn_seconds": 0.3215459610000835
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 42,
+      "scenario": "S1",
+      "status": "PASS",
+      "experiment_id": "exp_f16518a9-07bb-44ad-aede-3fc961d64ccc",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/svhn_seed42_S1",
+      "preparation_dir": "artifacts/prepared/svhn_seed42_S1",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 3.9148682629997893,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.3430964969998058
+      },
+      "m1_cost": {
+        "evaluation_seconds": 28.29730926699949,
+        "gradient_updates": 0,
+        "memory_seconds": 0.2924595140002566,
+        "unlearn_seconds": 0.2924595140002566
+      }
+    },
+    {
+      "dataset_id": "svhn",
+      "seed": 42,
+      "scenario": "S2",
+      "status": "PASS",
+      "experiment_id": "exp_68619868-03fc-4f60-b14b-6ba34a0435e2",
+      "checks": {
+        "S2-01": "PASS",
+        "S2-02": "PASS",
+        "S2-03": "PASS",
+        "S2-04": "PASS",
+        "S2-05": "PASS",
+        "S2-06": "PASS",
+        "S2-07": "PASS"
+      },
+      "run_root": "artifacts/runs/svhn_seed42_S2",
+      "preparation_dir": "artifacts/prepared/svhn_seed42_S2",
+      "memory_before": 1500,
+      "memory_after": 1000,
+      "episode_after": 0,
+      "predictions_per_phase": 14000,
+      "train_cost": {
+        "base_train_seconds": 4.157213658999808,
+        "checkpoint_bytes": 6571194,
+        "gradient_updates": 950,
+        "memory_seconds": 0.5000090769999588
+      },
+      "m1_cost": {
+        "evaluation_seconds": 28.630259242999728,
+        "gradient_updates": 0,
+        "memory_seconds": 0.3424751880002077,
+        "unlearn_seconds": 0.3424751880002077
+      }
+    }
+  ],
+  "team_integration": {
+    "S2-08": {
+      "owner": "C",
+      "scope": "API and storage integration"
+    },
+    "S2-09": {
+      "owner": "C+D",
+      "scope": "Web screen integration"
+    }
+  },
+  "exclusions": [
+    "raw dataset images",
+    "Holdout answers",
+    "web implementation",
+    "historical failed attempts"
+  ],
+  "local_verification": [
+    "256 file sizes and SHA256",
+    "8 canonical reports and 56 PASS rows",
+    "prepared data hashes",
+    "bank cardinality and 128D vectors",
+    "checkpoint hashes and M1 unchanged weights",
+    "prediction alias hashes"
+  ]
+}
