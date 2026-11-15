@@ -562,6 +562,12 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/experiments")
+def experiments_page():
+    """Step 3 화면 (학습 이력과 Unlearning 결과 비교). /api/experiments 를 부릅니다."""
+    return render_template("experiments.html")
+
+
 # ----------------------------------------------------------------- API
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
