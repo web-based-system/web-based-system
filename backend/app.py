@@ -34,6 +34,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cnn  # noqa: E402  (CNN 학습·예측, 명세서 6.1)
 import memory_bank  # noqa: E402  (Memory Bank·k-NN·결합 예측·M1, 명세서 6.2·6.3·9장)
 import history  # noqa: E402  (Step 3: Early/Late/Reference 학습, M2·M3, Gap·MIA, 명세서 8~10장)
+import improve  # noqa: E402  (Step 4: 학습 설정·학습 시간 기록, Fine-tuning 개선, B0~B3 구분)
+
+improve.install()  # Step 4: 구조를 바꾼 CNN(B2) 체크포인트도 cnn.load / history 가 읽을 수 있게 합니다
 
 SCHEMA_VERSION = "1.1"
 
@@ -1116,7 +1119,11 @@ train_input = api.model(
             description="주면 Base 9,500장으로 학습하고 Memory Bank 를 만듭니다", example="cifar10_seed21_S1"
         ),
         "config": fields.Raw(
-            description="학습 설정. 비우면 명세서 7장 기본값", example=DEFAULT_TRAIN_CONFIG
+            description="학습 설정. 비우면 명세서 7장 기본값 (B1). Step 4 에서 바꿀 수 있는 키와 범위는 "
+            "GET /api/improvements/options 를 보십시오 (architecture, optimizer, weight_decay, dropout, "
+            "augmentation, early_stopping, model_tag ...)",
+            example={**DEFAULT_TRAIN_CONFIG, "optimizer": "adamw", "weight_decay": 0.0005,
+                     "augmentation": "crop_flip", "early_stopping": {"enabled": True, "patience": 3}},
         ),
     },
 )
@@ -1212,11 +1219,12 @@ def train_work(model_id, split, req, config):
         out.mkdir(parents=True, exist_ok=True)
         checkpoint = out / "base.pt"
 
-        net, result = cnn.train_m0(
+        # Step 4: improve.train_model 은 기본 설정이면 cnn.train_m0 과 같고, 학습 시간도 기록합니다.
+        net, result = improve.train_model(
             base_images, base_labels,
             load_images(val_ids), val_labels,
             load_images(test_ids), test_labels,
-            **config, save_path=checkpoint,
+            config, save_path=checkpoint,
             report=lambda fraction, message: report("training", fraction, message),
         )
         result["checkpoint"] = rel_path(checkpoint)
@@ -1247,6 +1255,10 @@ class ModelTrain(Resource):
         """학습을 시작하고 바로 202 와 job_id 를 돌려준다 (삭제 요청을 주면 Memory Bank 도 만든다)"""
         split, req = check_split_and_deletion(ns_models, api.payload)
         config = {**DEFAULT_TRAIN_CONFIG, **(api.payload.get("config") or {}), "seed": split.seed}
+        try:  # Step 4: 구조·Optimizer·정규화·증강·조기 종료 설정을 확인하고 기본값을 채웁니다
+            config = improve.normalize_config(config)
+        except ValueError as e:
+            ns_models.abort(400, str(e))
 
         m = TrainedModel(
             model_id=new_id("model"),
@@ -1437,8 +1449,11 @@ unlearning_input = api.model(
         "history": fields.String(enum=["early", "late"], description="experiment_id 와 함께: 어느 학습 이력에 적용",
                                  example="early"),
         "method": fields.String(required=True, enum=["M1", "M2", "M3"], description="model_id 는 M1 만", example="M1"),
-        "config": fields.Raw(description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr)",
-                             example={"ft_steps": 50, "ft_lr": 0.0001}),
+        "config": fields.Raw(description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr). Step 4 M2 개선: "
+                                         "ft_layers(all/last/classifier), ft_retain(random/class_balanced/"
+                                         "episode_classes), ft_early_stopping{check_every, patience}",
+                             example={"ft_steps": 50, "ft_lr": 0.0001, "ft_layers": "last",
+                                      "ft_early_stopping": {"check_every": 10, "patience": 2}}),
     },
 )
 unlearning_model = api.model(
@@ -1708,6 +1723,7 @@ def build_context(v):
     bank_del = {k: bank[k][keep] for k in ("ids", "labels", "roles", "features")}  # M1 뒤의 Bank
     retain_ids = [str(i) for i in bank_del["ids"]]
     test_ids, test_labels = split_samples(data_dir, v["dataset_id"], "public_test")
+    val_ids, val_labels = split_samples(data_dir, v["dataset_id"], "validation")  # Step 4
 
     subsets = {}
     for name, ids in (("forget", ep_ids), ("retain", retain_ids)):
@@ -1730,6 +1746,8 @@ def build_context(v):
         "subsets": subsets,
         "knn": knn,
         "bank_seconds": round(time.perf_counter() - started, 3),
+        # Step 4: Fine-tuning 조기 종료는 Validation 으로만 판단합니다 (improve.fine_tune)
+        "validation": (val_ids, val_labels, load_images(val_ids)),
         "mia_pairs": history.mia_pairs(subsets["forget"][1], subsets["test"][1], v["config"]["seed"],
                                        MIA_CAP_PER_CLASS.get(v["scenario"])),
     }
@@ -1816,9 +1834,11 @@ def run_method(ctx, exp_out, hist, method, config, final_probs):
         probs = final_probs[hist]
         cost = {"seconds": ctx["bank_seconds"], "gradient_updates": 0, "checkpoint_bytes": 0}
     elif method == "M2":  # Retain Fine-tuning (Reference 도 같은 추가 학습)
-        model, c = history.fine_tune(ckpt_dir / f"{hist}_step{FINAL_STEP:03d}.pt", batches, ctx["store"], config, seed)
-        ref_model, _ = history.fine_tune(ckpt_dir / f"{ref}_step{FINAL_STEP:03d}.pt", batches, ctx["store"],
-                                         config, seed)
+        # Step 4: 개선 설정(ft_layers, ft_retain, ft_early_stopping)이 없으면 history.fine_tune 과 같습니다
+        model, c = improve.fine_tune(ckpt_dir / f"{hist}_step{FINAL_STEP:03d}.pt", batches, ctx["store"], config,
+                                     seed, ctx.get("validation"))
+        ref_model, _ = improve.fine_tune(ckpt_dir / f"{ref}_step{FINAL_STEP:03d}.pt", batches, ctx["store"],
+                                         config, seed, ctx.get("validation"))
         probs, ref_probs = cnn_probs(model, ctx), cnn_probs(ref_model, ctx)
         saved.update({f"ref_ft_{s}": ref_probs[s] for s in history.SUBSETS})
         extra["gap_vs_reference_ft"] = evaluate_state(ctx, probs, "del", ref_probs)["gap"]
@@ -1998,6 +2018,10 @@ def start_experiment_unlearning(payload):
     if payload.get("history") not in ("early", "late"):
         ns_unlearning.abort(400, "history 에 early 또는 late 를 넣으십시오")
     config = {**e.config, **(payload.get("config") or {})}
+    try:  # Step 4: Fine-tuning 개선 설정 확인
+        improve.check_unlearning_config(config)
+    except ValueError as err:
+        ns_unlearning.abort(400, str(err))
     run = ExperimentRun(run_id=new_id("unl"), job_id=new_id("job"), experiment_id=e.experiment_id,
                         history=payload["history"], method=payload["method"], config=config)
     db.session.add(run)
@@ -2056,8 +2080,10 @@ metrics_model = api.model("ExperimentMetrics", {
     "schema_version": fields.String(example=SCHEMA_VERSION),
     "experiment_id": fields.String(example="exp_3f2a..."),
     "class_names": fields.List(fields.String),
+    "model_tag": fields.String(description="Step 4: Base 모델 구분 B1(기본) / B2(개선)", example="B1"),
     "rows": fields.Raw(description="[{run_id, history, method, reference, accuracy, loss, class_accuracy, gap, "
-                                   "gap_reduction, mia{auc,fpr,tpr}, cnn, cost, rollback_check}]"),
+                                   "gap_reduction, mia{auc,fpr,tpr}, cnn, cost, rollback_check, "
+                                   "model_tag(B1/B2, 개선 Fine-tuning 은 B3)}]"),
 })
 sample_item_model = api.model("ExperimentSample", {
     "sample_id": fields.String(example="cifar10_train_000123"),
@@ -2120,8 +2146,11 @@ class ExperimentMetrics(Resource):
             if job_status(run.job_id) == "succeeded" and row_file.is_file():
                 rows.append(json.loads(row_file.read_text()))
         split = db.session.get(Split, e.split_id)
+        base = db.session.get(TrainedModel, e.config.get("model_id"))  # Step 4: B1/B2/B3 표시
         return {"schema_version": SCHEMA_VERSION, "experiment_id": experiment_id,
-                "class_names": DATASETS[split.dataset_id]["class_names"], "rows": rows}
+                "class_names": DATASETS[split.dataset_id]["class_names"],
+                "model_tag": improve.model_tag(base.config if base else {}),
+                "rows": improve.tag_rows(rows, base.config if base else {})}
 
 
 SAMPLE_SORTS = ("gap_change", "-gap_change", "gap_after", "-gap_after", "gap_before", "-gap_before", "sample_id")
@@ -2206,6 +2235,12 @@ class ExperimentSamples(Resource):
                 "method": method, "run_id": run_id, "subset": subset, "items": items,
                 "total": int(len(ids)), "limit": limit, "offset": offset}
 
+
+# ===================================================================== Step 4
+# 모델 목록, B0 등록, B0~B3 비교 API 와 /improve 화면은 step4_api.py 에 있습니다.
+import step4_api  # noqa: E402
+
+step4_api.register(sys.modules[__name__])
 
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
