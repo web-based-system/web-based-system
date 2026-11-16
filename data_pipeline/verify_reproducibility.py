@@ -41,6 +41,10 @@ def check_recorded_files():
     with manifest_path.open("r", encoding="utf-8") as file:
         manifest = json.load(file)
 
+    seed = manifest.get("configuration", {}).get("seed")
+    if type(seed) is not int or seed not in (21, 42):
+        raise ValueError("기록된 분할 시드는 정수 21 또는 42여야 합니다.")
+
     # 원본·CSV·이미지·코드가 기록 후 바뀌지 않았는지 검사한다.
     for records in manifest["files"].values():
         for record in records:
@@ -58,10 +62,13 @@ def check_recorded_files():
                 )
 
     print("[1/3] 기록된 원본·데이터·코드 해시: 일치", flush=True)
+    return seed
 
 
-def run_script(module_name, temporary_project):
+def run_script(module_name, temporary_project, seed):
     """별도 Python 프로세스로 기존 코드를 실행한다."""
+    if type(seed) is not int or seed not in (21, 42):
+        raise ValueError("재현 시드는 정수 21 또는 42여야 합니다.")
 
     # 원래 프로젝트의 코드를 그대로 불러오되,
     # 출력 위치만 임시 프로젝트로 변경한다.
@@ -76,8 +83,9 @@ from pathlib import Path
 project_dir = Path(sys.argv[1])
 temporary_project = Path(sys.argv[2])
 module_name = sys.argv[3]
+seed = int(sys.argv[4])
 
-sys.path.insert(0, str(project_dir) / "data_pipeline")
+sys.path.insert(0, str(project_dir / "data_pipeline"))
 module = importlib.import_module(module_name)
 
 module.PROJECT_DIR = temporary_project
@@ -85,6 +93,10 @@ module.DATA_DIR = temporary_project / "data"
 
 if module_name in ("split_dataset", "validate_labels"):
     module.RAW_DIR = project_dir / "data" / "raw"
+
+if module_name == "split_dataset":
+    # Reproduce the recorded seed rather than the script's development default.
+    module.SEED = seed
 
 if module_name == "create_episode":
     module.TRAIN_PATH = (
@@ -112,6 +124,7 @@ module.main()
             str(PROJECT_DIR),
             str(temporary_project),
             module_name,
+            str(seed),
         ],
         cwd=str(temporary_project),
         check=True,
@@ -198,7 +211,7 @@ def main():
         raise FileNotFoundError("data/raw 폴더가 없습니다.")
 
     print("기록된 파일 해시를 확인합니다.", flush=True)
-    check_recorded_files()
+    recorded_seed = check_recorded_files()
 
     # 임시 폴더를 사용해 기존 분할·정답·삭제 요청을 보호한다.
     # 검증 종료 후 임시로 생성한 파일은 자동으로 정리된다.
@@ -215,7 +228,7 @@ def main():
         # load_dataset.py는 실행하지 않는다.
         # 이미 받은 원본을 사용해 분할부터 재실행한다.
         for module_name in modules:
-            run_script(module_name, temporary_project)
+            run_script(module_name, temporary_project, recorded_seed)
 
         compare_files(temporary_project / "data")
 

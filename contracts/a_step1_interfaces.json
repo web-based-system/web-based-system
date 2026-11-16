@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.1",
+  "owner": "A",
+  "scope": "A data job boundary; additions do not replace C's API contract",
+  "entry_point": "data_pipeline.prepare_data",
+  "parameters": [
+    "config",
+    "inputs",
+    "output_dir",
+    "on_progress"
+  ],
+  "provider": {
+    "attributes": [
+      "dataset_id",
+      "dataset_version",
+      "run_mode",
+      "class_names"
+    ],
+    "methods": [
+      "get_labels(source_split)",
+      "get_image(source_split,index)",
+      "source_manifest()"
+    ]
+  },
+  "selector": {
+    "methods": [
+      "select_splits(labels,seed)",
+      "select_episode(train_ids,train_labels,scenario,seed)"
+    ]
+  },
+  "csv_columns": {
+    "split_manifest.csv": [
+      "sample_id",
+      "dataset_id",
+      "dataset_version",
+      "source_split",
+      "source_index",
+      "split"
+    ],
+    "train_labels.csv": [
+      "sample_id",
+      "label"
+    ],
+    "validation_labels.csv": [
+      "sample_id",
+      "label"
+    ],
+    "public_test_labels.csv": [
+      "sample_id",
+      "label"
+    ],
+    "holdout_inputs.csv": [
+      "sample_id",
+      "input_path"
+    ],
+    "private/holdout_labels.csv": [
+      "sample_id",
+      "label"
+    ],
+    "deletion_manifest.csv": [
+      "sample_id",
+      "role"
+    ],
+    "forget_requests.csv": [
+      "deletion_request_id",
+      "split_id",
+      "scenario",
+      "seed",
+      "sample_id"
+    ]
+  },
+  "run_result_required": [
+    "artifacts",
+    "cost"
+  ],
+  "notes": [
+    "Full typed/file validation is in data_pipeline.validation",
+    "This describes interfaces; it is not a JSON Schema",
+    "Build_schedule and evaluate belong to later steps"
+  ]
+}

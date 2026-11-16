@@ -1,0 +1,121 @@
+{
+  "api_interface_source": "18dd7ff",
+  "base_commit": "4b27ea539081e75bcb9ead66fb99ca08a38cd15d",
+  "cases": [
+    {
+      "case": "cifar10_seed21_S1",
+      "deletion_request_id": "del_d54c632d4743cd35",
+      "exact_regeneration": true,
+      "split_id": "split_68c4b3e5303e47b3",
+      "status": "PASS"
+    },
+    {
+      "case": "cifar10_seed21_S2",
+      "deletion_request_id": "del_491d37112a80c14a",
+      "exact_regeneration": true,
+      "split_id": "split_68c4b3e5303e47b3",
+      "status": "PASS"
+    },
+    {
+      "case": "cifar10_seed42_S1",
+      "deletion_request_id": "del_8d40599174c8ce82",
+      "exact_regeneration": true,
+      "split_id": "split_28ba13841e28eeda",
+      "status": "PASS"
+    },
+    {
+      "case": "cifar10_seed42_S2",
+      "deletion_request_id": "del_341f56b522e6e51d",
+      "exact_regeneration": true,
+      "split_id": "split_28ba13841e28eeda",
+      "status": "PASS"
+    },
+    {
+      "case": "svhn_seed21_S1",
+      "deletion_request_id": "del_a500703deb090710",
+      "exact_regeneration": true,
+      "split_id": "split_677c06604eb24e74",
+      "status": "PASS"
+    },
+    {
+      "case": "svhn_seed21_S2",
+      "deletion_request_id": "del_fc524fd1d2151bdb",
+      "exact_regeneration": true,
+      "split_id": "split_677c06604eb24e74",
+      "status": "PASS"
+    },
+    {
+      "case": "svhn_seed42_S1",
+      "deletion_request_id": "del_c54e203f2695b8ce",
+      "exact_regeneration": true,
+      "split_id": "split_f527c3db31cdb4c7",
+      "status": "PASS"
+    },
+    {
+      "case": "svhn_seed42_S2",
+      "deletion_request_id": "del_b76bc23b7f6d85dc",
+      "exact_regeneration": true,
+      "split_id": "split_f527c3db31cdb4c7",
+      "status": "PASS"
+    }
+  ],
+  "checked_at_utc": "2026-11-11T10:44:18.823091+00:00",
+  "downloaded_official_data": false,
+  "exact_regeneration": "All 8 cases: bundle IDs, CSV/image hashes and source mapping files identical",
+  "formal_data_status": "NOT_RUN",
+  "joint_team_status": "BLOCKED",
+  "push_performed_by_validator": false,
+  "python": "3.12.14",
+  "run_mode": "mock",
+  "source_sha256": {
+    "backend/app.py": "e622ee8e2bc3cf7747c8bfdb7406d27b719ed1eec777d308274188c227e9087f",
+    "backend/requirements-step1.txt": "d0154c3f4a8618d6a046be4c1948d8731fcb089b39e5cff52e5f53e1a0888a45",
+    "configs/a_step1_aran_mock.json": "afb547dba97def4fb4c58bf47c51bcc13a313aa6e2285c5b1849f3f16f9ae5dc",
+    "configs/a_step1_aran_research.json": "f72fd5c6b90f8346ea6e7529f348964fe94203f19eb0380874bceb777bc006a7",
+    "configs/a_step1_existing_backend.example.json": "bf4c731ba1125f9b0b9435d88ba918a54d19573c2fe56389c0d518f70b434d2e",
+    "configs/a_step1_mock.json": "fafcff699670a4ca00090be4ca20089ce4a66f5007547c6210e9302cc9698b1e",
+    "configs/a_step1_research.json": "060d72e10b866d0ffa96aca35c187bafc9aa9cf665413a4e774d7b556d36a267",
+    "data_pipeline/README.md": "ad87dd384cb479569d2c3879953e42b6e22f544088b15b69c47298ea52312cf9",
+    "data_pipeline/__init__.py": "50e962fd08302e6728e20ff1035dc0faa22b59f48c8ac6816d08caa49dc847c7",
+    "data_pipeline/backend_snapshot.py": "407bc2f2cfbd8ad4df0f2f9e5d53a819b865a546ecc42dce6b1428b7119f9d48",
+    "data_pipeline/contrib/__init__.py": "b698c31432052afac8a9e2826a331ec61dd07c0e18df5dc358de10d01151609d",
+    "data_pipeline/contrib/aran/ORIGINAL_SOURCE.zip": "bbc92d82b029f0574cb911097aeff02b87c40b61260d2ecf1825565f0e45b93a",
+    "data_pipeline/contrib/aran/README.md": "e467eb9d2eb3e35e8e055e99ae8c459ed210ec8c27bef2be15d7786034c64824",
+    "data_pipeline/contrib/aran/UPSTREAM.json": "ed63c111037caa54c42cf14ddb387525c30386275469582943a3988f80fb5905",
+    "data_pipeline/contrib/aran/__init__.py": "2f9ea974b0f9895214263432319367c4bc37664b68f375c9e80cd9a109120df2",
+    "data_pipeline/contrib/aran/create_episode.py": "a35df83a210a052ad81fda2c1eee98cf2a151b3e44c69eef6f7fc3b374e92b13",
+    "data_pipeline/contrib/aran/split_dataset.py": "07c8b59ce9ed765a333b019de1de92ab6b28582b7c5145cdf0557b7634f896a0",
+    "data_pipeline/contrib/aran_selector.py": "0fa861536b2af6cb56782b2f7945b7bf214eea5825d2e9a105cfced60776d087",
+    "data_pipeline/contrib/demo_source.py": "3eacec0584821aab8a0959aec84ef2934e68a5e9f8d24e3579d0f0bf03fde589",
+    "data_pipeline/create_episode.py": "9143a027fcea8642ecba512ab96f2e4b601f49390bcfd58dd060a362a22cb64c",
+    "data_pipeline/datasets.py": "77516a554cef70c19ba02b7166f50eeb4b1634fbdcf54196221acb91135abc53",
+    "data_pipeline/deletions.py": "6e11450a0f5dabc41c223119b30006aa7a487388d77b6c0a8fc74358f6809a80",
+    "data_pipeline/errors.py": "3e754a2aae1cf7869845889385c09ae98b5cb96b03cdf4278beeca59030e706f",
+    "data_pipeline/identifiers.py": "30b1fd8354f4209d105c648e127098423eee54cf8a9263696aa0161a451798b9",
+    "data_pipeline/io.py": "09bd41f53f94c44c49649bde94e5acc35d2006df10574fc0a6564e17bb0a8586",
+    "data_pipeline/load_dataset.py": "2479f93fff5d24f331232c2e05a34ac777ace90363c8e160fc5e99a1567fe820",
+    "data_pipeline/loaders.py": "54d364e72eb3c517e06e97723d09abaae1b7e9ee21fe209b2af563f4b1933617",
+    "data_pipeline/prepare.py": "9c227d9120da0dfa5db5cffa05a4056d8da54fa116c4e5a1f37496ebb2108a2e",
+    "data_pipeline/providers.py": "d828c8a5c6f46b245a96bf4a599725c11e2a219de9e6300e514aa0431fc1e6b8",
+    "data_pipeline/record_dataset.py": "d07df15a90d506ebb1f19386e05faa66c39de154812c45fdd9cef70ce03f3987",
+    "data_pipeline/selection.py": "da241ef7e37f91aae874e908eaa1a483ce34d6f586386ba129e5852a08617bb3",
+    "data_pipeline/split_dataset.py": "b4f3cfa9dd716f96f9a8397214ad0140b960a38eace89658aa5aa0d20b2df6ba",
+    "data_pipeline/splits.py": "ada5bbb797a83b09e744099152ed029cd7389ba0bf0d5065568ee22b8b9f2859",
+    "data_pipeline/validate_labels.py": "5c985352fa52cc2c2e7c38ccae9fc8187a26a8d045d89ebea7b475a54d027932",
+    "data_pipeline/validate_requests.py": "b3034cdf53a9f102809dffff212345a274f12591d34c9a04897626b92be63f03",
+    "data_pipeline/validation.py": "210f38e63ad9c4a223d752be65fd934acfd13acbdc40c3f69e81d14bb9f34625",
+    "data_pipeline/verify_reproducibility.py": "5b9f8b156f4e67f077b1d29b417546df4963bd7c436c996d6b335c89e0df0d05",
+    "frontend/templates/index.html": "66d89f3ac629d062edac6cb70791aa2299641cbe76475415a8d9c221cade9a44"
+  },
+  "status": "PASS",
+  "unit_tests": {
+    "errors": 0,
+    "failures": 0,
+    "output": "............................................................................\n----------------------------------------------------------------------\nRan 76 tests in 58.266s\n\nOK\n",
+    "run": 76,
+    "skipped": 0,
+    "status": "PASS"
+  },
+  "upstream_branch": "aran",
+  "upstream_commit": "70721a52e4cfa360a14eb04846ce0af9517f1fc2"
+}

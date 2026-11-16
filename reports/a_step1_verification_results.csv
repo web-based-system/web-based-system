@@ -1,0 +1,9 @@
+check_id,step,status,owner,experiment_id,evidence_path,checked_at_utc,notes
+S1-03,1,NOT_RUN,A,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-04,1,NOT_RUN,A,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-05,1,NOT_RUN,A,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-06,1,NOT_RUN,A,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-07,1,NOT_RUN,A+C,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-08,1,NOT_RUN,A,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-09,1,BLOCKED,C+D,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending
+S1-10,1,BLOCKED,A+B+C+D,,reports/a_step1_aran_validation.json,2026-11-11T10:44:18.823091+00:00,Mock code validation only; official data / C-D joint evidence remain pending

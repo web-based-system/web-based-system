@@ -1,0 +1,2 @@
+# Preserve pinned teammate source bytes across platforms.
+data_pipeline/contrib/aran/** -text

@@ -17,6 +17,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_restx import Api, Resource, fields
 
 # data_pipeline/ (A 담당 모듈)을 import 할 수 있게 경로에 추가합니다.
+<<<<<<< HEAD
 # data_pipeline 코드는 수정하지 않고, 이 파일이 그 코드와 산출물 형식에 맞춥니다.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "data_pipeline"))
@@ -77,6 +78,16 @@ DATASETS = {
 
 # 화면 템플릿은 frontend/templates/ 에 있습니다.
 app = Flask(__name__, template_folder=str(PROJECT_ROOT / "frontend" / "templates"))
+=======
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
+
+from data_pipeline import datasets, deletions, splits  # noqa: E402
+
+SCHEMA_VERSION = "1.1"
+
+app = Flask(__name__, template_folder=os.path.join(PROJECT_ROOT, "frontend", "templates"))
+>>>>>>> origin/KIMJUNHYUK
 # 테스트할 때는 DATABASE_URL 로 다른 DB 를 쓸 수 있게 합니다.
 # 예전 형식(cifar10_v1_...)의 기록과 섞이지 않도록 새 DB 파일을 씁니다.
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
@@ -652,7 +663,20 @@ class SplitGenerate(Resource):
     @ns_splits.response(503, "data/raw 에 원본이 없습니다 (load_dataset.py 를 먼저 실행)")
     @ns_splits.marshal_with(split_model, code=201)
     def post(self):
+<<<<<<< HEAD
         """split_dataset.py · create_episode.py 로 분할(과 삭제 요청)을 만든다
+=======
+        """데이터셋과 시드로 분할을 만든다"""
+        dataset_id = api.payload["dataset_id"]
+        dataset_version = api.payload.get("dataset_version") or datasets.DEFAULT_DATASET_VERSION
+        seed = api.payload.get("seed", 21)
+        if type(seed) is not int or not 0 <= seed < 2**63:
+            ns_splits.abort(400, "seed must be a nonnegative JSON integer below 2**63")
+        try:
+            datasets.dataset_dir(dataset_id, dataset_version)
+        except ValueError as exc:
+            ns_splits.abort(400, str(exc))
+>>>>>>> origin/KIMJUNHYUK
 
         시드가 data/ 의 파이프라인 산출물과 같으면 그 파일을 그대로 쓰고,
         다르면 data/api_runs/seed{seed}/ 에 같은 형식으로 만듭니다.
@@ -818,6 +842,7 @@ class DeletionRequestList(Resource):
                 f"{api.payload['split_id']} 분할이 없습니다. 먼저 POST /api/splits/generate 를 하십시오",
             )
         scenario = api.payload["scenario"]
+<<<<<<< HEAD
         seed = api.payload.get("seed", split.seed)
         if seed != split.seed:
             ns_deletions.abort(
@@ -828,6 +853,18 @@ class DeletionRequestList(Resource):
             ns_deletions.abort(
                 400, f"create_episode.py 의 S2 는 클래스 {S2_TARGET_CLASS} 만 지원합니다"
             )
+=======
+        seed = api.payload.get("seed", 21)
+        target_class = (
+            api.payload.get("target_class", deletions.DEFAULT_S2_TARGET_CLASS)
+            if scenario == "S2"
+            else None
+        )
+        if type(seed) is not int or not 0 <= seed < 2**63:
+            ns_deletions.abort(400, "seed must be a nonnegative JSON integer below 2**63")
+        if scenario == "S2" and (type(target_class) is not int or target_class != 3):
+            ns_deletions.abort(400, "S2 requires fixed target class 3")
+>>>>>>> origin/KIMJUNHYUK
 
         request_id = f"{split.dataset_id}_seed{seed}_{scenario}"
         old = db.session.get(DeletionRequest, request_id)

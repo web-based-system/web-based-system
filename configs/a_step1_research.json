@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.1",
+  "operation": "prepare_data",
+  "run_mode": "research",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "seed": 21,
+  "scenario": "S1",
+  "source": {
+    "type": "torchvision",
+    "root": "data/raw",
+    "download": false
+  },
+  "selector": {
+    "type": "default"
+  }
+}

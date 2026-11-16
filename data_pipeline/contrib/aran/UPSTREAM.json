@@ -1,0 +1,81 @@
+{
+  "branch": "aran",
+  "commit": "70721a52e4cfa360a14eb04846ce0af9517f1fc2",
+  "files": {
+    ".gitignore": {
+      "bytes": 66,
+      "git_blob_sha1": "59cee1325c0702f661c0dca8b8e650703ba3ecc7",
+      "sha256": "c6553709961a530bd0fc1c552b4c23d85a29042e96a61887fa7c235b262057ed"
+    },
+    "data_pipeline/README.md": {
+      "bytes": 6719,
+      "git_blob_sha1": "6dc23741dadeefec937fa48facd0d55bb80a0d3b",
+      "sha256": "5cd2a00eff1c09a25b229f9481be10ae8b70c4127f71188e3b3c388b937437dc"
+    },
+    "data_pipeline/create_episode.py": {
+      "bytes": 9525,
+      "git_blob_sha1": "2ff40ff69b577863a92fee68de1afe3f8933b343",
+      "sha256": "a35df83a210a052ad81fda2c1eee98cf2a151b3e44c69eef6f7fc3b374e92b13"
+    },
+    "data_pipeline/load_dataset.py": {
+      "bytes": 2896,
+      "git_blob_sha1": "8bb6693259d6a4e1aeb01cde43fffe3157eb51b3",
+      "sha256": "0e64247ac5a04e9c8cb7bb91b28e59c692229cde3c86c5fd7ff4bde6618bca4b"
+    },
+    "data_pipeline/record_dataset.py": {
+      "bytes": 10595,
+      "git_blob_sha1": "3d07c5403cbed4483decd5b732cf09fe735a2484",
+      "sha256": "525c8e556c0bbc2a4cfbad67b4e78e565dbd69f14edbcf639ba0d28dc1875ffe"
+    },
+    "data_pipeline/split_dataset.py": {
+      "bytes": 9695,
+      "git_blob_sha1": "23201df79184991f26f2431b264eb4364eb1184e",
+      "sha256": "6f333449548632106103e6194919f7a736930b598dd8c8af2190831076203469"
+    },
+    "data_pipeline/validate_labels.py": {
+      "bytes": 10526,
+      "git_blob_sha1": "29224cdcc270c4baa73b1f9baa93b2aebcf5eed3",
+      "sha256": "8aee5972a3344361ac47f0f1d29d847fcfe220aa332f7c0fb37218f0b7a60c83"
+    },
+    "data_pipeline/validate_requests.py": {
+      "bytes": 8764,
+      "git_blob_sha1": "c7be071c5ce736252b8a8c48d655f58189412b94",
+      "sha256": "92f8735e92e3b21d91c3a03a0813040221c1c3cbf5d21b320a3b3fa1f5d2c3f0"
+    },
+    "data_pipeline/verify_reproducibility.py": {
+      "bytes": 6948,
+      "git_blob_sha1": "0528b31ebfb9230550bda2a0db755d30f995fd79",
+      "sha256": "ddf0c8299a47908189db13771a93e80c078297b1fb0005b370fde6ee38309b4f"
+    },
+    "requirements.txt": {
+      "bytes": 741,
+      "git_blob_sha1": "36fdda8777fac887ca7dc2e870ad05612b76e872",
+      "sha256": "6076ba352f364b3ff61b49a3fbbe82f43b0558713ddaf13781bec1ca6474d99d"
+    }
+  },
+  "local_adaptations": [
+    {
+      "change": "Move the torchvision.datasets import inside main so pure selection can run without torch/torchvision; preserve selection function bodies",
+      "path": "split_dataset.py"
+    },
+    {
+      "change": "Reuse pure selection and partition validation; do not call the original filesystem-writing main",
+      "path": "create_episode.py"
+    }
+  ],
+  "repository": "https://github.com/web-based-system/web-based-system",
+  "schema_version": "1.1",
+  "selected_on": "2026-11-11",
+  "selected_timezone": "Asia/Seoul",
+  "snapshot": {
+    "bytes": 23979,
+    "path": "ORIGINAL_SOURCE.zip",
+    "scope": "git archive of data_pipeline/, requirements.txt and .gitignore at the pinned commit; no generated data included",
+    "sha256": "bbc92d82b029f0574cb911097aeff02b87c40b61260d2ecf1825565f0e45b93a"
+  },
+  "verification_notes": [
+    "Per-file Git blob SHA-1 values are computed from archived bytes using the Git blob header; they identify original files, not the adapted importable copies",
+    "Selection equivalence and integration tests are recorded separately in reports/a_step1_aran_validation.json",
+    "Formal dataset execution and whole-team C/D verification are not certified by this source record"
+  ]
+}

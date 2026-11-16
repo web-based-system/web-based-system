@@ -3,6 +3,14 @@ venv/
 __pycache__/
 *.pyc
 .DS_Store
+<<<<<<< HEAD
 backend/data/
 data/
 instance/
+=======
+/data/
+/artifacts/
+/.test-tmp/
+/.pytest_cache/
+backend/instance/
+>>>>>>> origin/KIMJUNHYUK

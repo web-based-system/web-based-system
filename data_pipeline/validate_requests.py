@@ -2,7 +2,10 @@ import csv
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from create_episode import select_episode
+if __package__:
+    from .create_episode import select_episode
+else:
+    from create_episode import select_episode
 
 
 # 기존 코드와 같은 데이터 경로를 사용한다.

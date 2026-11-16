@@ -1,3 +1,5 @@
+> 이 문서는 기존 standalone 형식의 호환 실행 안내다. 공통 v1.1 ID·작업별 산출물과 21/42 일괄 실행은 [루트 README](../README.md)와 [개선 내역](../docs/A_PUBLISH_CHANGES.md)을 따른다.
+
 # Project 6 — 데이터 준비 및 검증
 
 CIFAR-10과 SVHN을 불러오고, 과제에 필요한 데이터 분할과 삭제 요청을 생성·검증하는 코드다. 현재 범위는 역할 A의 20% 단계 중 데이터 준비 부분이다.
@@ -63,11 +65,10 @@ Python 3.10 이상을 권장한다. 가상환경을 만든 뒤 저장소의 기�
 저장소 최상위 디렉터리에서 다음 명령을 순서대로 실행한다. load_dataset.py는 첫 실행 때 원본을 다운로드하므로 네트워크 연결이 필요하다.
 
     python data_pipeline/load_dataset.py
-    python data_pipeline/split_dataset.py
+    python data_pipeline/split_dataset.py --seed 21
     python data_pipeline/create_episode.py
     python data_pipeline/validate_labels.py
     python data_pipeline/validate_requests.py
-    python -m pip freeze > requirements.txt
     python data_pipeline/record_dataset.py
     python data_pipeline/verify_reproducibility.py
 
@@ -116,7 +117,7 @@ Train·Validation·Public Test 이미지는 PNG로 복사하지 않는다. Datas
 
 ## 현재 상태와 후속 작업
 
-데이터 준비·정답 관리·저장 요청 검증·기록·독립 재생성 검증은 시드 21 기준으로 완료했다. 다음 작업은 시드 42 결과 보존, 공개 Starting Kit의 실제 URL·commit hash·라이선스·수정 내역·Baseline 실행 기록, Backend API 및 화면 연동이다.
+원본 작성자의 시드 21 로컬 완료 기록은 별도 이력이다. 이 변경에서는 합성 8개 조건과 자동 테스트로 코드를 검증하며, 공식 원본의 새 21·42 실행 및 C/D 통합 완료를 주장하지 않는다. 기존 결과를 보존하고 시드를 바꿔 실행한다.
 
 ## 데이터 출처
 

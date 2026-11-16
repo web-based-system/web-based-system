@@ -1,0 +1,4 @@
+-r ../requirements-a-step1.txt
+Flask==3.1.3
+flask-restx==1.3.2
+Flask-SQLAlchemy==3.1.1
