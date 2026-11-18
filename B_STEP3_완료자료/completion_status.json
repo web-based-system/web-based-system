@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.1",
+  "prepared_date_kst": "2026-11-18",
+  "b_research_status": "PASS",
+  "b_research_conditions_passed": 8,
+  "b_research_conditions_expected": 8,
+  "b_research_checks_passed": 96,
+  "b_research_checks_failed": 0,
+  "documentation_status": "COMPLETE",
+  "notebook_cleanup": {
+    "status": "COMPLETE",
+    "original_file_id_preserved": "1unIs8TIJvWcO_PdmGwzE77O45IjjenY0",
+    "remote_readback_sha256_matches": true,
+    "remaining_error_outputs": 0,
+    "successful_outputs_preserved": true,
+    "training_rerun_during_cleanup": false
+  },
+  "original_research_artifact_files": 3666,
+  "original_research_artifact_bytes": 3706997666,
+  "source_zip_sha256": "e8324a49792de1e37ea082b678fc4a6ef716dea6e9c640c5748754592a0e359c",
+  "remaining_team_scope": [
+    {
+      "check_id": "S3-13",
+      "owner": "C+D",
+      "status": "NOT_RUN",
+      "scope": "Actual API/DB/job and screen integration"
+    }
+  ],
+  "github_upload_performed": false,
+  "team_sharing_performed": false,
+  "model_training_rerun_for_documentation": false,
+  "completion_basis": "Previously verified research reports in preserved full handoff; summary CSV included here",
+  "package_scope": "github_summary",
+  "original_completion_status_sha256": "61d8627ce20bb74d16123466baeb44fd87d8fa49d8aa585e19ed73e5b274e700",
+  "detailed_evidence_included": false,
+  "checkpoint_and_prediction_binaries_included": false,
+  "full_analysis_reproduction_requires_external_full_handoff": true,
+  "preservation_reference": "preserved_artifacts.json",
+  "included_comparison_tables": [
+    "statistics.json",
+    "step3_base_costs.csv",
+    "step3_final_comparisons.csv",
+    "step3_group_means.csv",
+    "step3_history_effects.csv",
+    "step3_history_timeline.csv",
+    "step3_model_map.csv",
+    "step3_reference_ft_comparisons.csv"
+  ],
+  "required_summary_files": [
+    "README.md",
+    "B_STEP3_결과분석.pdf",
+    "B_STEP3_결과분석.txt",
+    "B_STEP3_최종실행_인계기록.txt",
+    "B_Step3_실행완료_정리본.ipynb",
+    "B_STEP3_검증결과_통합.csv",
+    "export_manifest.json",
+    "notebook_cleanup_audit.json",
+    "preserved_artifacts.json",
+    "LOCAL_FILES_MANIFEST.json"
+  ],
+  "package_preparation_performed_training": false
+}

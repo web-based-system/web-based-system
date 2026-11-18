@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.1",
+  "scope": "Actual files in the GitHub summary results folder; excludes this manifest",
+  "package_scope": "github_summary",
+  "preservation_reference": "preserved_artifacts.json",
+  "full_handoff_manifest_sha256": "e45a891bd786b71592857f4d3ebc5710361d2e967bc6dbe859e3209230f9d534",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 66,
+      "sha256": "d2078086140058fb7032d595363b3e6135327b638991098214c9cbdec8f48ae4"
+    },
+    {
+      "path": "B_STEP3_검증결과_통합.csv",
+      "bytes": 38700,
+      "sha256": "8ebbdb0302e86b248b212d7b3cd81063994467b656dc8e10598de3b2ba635ec4"
+    },
+    {
+      "path": "B_STEP3_결과분석.pdf",
+      "bytes": 628998,
+      "sha256": "b111aa66d980babe1286da33705ba5b2054c865169c8f3f16170a7b4afff7c69"
+    },
+    {
+      "path": "B_STEP3_결과분석.txt",
+      "bytes": 20589,
+      "sha256": "af238d80e865bab751db8c0cd0bc8055a5cb431d1ba00e4079a838db81a98be6"
+    },
+    {
+      "path": "B_Step3_실행완료_정리본.ipynb",
+      "bytes": 71254,
+      "sha256": "3520d170eb24368b6678fbd6d514a7edf0ed0b2fa294c9ffccd939ab15a48506"
+    },
+    {
+      "path": "B_STEP3_최종실행_인계기록.txt",
+      "bytes": 20800,
+      "sha256": "14eec1061b204d01a470f53a0c53ca60ca593dfeb3ff0b13b15c455e980543fd"
+    },
+    {
+      "path": "completion_status.json",
+      "bytes": 2306,
+      "sha256": "1b74397bcba1a13aeabffc6129f61ffa61bc1476f1344532af90841130fcdb90"
+    },
+    {
+      "path": "export_manifest.json",
+      "bytes": 2819463,
+      "sha256": "7c26e7ea8b7664b6b57cee42f38362c9d5319c3b1d31a23d7789f141ec58c8ca"
+    },
+    {
+      "path": "figures/step3_cost_comparison.png",
+      "bytes": 86732,
+      "sha256": "f40a0d4ef7a1b3caf02ba46ab090e973d39829a5e8b0edb2115b9957f9b59c80"
+    },
+    {
+      "path": "figures/step3_history_timeline.png",
+      "bytes": 147074,
+      "sha256": "16d001c5af6992ae65a159820b34898f7c9160c728467fc0d5cf16f66dfd8bc7"
+    },
+    {
+      "path": "figures/step3_method_comparison.png",
+      "bytes": 153444,
+      "sha256": "fb14d25a690982ee4f449d6e590217aacd5a64e550f755d2bf05095a8d45674f"
+    },
+    {
+      "path": "notebook_cleanup_audit.json",
+      "bytes": 2027,
+      "sha256": "4365162919660c13fc25b3bb78bbe2ce4f8834f52478a0b4a7276135dc428d85"
+    },
+    {
+      "path": "preserved_artifacts.json",
+      "bytes": 3070,
+      "sha256": "a8d0e68075ed9b994d4c287156d1e70cc01c3ad3f2be1c1da1bbd7295bcf8732"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3225,
+      "sha256": "9431b94149255dcc5874e6d3e19f747846b040cd499e85302eba97275eb42ae7"
+    },
+    {
+      "path": "reproduce_analysis/finish_step3_analysis.py",
+      "bytes": 40926,
+      "sha256": "49db2cd0309d34f90452de7ecfa76cfda3a19c46ab29257504972e13c2828de7"
+    },
+    {
+      "path": "reproduce_analysis/plot_step3_results.py",
+      "bytes": 6834,
+      "sha256": "8c944230150bf72f97d576db0824a8a0aaf7e706eee490b1aaac74fa4ec96efc"
+    },
+    {
+      "path": "reproduce_analysis/render_step3_analysis_pdf.py",
+      "bytes": 8822,
+      "sha256": "1e2517f6fe7e41e0863191357e23d571d2652fddc5d1b605860e0babdc633dd2"
+    },
+    {
+      "path": "reproduce_analysis/분석_재생성_안내.txt",
+      "bytes": 1913,
+      "sha256": "4942006b172a9bd5a9d35dfa28bdcbe3718101abf259e29fbab7c8ac5a472609"
+    },
+    {
+      "path": "tables/statistics.json",
+      "bytes": 184489,
+      "sha256": "99e5501bbb3f76d690accc436743d5adaf34495c5323f72579360daf3effdbf9"
+    },
+    {
+      "path": "tables/step3_base_costs.csv",
+      "bytes": 2160,
+      "sha256": "6c2e46fd5f4767cad2343d7dd1e2a8602f23d2420ec6863c2b6830606d478903"
+    },
+    {
+      "path": "tables/step3_final_comparisons.csv",
+      "bytes": 71066,
+      "sha256": "dd07af7f523f4b59ec1b0730bedf35430932784657dce2a13bc709716b902a58"
+    },
+    {
+      "path": "tables/step3_group_means.csv",
+      "bytes": 28165,
+      "sha256": "1ed8ccabd248702c747e7a457702e1328bbdc31b7f27c1f102e83daa1e6ba926"
+    },
+    {
+      "path": "tables/step3_history_effects.csv",
+      "bytes": 997,
+      "sha256": "e586f72850c46f8cfaadc73b465189a348b84e27d894625c0050231bc77638d2"
+    },
+    {
+      "path": "tables/step3_history_timeline.csv",
+      "bytes": 70013,
+      "sha256": "c11e6c18f84399da7964960a8c36ad007fa7e7ba09694e8ec4d1ab5c74caa932"
+    },
+    {
+      "path": "tables/step3_model_map.csv",
+      "bytes": 80619,
+      "sha256": "056c508664900a87599291b3d5d60451f76d8a159cc2731e74ebef0a954478b7"
+    },
+    {
+      "path": "tables/step3_reference_ft_comparisons.csv",
+      "bytes": 24779,
+      "sha256": "bb11d4fcf048b816474f45280718121eed5f208dd9eddbd9e7783a3135199c10"
+    }
+  ],
+  "file_count": 26,
+  "total_bytes": 4518531
+}

@@ -1,0 +1,51 @@
+{
+  "edited_date": "2026-11-18",
+  "input_path": "C:\\Users\\user\\Desktop\\웹 프로젝트\\tmp\\step3_execution_review_20261117\\completion\\executed_notebook.ipynb",
+  "input_sha256": "4434dd926002ffd61da66da9d897d4d450e3c9b41f880c89914735a972f94f8c",
+  "output_path": "C:\\Users\\user\\Desktop\\웹 프로젝트\\B_STEP3_완료자료\\B_Step3_실행완료_정리본.ipynb",
+  "output_sha256": "3520d170eb24368b6678fbd6d514a7edf0ed0b2fa294c9ffccd939ab15a48506",
+  "notebook_url": "https://colab.research.google.com/drive/1unIs8TIJvWcO_PdmGwzE77O45IjjenY0",
+  "removed_resolved_errors": [
+    {
+      "code_cell": 9,
+      "ename": "NameError",
+      "evalue": "name 'show_research_status' is not defined",
+      "output_sha256": "e89673a2567b241abc08a4bc86a1c562ecd78a813830ed1a255fe8272a699a62"
+    }
+  ],
+  "remaining_error_outputs": 0,
+  "successful_outputs_preserved": true,
+  "code_cell_8_and_10_outputs_unchanged": true,
+  "training_and_scientific_parameters_unchanged": true,
+  "training_executed_during_cleanup": false,
+  "runtime_or_checkpoints_modified": false,
+  "function_definition_moved_from_code_cell": 8,
+  "function_definition_moved_to_code_cell": 5,
+  "precondition_guard_added_to_code_cell": 9,
+  "changed_code_cells": [
+    5,
+    8,
+    9
+  ],
+  "edited_cell_execution_not_claimed": true,
+  "cell_9_previous_execution": {
+    "execution_count": 9,
+    "status": "error",
+    "timestamp": 1794890602824,
+    "elapsed": 3668955,
+    "user_tz": -540
+  },
+  "cell_9_cleaned_execution_count": null,
+  "validation": {
+    "json_roundtrip": true,
+    "all_code_cells_ast": true,
+    "unique_cell_ids": true,
+    "missing_setup_yields_clear_error": true,
+    "complete_setup_no_name_error_with_mock_runner": true,
+    "status_helper_reads_existing_8_of_8_results": true
+  },
+  "remote_original_file_updated": true,
+  "remote_file_id": "1unIs8TIJvWcO_PdmGwzE77O45IjjenY0",
+  "remote_readback_matches": true,
+  "remote_modified_utc": "2026-11-18T02:49:24.816Z"
+}

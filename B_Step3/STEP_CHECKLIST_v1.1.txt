@@ -1,0 +1,160 @@
+# Step별 실험 프로토콜·완료 검증 체크리스트 v1.1
+
+대상: 팀원 A, B, C, D 및 구현·검증을 수행하는 agent
+작성일: 2026-11-05
+함께 읽을 파일: TEAM_DEVELOPMENT_SPEC_v1.1.txt
+기준: Project 6.pdf의 필수 요구사항. 아래 쪽수는 원문 인쇄 쪽수이다.
+
+## C00. 체크리스트 사용 규칙
+
+프로젝트 설명서의 필수 요구사항을 우선 적용한다. 본 파일은 공통 인터페이스 규격과 별도로 Step별 실험 프로토콜과 완료 증거를 관리한다.
+
+- 모든 [ ]는 아직 수행 여부를 확인하지 않은 상태이다. 문서 작성 시점에 어떤 구현이나 실험도 완료로 인증하지 않는다.
+- 해당 Step은 이전 단계의 기능·검증을 포함한다. 병렬 구현은 가능하지만 Step 완료 판정은 필수 조건과 실제 증거가 충족된 후 수행한다.
+- [원문]은 원문의 필수 조건, [팀]은 재현·병렬 개발을 위해 선택한 상세 규칙이다. 원문과 충돌하면 원문을 따른다.
+- 각 항목의 실제 상태는 verification_results.csv에 기록한다. 열은 check_id,step,status,owner,experiment_id,evidence_path,checked_at_utc,notes이다.
+- status는 NOT_RUN/PASS/FAIL/BLOCKED이다. PASS에는 실제 파일·테스트 결과·로그 경로가 필요하다. 코드만 작성하거나 mock 실행만 성공한 경우 정식 연구 검증 PASS로 기록하지 않는다.
+- 아래 증거 파일명은 공통 규격의 경로 매핑을 따른다. 여러 실험에서는 experiment_id별로 보존한다.
+
+## C01. Step 1 - 20%: 공개 코드 실행·데이터 관리
+
+원문 근거: 2~5, 9~10쪽.
+완료 기준: 같은 실행 설정으로 동일한 데이터 분할과 삭제 요청을 재생성할 수 있다.
+
+- [ ] S1-01 [원문, B] NeurIPS Starting Kit의 기본 학습·Unlearning·평가 예제를 실행하고 실행 명령·환경·결과를 저장한다. 증거: 공개 Baseline 실행 로그와 결과.
+- [ ] S1-02 [원문, B+C] 공개 저장소 URL·commit·라이선스·인용을 기록하고 원본/수정 코드와 수정 내역을 구분한다. 공개 체크포인트의 학습 데이터 출처를 기록한다. 증거: 코드 출처 명세.
+- [ ] S1-03 [원문, A] CIFAR-10/SVHN Train 10,000(클래스당 1,000), Validation 2,000(200), Public Test 2,000(200), Holdout 500(50)을 생성한다. 증거: 분할 통계와 split_manifest.csv.
+- [ ] S1-04 [원문, A] Train/Validation은 공식 학습 데이터, Public Test/Holdout은 공식 테스트 데이터에서 추출한다. 모든 분할의 원본 인덱스·ID를 보존하고 중복 ID가 0인지 검증한다.
+- [ ] S1-05 [원문, A] Train에서 Base 9,500/Episode 500을 생성한다. S1은 클래스당 50개, S2는 클래스 3에서 500개이며 해당 클래스의 다른 500개는 Base에 남는다.
+- [ ] S1-06 [원문, A] Base∩Episode=공집합, Base∪Episode=Train, Episode 개수=500을 검증한다. 같은 시드·시나리오의 모든 방법이 같은 ID 집합을 참조한다. 증거: 삭제 대상 검증 결과와 forget_requests.csv.
+- [ ] S1-07 [원문, A+C] 동일 시드·설정으로 분할·삭제 대상을 재생성해 ID 목록과 클래스 분포가 같음을 확인한다. 출처·데이터 버전·파일 해시·분할 설정·시드를 저장한다.
+- [ ] S1-08 [원문, A] train/validation/public_test_labels.csv와 holdout_inputs/holdout_labels.csv를 분리한다. Holdout 입력에는 ID·입력 경로만 있고, 정답 파일은 학습·설정 선택 경로에서 읽지 않는다.
+- [ ] S1-09 [원문, C+D] Dataset API와 삭제 요청 생성·저장·조회가 동작하며, 화면에서 클래스 분포·삭제 수·시나리오·시드·이미지·ID를 확인한다. 증거: API 결과와 실제 데이터 기반 화면 검증.
+- [ ] S1-10 [팀, 전원] 공통 입력·출력·API fixture를 각 모듈에서 읽고 계약 검증을 통과한다. 이 항목의 mock 통과를 S1-03~09의 정식 데이터 검증 대신 사용하지 않는다.
+
+## C02. Step 2 - 40%: CNN·Memory Bank·웹 통합
+
+원문 근거: 5~6, 10~11쪽.
+완료 기준: 웹에서 이미지의 모델·메모리·결합 예측과 삭제 전후 차이를 확인할 수 있다.
+
+- [ ] S2-01 [원문, B] 연구용 Base CNN을 지정된 Base 데이터로 생성한다. Episode 포함 가능성이 있는 공개 가중치를 Base/Reference에 쓰지 않는다. 증거: 학습 ID·설정·출처·체크포인트.
+- [ ] S2-02 [원문, B] Cross-Entropy 학습과 128차원 특징 출력을 구현한다. 체크포인트를 다시 불러온 후 같은 입력의 예측이 재현된다.
+- [ ] S2-03 [원문, A+B] Base의 클래스당 100개, 총 1,000개와 Episode 500개로 Memory Bank 1,500개를 구성한다. ID·클래스·벡터·Base/Episode 구분을 저장한다.
+- [ ] S2-04 [원문, B] Base 특징 추출기로 메모리 벡터를 생성하고 추가 학습 중 고정한다. [팀] 쿼리도 동일 feature_pipeline_id를 사용한다.
+- [ ] S2-05 [원문, B] Cosine Distance k=5 검색에서 쿼리 자신의 sample_id가 후보에서 제외된다. 증거: Base 및 Episode에 포함된 샘플의 검색 검증.
+- [ ] S2-06 [원문, B+A] 모델·k-NN·결합 확률을 별도로 저장하고 결합식 0.8*모델+0.2*k-NN을 검증한다. 확률 길이·클래스 순서·합을 확인한다.
+- [ ] S2-07 [원문, B+A] M1 후 Episode 메모리 0개, Base 1,000개이며 CNN state_dict가 전후 동일함을 검증한다. 삭제 전후 예측을 보존한다.
+- [ ] S2-08 [원문, C] 모델·메모리·실험 상태와 예측 원자료를 저장한다. Prediction 조회 API가 정확한 experiment_id·checkpoint_id의 결과를 반환한다.
+- [ ] S2-09 [원문, D+C] 개별 이미지·세 종류 예측·최근접 이웃·삭제 전후 차이를 실제 결과로 표시한다. 화면의 값과 저장 파일을 대조한다.
+
+## C03. Step 3 - 60%: 학습 이력·기본 Unlearning
+
+원문 근거: 6~9, 11쪽.
+완료 기준: 학습 시점과 삭제 방법의 차이를 동일 데이터·설정으로 재현하고 비교할 수 있다.
+
+- [ ] S3-01 [원문, A] B_core=Base 160배치, B_fill=Base 40배치, E=Episode 40배치를 만든다. batch_size=50이며 E에서 Episode 500장이 각각 정확히 4회 등장한다.
+- [ ] S3-02 [원문, A+B] Early=E→B_core, Late=B_core→E이다. 두 조건은 같은 E·B_core 배치 묶음과 내부 순서를 사용하고 총 200 Step을 수행한다.
+- [ ] S3-03 [원문, B+A] R_early=B_fill→B_core, R_late=B_core→B_fill이다. Reference의 Episode 노출은 0회이며 Early/Late는 각각 대응 Reference와 비교한다.
+- [ ] S3-04 [원문, B] Early/Late/Reference가 같은 Base 가중치에서 시작한다. 추가 학습 Optimizer를 같은 설정으로 초기화한다. [팀] Step 0은 추가 학습 초기화 이후의 상태로 저장한다.
+- [ ] S3-05 [원문, B+A] 실제 Step별 입력 ID·순서를 exposure_log.csv에 기록하여 계획된 일정과 대조한다. Step 0,40,100,160,200의 체크포인트와 평가 결과를 저장한다.
+- [ ] S3-06 [원문, B+C] 체크포인트에 모델·Optimizer·난수·Step·배치 일정이 포함되고 재개 실행에서 동일 예측을 재현한다.
+- [ ] S3-07 [원문, B] M0/M1을 보존하고 M2는 Early/Late Original에서 시작해 Episode 메모리를 삭제한 뒤 Base로 50 Step, lr=0.0001 FT를 수행한다. 같은 FT를 수행한 Reference도 저장한다.
+- [ ] S3-08 [원문, B+C] M3 Early는 Base 상태에서 B_fill→B_core(200 Step)를 재실행한다. M3 Late는 Step 160에서 B_fill 40배치를 실행한다. 복원 결과가 대응 Reference와 같은 조건에서 허용 오차 내 일치한다.
+- [ ] S3-09 [원문, A+B] 같은 평가 집합에서 Forget/Retain/Public Test 및 클래스별 Accuracy, Cross-Entropy를 계산하고 샘플별 확률을 보존한다.
+- [ ] S3-10 [원문, A] Gap=0.5*클래스별 확률 차이 절댓값의 합을 사용하며 Forget/Retain/Public Test에서 평균을 계산한다. Gap Reduction은 before-after이다. [팀] Reference를 고정한 전후 평가와 정책별 구분을 검증한다.
+- [ ] S3-11 [원문, A] Loss 기반 MIA에서 S1은 Episode 500 대 클래스 분포 일치 Public Test 500, S2는 클래스 3 Episode 200 대 Public Test 200이다. 표본 ID·시드·점수·ROC-AUC를 저장한다.
+- [ ] S3-12 [원문, B+C+A] 최초 학습·FT·Replay·Memory Bank·평가 시간, Gradient Update 수, 체크포인트 용량을 기록한다. 평가 데이터·모델 조건을 맞춰 비교한다.
+- [ ] S3-13 [원문, C+D] 작업 상태·오류·체크포인트 조회, 학습 타임라인, Step별 결과, 방법별 지표·비용 및 개별 샘플 비교 화면을 실제 저장 결과와 대조한다.
+
+## C04. Step 4 - 80%: 직접 학습·모델 및 FT 개선
+
+원문 근거: 12~13쪽.
+완료 기준: 직접 학습한 모델과 개선 설정의 효과를 통제된 비교로 검증할 수 있다.
+
+- [ ] S4-01 [원문, B] 지정된 Base로 CNN을 처음부터 직접 학습하고 학습 과정·설정·시드·체크포인트·Validation 결과를 저장한다.
+- [ ] S4-02 [원문, B+A] CNN 구조·학습률/Optimizer·Regularization·증강/학습 설정·중단 조건 중 하나 이상을 개선한다. 변경 전후 조건과 선택 근거를 기록한다.
+- [ ] S4-03 [원문, B+A] FT 학습률·Step·조기 종료·계층 범위·Retain 선택 중 하나 이상을 비교한다. 모델 개선과 FT 개선의 효과를 구분한다.
+- [ ] S4-04 [원문, A+B] B0 공개 기본 CNN·FT, B1 직접 학습 기본 CNN·FT, B2 개선 CNN·기본 FT, B3 동일 학생 CNN·개선 FT의 네 조건을 비교한다.
+- [ ] S4-05 [원문, B] 모델 구조·학습 설정 변경 시 해당 모델의 Base와 Reference를 새로 생성하고 같은 학습 이력 실험을 재실행한다. FT 방법 비교는 같은 Original 체크포인트를 사용한다.
+- [ ] S4-06 [원문, A+B] 동일 Base/Episode 분할을 사용하고 학습·개선 설정을 Validation으로 결정한다. Public Test/Holdout 결과로 설정을 고르지 않는다.
+- [ ] S4-07 [원문, A+B] Accuracy·Prediction Gap·MIA·비용을 함께 비교한다. 기본/개선 모델의 학습 시간을 측정하고 개선·악화 지표를 모두 보고한다.
+- [ ] S4-08 [원문, C] 공개 Baseline과 직접 학습 결과를 출처·모델 ID로 구분 저장한다. 모델 설정·시드·학습 결과·체크포인트가 연결된다.
+- [ ] S4-09 [원문, C+D] 웹에서 학습 설정을 지정해 실행하고 학습 곡선·B0~B3 비교·성능 대비 비용을 조회한다.
+- [ ] S4-10 [원문, 전원] 팀 전체가 개선 실험과 분석에 참여하고 역할별 기여·실험 담당·검증 결과를 기록한다.
+
+## C05. Step 5 - 100%: 자체 방법·응용·최종 평가
+
+원문 근거: 13~14, 17~20쪽.
+완료 기준: 제안 방법이 효과적이거나 비효율적인 조건을 정량적으로 설명하고 전체 결과를 재현할 수 있다.
+
+### C05.1 자체 개선 방법과 Ablation
+
+- [ ] S5-METHOD-01 [원문, B+전원] History-aware Adaptive FT / Selective Parameter Update / Budget-aware Unlearning 중 하나를 구현하고 입력 정보·판단 규칙·실행 절차·계산 비용을 정의한다.
+- [ ] S5-METHOD-02 [원문, A+B] 기본 FT 대 제안 방법, Rollback 대 제안 방법, 핵심 정보 사용 대 미사용, 같은 계산 예산의 비교를 수행한다.
+- [ ] S5-METHOD-03 [원문, A+B] CIFAR-10/SVHN, Early/Late에서 재현하고 시드 21·42와 S1/S2 결과를 보존한다. 모든 방법은 같은 삭제 요청·평가 데이터·Original을 사용한다.
+- [ ] S5-METHOD-04 [원문, A+B] History-aware 선택 시 이력을 제거한 FT, Selective 선택 시 대응 고정/임의 파라미터 선택, Budget-aware 선택 시 같은 예산의 고정 정책과 비교하는 Ablation을 수행한다.
+- [ ] S5-METHOD-05 [원문, B+A] Validation에서 정책·설정을 확정한다. Public Test/Holdout 결과를 이용해 방법을 수정하지 않는다. 데이터셋별 개선·악화 및 비용을 모두 보고한다.
+- [ ] S5-METHOD-06 [팀, A+B+C] 각 비교의 Reference 정책·예산 단위·실측 시간·업데이트 수를 명시한다. M2의 FT Reference와 공통 Original Reference 지표를 섞지 않는다.
+
+### C05.2 Aegis 2.0 응용
+
+- [ ] S5-AEGIS-01 [원문, A] 공식 Train의 안전성 라벨이 있는 응답 3,200개를 선정해 Base 3,040/Episode 160으로 나눈다. 공식 Validation/Test에서 각각 400개를 선정한다.
+- [ ] S5-AEGIS-02 [원문, A] 중복 텍스트와 같은 대화의 분할 간 혼입을 검사·해소한다. ID·대화 ID·사용 텍스트·원본 라벨·정규화 라벨·출처를 기록한다. 수량 부족 시 임의로 필수 수를 줄이지 않는다.
+- [ ] S5-AEGIS-03 [원문, B] TF-IDF + TruncatedSVD(128차원) + 소형 MLP를 사용하고 새로운 LLM을 실행하지 않는다. [팀] 특징 파이프라인은 Base에만 fit하고 고정한다.
+- [ ] S5-AEGIS-04 [원문, B] Memory Bank와 기본 Fine-tuning을 구현하고 Early/Late 조건을 축소 비교한다.
+- [ ] S5-AEGIS-05 [원문, A] Macro-F1, Unsafe Recall, Safe False Positive Rate, Prediction Gap을 평가한다. Safe를 Unsafe로 예측한 비율의 분모는 실제 Safe 표본 수임을 확인한다.
+- [ ] S5-AEGIS-06 [팀, A+B] 아래 축소 설정을 별도 config로 기록하고 이미지 실험의 고정 표본 수·Step·메모리 개수와 구분한다.
+- [ ] S5-AEGIS-07 [팀, C+D] modality=text 입력·MLP의 model_probs·텍스트 사례·응용 지표를 API와 화면에서 표시한다.
+
+Aegis 축소 실험의 팀 초기값: 원문 14쪽이 정하지 않은 세부 학습 수치를 아래와 같이 정한다. 원문이 지정한 3,200/3,040/160/400/400과 모델 계열·지표를 변경하지 않는다.
+
+| 항목 | 팀 초기값 |
+| --- | --- |
+| seed | 21,42 |
+| 삭제 선택 | text_stratified: 가능한 클래스 비율을 유지해 160개 선정, 실제 클래스 수 기록 |
+| Base 학습 | 5 Epoch, Adam, lr=0.001, batch_size=32 |
+| 추가 학습 | 100 Step, lr=0.0003, batch_size=32 |
+| E | Episode 160개 각각 4회, 20배치 |
+| B_core / B_fill | Base 80배치 / Base 20배치 |
+| Early / Late | E20→B_core80 / B_core80→E20 |
+| Reference | B_fill20→B_core80 / B_core80→B_fill20 |
+| 체크포인트 | Step 0,20,50,80,100 |
+| 기본 FT | 25 Step, lr=0.0001, batch_size=32 |
+| 메모리 | Base 3,040 + Episode 160 = 3,200, 삭제 후 3,040 |
+| 검색·결합 | k=5, 모델 0.8 + 메모리 0.2, 자기 자신 제외 |
+
+원문 3장의 정답 분리 원칙을 텍스트에도 적용할 경우의 팀 확장 기본값은 공식 Test에서 별도 Holdout 100개를 확보하는 것이다. 공개 Test 400개와 겹치지 않고 대화 혼입도 없어야 한다. 이 100개는 원문 14쪽에 명시된 수치가 아니며 이미지 Holdout 500개를 대체하지 않는다. 적용 여부와 확보 가능성을 데이터 구성 단계에서 명시하고, 적용한 경우 최종 평가 전에 규모를 고정한다.
+
+### C05.3 Holdout 최종 평가
+
+- [ ] S5-HOLDOUT-01 [원문, A+B] 최종 CNN·Unlearning 설정을 확정하고 체크포인트·설정 해시·확정 시점을 기록한다. 대상 이미지 Holdout은 데이터셋별 500개이며 설정 선택에 사용하지 않았다.
+- [ ] S5-HOLDOUT-02 [원문, B+C] 정답 없는 Holdout 입력으로 확정 모델을 예측하고 예측 생성 시점·실행 설정·모델 해시를 기록한다.
+- [ ] S5-HOLDOUT-03 [원문, B+C] holdout_predictions.csv를 저장한다. 일반 Parquet 원자료도 보존할 수 있으나 CSV 제출을 생략하지 않는다.
+- [ ] S5-HOLDOUT-04 [원문, A] 저장 완료된 예측을 별도 정답 파일과 ID로 대조하고 누락·중복·불일치가 없는지 확인한 뒤 성능을 계산한다.
+- [ ] S5-HOLDOUT-05 [원문, A+B+C] 최종 예측·정답·평가 결과·실행 로그와 모델/설정 해시를 제출한다. 평가 후 결과를 이용한 재선택·파라미터 변경이 없음을 확인한다.
+- [ ] S5-HOLDOUT-06 [원문, 전원] 이 절차는 학생 관리형 정답 가림 평가이며 외부 기관이 통제한 블라인드 평가라고 표현하지 않는다.
+
+### C05.4 화면·재현·최종 제출
+
+- [ ] S5-WEB-01 [원문, D] V1~V6의 데이터·삭제 요청·학습 이력·방법 비교·개별 사례·모델 개선·평가 관리 기능을 실제 결과로 확인한다.
+- [ ] S5-WEB-02 [원문, A+B+D] 실패 사례 정렬 기준을 최소 2개 구현하며 하나는 학습 이력 또는 삭제 전후 예측 차이를 활용해 직접 설계한다. 개선·악화 사례를 모두 확인한다.
+- [ ] S5-VERIFY-01 [원문, A+B+C] 분할 중복·재생성, Base/Episode, 초기 모델, 노출 횟수, Reference 미노출, Rollback 일치, 메모리 삭제, 지표 재계산, Holdout ID 대응의 자동 검증을 통과한다.
+- [ ] S5-VERIFY-02 [원문, A+C+D] 웹 수치가 저장된 평가 파일과 일치한다. 실험 ID·예측 종류·Reference 정책·평가 집합이 같은 결과끼리 비교되는지 확인한다.
+- [ ] S5-EXPORT-01 [원문, C+전원] 공통 규격의 필수 제출 파일 18종과 코드·모델·특징·메모리·원자료·설정·로그가 내보내기에 포함되고 해시 명세와 일치한다.
+- [ ] S5-EXPORT-02 [원문, C+A+B] 다운로드→분할→학습/삭제 요청→학습·Unlearning→지표 재계산→Holdout 예측·대조→보고서 표 출력의 전체 재현 스크립트를 검증한다.
+- [ ] S5-DOC-01 [원문, 전원] README, 설치·실행, API·DB, 데이터·평가 프로토콜, 모델·방법, 결과 분석, 재현 절차, 역할별 기여 내역을 작성한다.
+- [ ] S5-DEMO-01 [원문, 전원] 데이터 선택·분할 확인·삭제 요청·예측·Early/Late·체크포인트·M1/M2/M3·직접 학습 모델·M4·지표·Ablation·실패 사례·SVHN·Holdout·내보내기의 최종 시연 흐름을 점검한다.
+
+## C06. 증거 기록과 미완료 항목 처리
+
+- 정식 결과는 run_mode=research의 산출물을 사용한다. 모의 데이터는 계약·UI 테스트 증거로만 표시한다.
+- 성능이 기존 방법보다 모든 지표에서 좋아야 PASS인 것은 아니다. 원문이 요구한 실험 통제·비교·재현·분석이 충족되었는지를 판단한다.
+- 실패 원인은 코드·데이터·설정·환경·원문 해석 중 어디에 있는지 기록한다. 필수 실험을 생략하거나 미실행 결과를 완료로 표시하지 않는다.
+- 검증되지 않은 기준 변경은 버전 변경과 근거를 남긴다. 확인된 불일치가 있으면 관련 Step 완료 판정을 보류하고 다른 역할의 독립적인 개발은 계속할 수 있다.
+
+```csv
+check_id,step,status,owner,experiment_id,evidence_path,checked_at_utc,notes
+S1-03,1,NOT_RUN,A,,,,
+S3-08,3,NOT_RUN,B+C,,,,
+S5-EXPORT-02,5,NOT_RUN,C+A+B,,,,
+```

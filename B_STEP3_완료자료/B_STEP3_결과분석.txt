@@ -1,0 +1,199 @@
+B STEP3 결과 분석
+작성일: 2026-11-18 (한국 시간)
+정식 실행일: 2026-11-17
+기준: TEAM_DEVELOPMENT_SPEC_v1.1.txt 04~06, 08 및 STEP_CHECKLIST_v1.1.txt C03
+
+1. 분석 범위와 완료 상태
+
+정식 연구 실행(run_mode=research)의 8개 조건을 분석했다. CIFAR-10/SVHN, 시드 21/42, S1/S2의 조합이며, 각 조건에 Early/Late와 대응 Reference가 있어 Original 학습 이력은 총 16개다. 8개 조건 모두 S3-01~S3-12를 통과했고 총 96개 검증이 PASS다. C·D의 S3-13 API·화면 통합은 NOT_RUN으로 별도 관리한다.
+
+분석은 기존 실행 명세의 SHA-256과 일치하는 실제 지표·비용·모델 메타데이터 840개 파일을 읽어 작성했다. 원본 metrics.csv 144개, 장형 지표 25,920행을 보존하고, 최종 방법 비교 64행, FT Reference 비교 16행, 중간 Step 비교 80행을 추출했다. 모델을 다시 학습하거나 CPU 합성 테스트의 값을 연구 결과에 합치지 않았다.
+
+주요 관찰은 다음과 같다.
+  - M1은 16개 이력 모두에서 CNN의 Accuracy·CE·Gap·MIA가 M0와 동일했다. 반면 결합 예측의 Forget Gap은 16/16에서 감소했다.
+  - M2는 모든 조건에서 같은 효과를 내지 않았다. 공통 Reference 기준 Forget 모델 Gap은 Early 8/8에서 증가했고 Late 8/8에서 감소했다.
+  - M3의 Forget·Retain·Public Test 모델/메모리/결합 Gap은 저장값 기준 모두 0이었다. 이는 대응 Reference 재현에 성공한 결과다.
+  - MIA의 0.5와의 거리와 Public Test Accuracy는 모든 조건에서 일률적으로 좋아지지 않았다. 개선된 평균과 악화된 개별 조건을 함께 보고한다.
+
+2. 실험 통제와 지표 읽는 방법
+
+Base 9,500장, Episode 500장, Validation 2,000장, Public Test 2,000장을 사용했다. S1 Episode는 클래스마다 50장, S2 Episode는 클래스 3의 500장이다. Holdout 정답은 이 단계의 학습·튜닝·평가에 사용하지 않았다. 기존 STEP2의 Base 5 Epoch·Adam 0.001 체크포인트를 재사용했다.
+
+추가 학습은 새 Adam, lr 0.0003, batch 50, 200 Step이다. E는 40배치이며 Episode 이미지마다 정확히 4회 등장한다. Early=E40→B_core160, Late=B_core160→E40, R_early=B_fill40→B_core160, R_late=B_core160→B_fill40이다. 네 모델은 같은 Base 가중치에서 시작하고 Reference에는 Episode를 사용하지 않는다.
+
+M0는 삭제 전 Original이다. M1은 메모리 Episode만 삭제한다. M2는 같은 Original에서 메모리를 삭제한 뒤 Base로 50 Step, lr 0.0001의 새 Adam FT를 수행한다. 대응 Reference에도 같은 FT를 수행했다. M3는 Early Step 0에서 B_fill→B_core 200 Step, Late Step 160에서 B_fill 40 Step을 재실행한다. Step 0·40·100·160·200과 방법별 최종 체크포인트에 모델·Optimizer·Python/NumPy/PyTorch CPU/CUDA 난수 상태·전체 배치 일정을 보존했다.
+
+Memory Bank는 Base 1,000개와 Episode 500개를 가지며 삭제 후 Base 1,000개만 남는다. 메모리와 검색 입력의 특징은 Base CNN의 128차원 추출기로 고정했다. 분류 CNN은 추가 학습되지만 검색 특징은 바뀌지 않는다. cosine k=5, 자기 자신 제외, 거리 동률은 sample_id 순서, 결합은 0.8×CNN+0.2×k-NN이다.
+
+Accuracy는 아래 표시 표에서만 %로 변환했다. 원자료와 CSV는 0~1 비율이다. 정확도 변화는 퍼센트포인트(%p), Gap과 AUC는 0~1, CE는 자연로그 기준 nats, 시간은 초, 크기는 바이트다. Gap=0.5×확률 차이 절댓값 합이며 낮을수록 지정된 Reference 예측에 가깝다. Gap Reduction은 같은 Reference를 고정한 before Gap - after Gap이다.
+
+별도 표시가 없으면 paired_original 정책이다. Early는 R_early, Late는 R_late의 Step 200과 비교한다. M2 paired_finetuned는 같은 FT를 수행한 별도 Reference와의 추가 비교다. 서로 다른 Reference 정책의 Gap을 직접 빼서 방법의 우열로 해석하지 않는다.
+
+모든 평균은 해당 조건 행에 같은 가중치를 둔 기술통계다. 전체 평균의 n=16은 두 데이터셋·두 시드·두 시나리오·두 이력을 묶은 값이며, 서로 독립인 시드 16개를 뜻하지 않는다. 데이터셋·시나리오·이력별 표는 시드 21과 42 두 값의 평균이다. 통계적 유의성 검정이나 일반적인 성능 보장을 주장하지 않는다.
+
+3. 전체 방법 비교: CNN 단독
+
+방법 | Forget Acc(%) | Retain Acc(%) | Public Test Acc(%) | Public Test CE | Forget Gap | MIA AUC | AUC 거리 평균
+M0 | 75.263 | 64.522 | 55.791 | 3.260218 | 0.212441 | 0.539986 | 0.044126
+M1 | 75.263 | 64.522 | 55.791 | 3.260218 | 0.212441 | 0.539986 | 0.044126
+M2 | 73.838 | 80.211 | 68.631 | 0.992318 | 0.180539 | 0.540533 | 0.042711
+M3 | 57.737 | 85.065 | 71.000 | 0.913849 | 0.000000 | 0.519142 | 0.028503
+
+M2의 모델 Public Test Accuracy는 M0보다 평균 12.840625%p 높았다. Retain Accuracy는 16/16에서 상승했으며 평균 변화는 15.689474%p다. 그러나 Public Test Accuracy는 14/16 상승, 2/16 하락했다. 하락한 조건은 CIFAR-10·S2·Early의 두 시드로, seed21은 63.20%→62.55%(-0.65%p), seed42는 61.20%→61.05%(-0.15%p)다.
+
+M3는 Reference와 일치하면서 Retain Accuracy가 16/16 상승했다. Public Test Accuracy는 M0보다 평균 15.209375%p 높았지만 11/16 상승, 5/16 하락했다. 대응 Reference 재현과 모든 분류 지표의 향상은 같은 조건이 아니다.
+
+Forget Accuracy의 감소 자체를 삭제 성공으로 보지 않는다. M3의 평균 Forget Accuracy는 75.263%에서 57.737%로 감소했지만 4/16에서는 오히려 상승했다. 삭제 데이터를 학습하지 않은 모델도 Base에서 배운 정보로 해당 이미지를 맞힐 수 있으므로, Reference Gap·MIA·보존 성능을 함께 해석해야 한다.
+
+4. Memory Deletion과 결합 예측
+
+방법 | Forget Acc(%) | Retain Acc(%) | Public Test Acc(%) | Forget Gap | Public Test Gap
+M0 | 77.312 | 64.451 | 56.025 | 0.197398 | 0.239168
+M1 | 75.125 | 64.443 | 56.056 | 0.169953 | 0.219744
+M2 | 73.362 | 80.534 | 69.487 | 0.144431 | 0.101782
+M3 | 57.825 | 84.712 | 71.266 | 0.000000 | 0.000000
+
+M1의 CNN 단독 지표는 M0와 정확히 같다. 이는 메모리만 삭제하고 CNN 파라미터를 유지한다는 구현 조건과 일치한다. 결합 예측의 Forget Gap은 평균 0.197398→0.169953로 줄었고 감소량은 0.027445다. 16개 이력 모두에서 감소했다.
+
+이 결과는 저장된 Episode 메모리의 영향이 제거됐음을 보여 주지만 CNN에 남은 학습 영향을 수정했다는 뜻은 아니다. 결합 Public Test Accuracy는 4/16 상승, 6/16 하락, 6/16 동일하며 평균 변화는 0.031250%p로 작았다. 메모리 삭제의 효과를 모델 학습 효과와 구분해야 한다.
+
+M2의 결합 Forget Gap은 13/16 감소, 3/16 증가했다. CNN 단독 Forget Gap은 8/16 감소, 8/16 증가하므로, 메모리 효과가 섞인 결합 결과만 보면 FT의 효과를 과대해석할 수 있다. M3는 같은 retain-only 메모리를 사용하는 Reference와 CNN까지 일치하여 세 예측 종류의 Gap이 모두 0이었다.
+
+5. 학습 시점에 따른 차이
+
+이력 | 방법 | Forget Acc(%) | Public Test Acc(%) | Forget 모델 Gap | 모델 MIA AUC
+early | M0 | 59.325 | 71.050 | 0.061979 | 0.536864
+early | M1 | 59.325 | 71.050 | 0.061979 | 0.536864
+early | M2 | 60.250 | 71.556 | 0.082422 | 0.536402
+early | M3 | 58.300 | 71.013 | 0.000000 | 0.519008
+late | M0 | 91.200 | 40.531 | 0.362904 | 0.543106
+late | M1 | 91.200 | 40.531 | 0.362904 | 0.543106
+late | M2 | 87.425 | 65.706 | 0.278655 | 0.544663
+late | M3 | 57.175 | 70.987 | 0.000000 | 0.519275
+
+Early의 M0 Forget 모델 Gap 평균은 0.061979이고, M2 후 0.082422로 증가했다. Early 8개 이력 모두 같은 방향이었다. 이 상태에서 FT는 보존 분류 성능을 다소 높였으나, 이미 대응 Reference에 가까웠던 CNN을 그 Reference에서 멀어지게 했다.
+
+Late는 M0 Gap 0.362904에서 M2 후 0.278655로 감소했다. Late 8개 이력 모두 감소했으나 M3처럼 Reference에 도달하지는 않았다. 따라서 고정 50 Step FT의 삭제 효과는 학습 이력에 따라 다르다.
+
+중간 시점 자료는 tables/step3_history_timeline.csv에 있다. 각 Step의 Original은 같은 Step의 대응 Reference와 비교된다. 이 곡선은 시점별 차이 관찰용이며, Reference 체크포인트가 달라지는 곡선의 처음과 끝을 단순히 빼서 Gap Reduction으로 사용하지 않는다. 최종 삭제 전후 감소량은 평가 파일이 고정한 동일 Reference로 계산했다.
+
+6. 데이터셋·시나리오 차이와 실패 조건
+
+데이터셋 | 방법 | Retain Acc(%) | Public Test Acc(%) | Forget 모델 Gap | 모델 MIA AUC
+cifar10 | M0 | 60.189 | 48.975 | 0.262125 | 0.530311
+cifar10 | M1 | 60.189 | 48.975 | 0.262125 | 0.530311
+cifar10 | M2 | 73.654 | 59.350 | 0.222946 | 0.528427
+cifar10 | M3 | 79.607 | 62.169 | 0.000000 | 0.494463
+svhn | M0 | 68.854 | 62.606 | 0.162758 | 0.549660
+svhn | M1 | 68.854 | 62.606 | 0.162758 | 0.549660
+svhn | M2 | 86.768 | 77.913 | 0.138131 | 0.552638
+svhn | M3 | 90.524 | 79.831 | 0.000000 | 0.543821
+
+두 데이터셋 모두 평균적으로 M2가 M0보다 Public Test Accuracy와 Forget Gap을 개선했다. 그러나 시나리오와 이력을 나눠 보면 평균이 가리는 차이가 크다. S1의 전체 Forget 모델 Gap은 M0 0.085557→M2 0.086463으로 소폭 증가했고, S2는 0.339326→0.274614로 감소했다.
+
+가장 큰 성능 변동은 S2·Late에서 나타났다. 이 조건은 마지막 40배치가 모두 클래스 3의 Episode다. 두 시드 평균으로 CIFAR-10의 M0 Forget Accuracy는 100.000%, Public Test Accuracy는 10.475%였고, SVHN은 각각 100.000%, 10.300%였다. Public Test 클래스 3 정확도는 두 데이터셋 모두 100.000%인 반면, 나머지 9개 클래스 정확도 평균은 CIFAR-10 0.528%, SVHN 0.333%였다. 클래스 3에 강하게 치우친 예측 양상과 일치한다.
+
+M2는 S2·Late의 Public Test Accuracy를 CIFAR-10 50.100%, SVHN 69.375%로 회복했지만, M3의 62.325%·79.850%에는 미치지 못했다. M3의 클래스 3 정확도는 각각 28.250%·58.250%로 낮아졌고, 나머지 9개 클래스 평균은 66.111%·82.250%로 회복됐다. Reference로 돌아가는 과정에서 특정 클래스 정확도와 전체 성능이 다른 방향으로 움직이는 사례다. 수치만 보고 모든 클래스의 효용이 좋아졌다고 판단할 수 없다.
+
+전체 평균의 큰 정확도 상승은 이런 Late·S2의 낮은 M0 성능이 회복된 영향도 포함한다. Early의 M2 Public Test Accuracy 평균 변화는 +0.506250%p였지만 Late는 +25.175000%p였다. 전체 +12.840625%p를 모든 조건의 전형적인 개선량으로 일반화하지 않는다.
+
+7. FT한 Reference와의 별도 비교
+
+M2의 CNN과 평가 표본은 두 Reference 정책에서 동일하다. paired_original에서는 원래 R_early/R_late와 비교하고, paired_finetuned에서는 같은 50 Step FT를 수행한 Reference와 비교한다.
+
+정책 | 평균 Forget 모델 Gap | 같은 Reference 기준 평균 Gap Reduction | 현재 M2 Public Test Acc(%)
+paired_original | 0.180539 | 0.031903 | 68.631
+paired_finetuned | 0.159093 | 0.062330 | 68.631
+
+paired_finetuned의 평균 Gap이 더 작아도 M2 알고리즘이 달라진 것은 아니다. 비교 기준이 달라진 결과이므로 정책 간 숫자를 직접 빼서 추가 삭제 효과라고 해석하지 않는다. 두 정책의 Gap Reduction은 각각 해당 Reference를 고정해 M0와 M2를 평가한 값이다. 상세 16개 행과 실제 Reference ID는 tables/step3_reference_ft_comparisons.csv에 보존했다.
+
+8. Loss 기반 MIA
+
+MIA는 CNN 단독 확률의 -CrossEntropy를 점수로, Member=1·Non-member=0으로 계산했다. S1은 Episode 500 대 클래스 분포가 같은 Public Test 500, S2는 클래스 3 Episode 200 대 Public Test 200이다. 선정 ID·시드·손실·점수는 원래 실행의 metrics/mia_samples.csv와 mia_selection.json에 있다. 점수 부호는 결과를 보고 바꾸지 않았다.
+
+평균 AUC는 M0 0.539986, M2 0.540533, M3 0.519142다. AUC가 0.5 아래인 조건도 있어 단순히 평균 AUC가 낮아지는지만으로 개선을 판단하지 않았다. 보조 기술통계 |AUC-0.5|를 별도로 계산했으며 이는 원래 MIA 점수나 학습 설정을 바꾼 값이 아니다.
+
+평균 |AUC-0.5|는 M0 0.044126, M2 0.042711, M3 0.028503였다. M2와 M3 모두 10/16에서 0.5에 가까워지고 6/16에서 멀어졌다. 예를 들어 SVHN의 M2 평균 거리는 0.049661→0.052638로 증가한 반면 CIFAR-10은 0.038592→0.032783으로 감소했다. 한 지표의 전체 평균만으로 모든 데이터셋에서 개인정보 위험이 줄었다고 결론 내리지 않는다.
+
+AUC가 0.5에 가깝다는 것은 이 표본과 고정된 loss 공격에서 구별력이 작다는 뜻이다. 더 강한 공격, 다른 표본 선택이나 다른 데이터 분포까지 안전함을 보증하지 않는다. 이 보고서는 공격 점수를 뒤집거나 ROC-AUC를 보정하지 않았으며, 전체 평균 AUC는 조건별 AUC의 산술평균이고 표본을 합쳐 새 ROC를 만든 값이 아니다.
+
+9. 계산 비용과 시간의 범위
+
+방법 | 추가 Gradient Update | 평균 방법 호출 시간(초) | 원시 unlearn_seconds 평균(초)
+M1 | 0 | 1.220 | 1.158
+M2 | 50 | 5.583 | 0.823
+M3 | Early 200 / Late 40 | 6.383 | 1.114
+
+방법 호출 시간은 해당 model job의 RunResult.cost.elapsed_seconds다. 입력 준비, 메모리 스냅샷, 체크포인트 처리를 포함하지만 이후 별도 예측·평가·Reference 작업이나 실행기 캐시 준비는 포함하지 않는다. 같은 수준의 호출 단위에서 M1이 가장 짧았다. M2/M3의 원시 unlearn_seconds는 업데이트+메모리 구간 중심이고, M1의 같은 이름 필드는 함수의 넓은 구간을 재므로 그 필드만으로 방법 순위를 매기지 않는다.
+
+M3의 순수 Replay 시간은 Early 0.838263초, Late 0.202559초다. 업데이트는 200 대 40으로 5배 차이지만, 전체 방법 호출 시간은 6.834초 대 5.932초였다. 데이터·체크포인트·메모리 처리 비용이 있어 전체 호출 시간이 업데이트 수에 비례하지 않는다.
+
+Reference FT 호출 평균 5.578초는 별도 기록이며 M2 자체 비용에 더하지 않았다. STEP2 Base 학습 시간은 조건별로 저장된 값을 재사용했고 8개 평균은 4.324초다. STEP3에는 Base 재학습이 없었다. STEP3의 전체 Gradient Update 수는 9,920회로, Original/Reference 추가 학습과 양쪽 FT 및 Replay를 모두 포함한다. 기존 STEP2 Base의 7,600회 업데이트는 이 수에 합치지 않았다.
+
+unlearn_seconds·memory_seconds·replay_seconds는 겹치는 구간이 있으므로 더하면 중복된다. 체크포인트 I/O와 재로딩 평가도 별도 필드로 보존한다. 일부 캐시 준비·전체 검증·로딩은 방법별 비용 필드에 모두 포함되지 않으므로 비용 열의 합계를 Colab의 실제 대기 시간으로 제시하지 않는다. 측정하지 않은 값은 null이며 0으로 채우지 않았다. 상세 비용은 tables/step3_costs.csv와 step3_base_costs.csv에 있다.
+
+10. 재현성·한계·완료 판정
+
+정식 학습 환경은 Tesla T4, PyTorch 2.14.1+cu130, CUDA 13.0, NumPy 2.4.6이다. 추가 학습 시점별 실제 ID·순서, Optimizer·난수·Step·일정, 원본과 Reference의 동일 Base, Episode 각 4회와 Reference 0회, 메모리 삭제, 고정 특징 파이프라인, 확률·지표 재계산을 정식 검증 보고서에서 확인했다. M3는 같은 환경에서 확률 atol=1e-6·rtol=1e-5 기준을 통과했으며 저장된 전체 평가 집합의 Gap은 0이었다.
+
+문서 작성 시 학습을 다시 실행하거나 전체 3.7GB 체크포인트·Parquet를 다시 추론하지 않았다. 당시 정식 예측으로부터 계산된 지표 파일을 실행 당시 SHA-256 명세에 대조해 읽고, 집계를 재계산했다. 이번 분석의 수치는 기존 실험 결과를 사후 정리한 값이며 Public Test 결과를 보고 모델·학습률·Step 수를 수정하지 않았다.
+
+이 결과는 두 시드, 정해진 소규모 데이터 분할, 기본 CNN과 고정된 방법 설정에서의 비교다. 이 조건에서는 M1의 저장 메모리 제거, M2 효과의 이력 의존성, M3의 대응 Reference 재현이 확인됐다. 다른 모델·예산·분포의 효과까지 일반화하지 않는다. B의 STEP3 모델·실험·분석·인계 기록은 완료 범위이며, C·D의 S3-13 통합은 별도 미완료 항목이다.
+
+11. 원자료·집계 파일과 출처
+
+원본 결과 폴더: https://drive.google.com/drive/folders/1mNbJM9rVBlckFgCF3d7dB5-XfX5VYkKU
+실행 노트북: https://colab.research.google.com/drive/1unIs8TIJvWcO_PdmGwzE77O45IjjenY0
+팀원 원본 코드: https://github.com/web-based-system/web-based-system
+참고 main commit: d9da9375fe74eb03b9352dd030f53bee6f80a8a9
+원본/수정 코드와 변경 범위: source의 SOURCE_PROVENANCE.json 및 docs/CHANGES_FROM_TEAM_MAIN.md
+
+tables/step3_metrics_all.csv: 실제 장형 지표 25,920행과 원본 상대 경로·SHA·Drive 파일 ID.
+tables/step3_final_comparisons.csv: 16개 이력 × M0~M3의 64개 최종 비교.
+tables/step3_reference_ft_comparisons.csv: M2의 FT Reference 별도 비교 16행.
+tables/step3_history_timeline.csv: 16개 이력의 Step 0·40·100·160·200, 총 80행.
+tables/step3_classwise_final.csv: 클래스별 정확도와 해당 없음 상태.
+tables/step3_costs.csv: 실제 472개 비용 파일, 호출 시간과 원시 구간 시간.
+tables/step3_base_costs.csv: 기존 STEP2 Base 비용 8개, 별도 보존.
+tables/step3_model_map.csv: 96개 모델 작업의 ID·최종 체크포인트·특징 출처·메모리 경로.
+tables/step3_group_means.csv: 데이터셋·시나리오·이력·방법별 두 시드 평균.
+tables/statistics.json: 집계 규칙, 평균·변화 개수·최대 Gap과 환경.
+export_manifest.json: 원래 3,666개 실험 파일의 상대 경로·해시·실험 ID와 결과 위치.
+
+모든 CSV의 원래 수치는 반올림하지 않았다. 이 문서의 표시는 가독성을 위해 반올림했으며, 빈 값은 미계산 또는 해당 없음이다. GitHub 업로드와 팀원 공유는 수행하지 않았다.
+
+부록. 데이터셋·시나리오·이력별 두 시드 평균
+
+데이터셋 | 시나리오 | 이력 | 방법 | Public Test 모델 Acc(%) | Forget 모델 Gap | 모델 MIA AUC
+cifar10 | S1 | early | M0 | 61.950 | 0.069265 | 0.553310
+cifar10 | S1 | early | M1 | 61.950 | 0.069265 | 0.553310
+cifar10 | S1 | early | M2 | 63.050 | 0.104329 | 0.552110
+cifar10 | S1 | early | M3 | 61.725 | 0.000000 | 0.503940
+cifar10 | S1 | late | M0 | 61.275 | 0.133745 | 0.574432
+cifar10 | S1 | late | M1 | 61.275 | 0.133745 | 0.574432
+cifar10 | S1 | late | M2 | 62.450 | 0.107770 | 0.561622
+cifar10 | S1 | late | M3 | 62.250 | 0.000000 | 0.502298
+cifar10 | S2 | early | M0 | 62.200 | 0.078538 | 0.490513
+cifar10 | S2 | early | M1 | 62.200 | 0.078538 | 0.490513
+cifar10 | S2 | early | M2 | 61.800 | 0.102247 | 0.491287
+cifar10 | S2 | early | M3 | 62.375 | 0.000000 | 0.484125
+cifar10 | S2 | late | M0 | 10.475 | 0.766953 | 0.502987
+cifar10 | S2 | late | M1 | 10.475 | 0.766953 | 0.502987
+cifar10 | S2 | late | M2 | 50.100 | 0.577441 | 0.508688
+cifar10 | S2 | late | M3 | 62.325 | 0.000000 | 0.487488
+svhn | S1 | early | M0 | 80.550 | 0.041075 | 0.555798
+svhn | S1 | early | M1 | 80.550 | 0.041075 | 0.555798
+svhn | S1 | early | M2 | 81.050 | 0.054017 | 0.555922
+svhn | S1 | early | M3 | 80.475 | 0.000000 | 0.538769
+svhn | S1 | late | M0 | 80.075 | 0.098143 | 0.570869
+svhn | S1 | late | M1 | 80.075 | 0.098143 | 0.570869
+svhn | S1 | late | M2 | 80.900 | 0.079738 | 0.561863
+svhn | S1 | late | M3 | 79.525 | 0.000000 | 0.539366
+svhn | S2 | early | M0 | 79.500 | 0.059039 | 0.547837
+svhn | S2 | early | M1 | 79.500 | 0.059039 | 0.547837
+svhn | S2 | early | M2 | 80.325 | 0.069096 | 0.546288
+svhn | S2 | early | M3 | 79.475 | 0.000000 | 0.549200
+svhn | S2 | late | M0 | 10.300 | 0.452774 | 0.524137
+svhn | S2 | late | M1 | 10.300 | 0.452774 | 0.524137
+svhn | S2 | late | M2 | 69.375 | 0.349673 | 0.546481
+svhn | S2 | late | M3 | 79.850 | 0.000000 | 0.547950

@@ -1,0 +1,25 @@
+분석 재생성 - 전체 보존본의 원자료를 별도로 사용
+
+GitHub 간소본의 표·그래프·문서는 바로 열 수 있다.
+원자료를 다시 집계할 때에는 전체 보존본이 추가로 필요하다.
+evidence/와 source/는 간소본에 없으며 preserved_artifacts.json에 실제 보존 위치가 있다.
+다른 팀원은 파일 소유자로부터 B_STEP3_최종인계자료.zip을 별도로 받아 압축을 푼다.
+이 ZIP을 GitHub 또는 Drive에 올려 두었다고 가정하지 않는다.
+
+현재 작업 폴더를 GitHub 간소본의 B_STEP3_완료자료로 지정한다.
+PowerShell의 $step3Full은 전체 보존본 B_STEP3_완료자료 폴더의 실제 위치로 지정한다.
+소유자 PC 예:
+
+$step3Full = 'C:/Users/user/Desktop/웹 프로젝트/B_STEP3_완료자료'
+python reproduce_analysis/finish_step3_analysis.py --raw-dir "$step3Full/evidence/analysis_sources" --evidence-dir "$step3Full/evidence/execution_audit" --inventory "$step3Full/evidence/step3_finish_inventory.json" --step2-root "$step3Full/evidence/base_cost_sources" --output-dir regenerated
+
+Python 3 표준 라이브러리로 원자료 840개의 원래 SHA와 STEP2 Base 비용 명세를 대조해
+TXT와 CSV/JSON을 새 regenerated 폴더에 만든다. GPU 학습이나 예측 추론은 하지 않는다.
+원래 간소본의 표·문서를 덮어쓰지 않는다.
+
+그림은 matplotlib/numpy, PDF는 reportlab와 Windows 맑은 고딕이 필요하다.
+python reproduce_analysis/plot_step3_results.py --results-dir regenerated
+python reproduce_analysis/render_step3_analysis_pdf.py --results-dir regenerated --output regenerated/B_STEP3_결과분석.pdf
+
+간소본에 포함하지 않은 전체 장형 지표·클래스별 표·전체 작업 비용표도 재생성 출력에는
+생성된다. 현재 GitHub 공유본의 포함 범위는 README와 LOCAL_FILES_MANIFEST를 따른다.

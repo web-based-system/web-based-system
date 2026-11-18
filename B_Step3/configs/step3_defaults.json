@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "first_condition": {"dataset_id": "cifar10", "seed": 21, "scenario": "S1"},
+  "matrix": {"datasets": ["cifar10", "svhn"], "seeds": [21, 42], "scenarios": ["S1", "S2"], "histories": ["early", "late"]},
+  "additional_training": {"steps": 200, "batch_size": 50, "learning_rate": 0.0003, "optimizer": "Adam", "fresh_optimizer": true},
+  "fine_tuning": {"steps": 50, "batch_size": 50, "learning_rate": 0.0001, "optimizer": "Adam", "fresh_optimizer": true},
+  "checkpoint_steps": [0, 40, 100, 160, 200],
+  "feature_dim": 128,
+  "memory_count": {"base": 1000, "episode": 500},
+  "neighbor_search": {"metric": "cosine", "k": 5, "exclude_self": true, "tie_break": "sample_id"},
+  "combination": {"model": 0.8, "knn": 0.2},
+  "tolerance": {"atol": 0.000001, "rtol": 0.00001},
+  "reference_policies": ["paired_original", "paired_finetuned"],
+  "mia": {"prediction_type": "model", "score": "-cross_entropy", "member_label": 1, "S1_counts": [500, 500], "S2_counts": [200, 200]},
+  "raw_download": "explicit --download-raw only",
+  "base_retraining": false,
+  "holdout_labels_access": false
+}

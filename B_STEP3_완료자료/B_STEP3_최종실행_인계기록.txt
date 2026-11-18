@@ -1,0 +1,288 @@
+B의 STEP 3 최종 실행·인계 기록
+작성일: 2026-11-18 (한국 시간)
+정식 실험 실행일: 2026-11-17 (한국 시간)
+기준: TEAM_DEVELOPMENT_SPEC_v1.1.txt 및 STEP_CHECKLIST_v1.1.txt의 C03
+
+1. 완료 판정과 범위
+
+B의 STEP 3 모델 구현, 정식 실험, 저장 자료의 재현·정합 검증을 완료했다.
+실제 연구 실행(run_mode="research") 8개 조건이 모두 PASS이며, 조건마다 S3-01~S3-12의 12개 항목을 통과했다. 총 96개 검증이 PASS다.
+이 기록과 함께 제공하는 결과 분석 문서는 실제 저장된 지표·비용 파일에 근거한다. CPU 합성 테스트 결과를 정식 실험 수치에 합치지 않는다.
+인계 기록의 완료 판정 근거는 저장된 정식 검증 보고서·불변 입력 명세·실행 인덱스다. 대용량 원자료 해시의 정식 실행 당시 생성과 이번 문서 작성·대조 작업을 구분한다. 문서 작성을 위해 학습·Unlearning을 다시 수행하지 않았다.
+
+팀 전체 STEP 3 완료를 선언하는 문서는 아니다. S3-13의 API·DB·작업 관리·학습 타임라인·비교 화면 통합 검증은 C·D 담당이며 현재 NOT_RUN이다.
+GitHub 업로드와 팀원 공유는 수행하지 않았다. 실제 전달은 사용자가 직접 진행한다.
+
+완료 조건:
+  CIFAR-10 / seed 21 / S1  PASS
+  CIFAR-10 / seed 21 / S2  PASS
+  CIFAR-10 / seed 42 / S1  PASS
+  CIFAR-10 / seed 42 / S2  PASS
+  SVHN     / seed 21 / S1  PASS
+  SVHN     / seed 21 / S2  PASS
+  SVHN     / seed 42 / S1  PASS
+  SVHN     / seed 42 / S2  PASS
+
+각 조건은 Early·Late와 대응 Reference를 모두 포함한다. 8개 조건에 총 16개의 Original 학습 이력이 있다.
+조건마다 61개 작업이 기록되어 총 488개 작업이 인덱스에 연결되어 있다.
+정식 실행 당시 저장 자료는 3,666개 파일, 3,706,997,666바이트다. 파일 수·용량은 모델 결과와 실행 인덱스·요약을 포함한 값이다.
+본 문서와 이후 작성된 분석·인계 파일은 위의 원래 실험 파일 집계에 포함하지 않는다.
+
+2. 실제 결과와 원본 위치
+
+개인 Drive의 정식 결과 폴더:
+  https://drive.google.com/drive/folders/1mNbJM9rVBlckFgCF3d7dB5-XfX5VYkKU
+
+원래 Colab 실행 경로:
+  /content/drive/MyDrive/Project6/B/step3/artifacts
+
+실행한 Colab 노트북:
+  https://colab.research.google.com/drive/1unIs8TIJvWcO_PdmGwzE77O45IjjenY0
+
+전체 상태:
+  artifacts/research_summary.json
+  status="PASS", passed_conditions=8, total_expected_conditions=8
+
+조건·실험 연결:
+  artifacts/run_index.json
+  artifacts/indexes/<dataset>_seed<seed>_<scenario>.json
+
+기존 준비용 README·ZIP에 있는 NOT_RUN 문구는 소스를 준비하던 시점의 기록이다. 정식 실행 후의 완료 상태는 이 기록, research_summary.json 및 실제 검증 보고서로 확인한다.
+대용량 체크포인트와 Parquet 원자료의 원본은 개인 Drive에 보존한다. 소스 ZIP만으로 실제 실험 결과를 대신하지 않는다.
+STEP 3 결과 폴더와 별도로 STEP 2의 Base·Memory Bank·준비 자료도 재현 입력으로 필요하다. 기존 B_STEP2_Artifacts.zip 또는 위에 기록한 STEP 2 Drive 원본을 함께 참조한다. 원본 이미지가 필요한 실행에서는 공식 CIFAR-10/SVHN을 사용한다.
+
+3. 입력 자료와 고정 실험 조건
+
+STEP 2에서 이미 생성한 실제 Base 체크포인트와 A의 준비 자료를 재사용했다. STEP 3 연구 실행 과정에서 새로운 분할·Episode·대체 Base 모델을 임의 생성하지 않았다.
+
+STEP 2 입력의 원래 경로:
+  /content/drive/MyDrive/Project6/B/step2/implementation/artifacts/prepared/<조건>/
+  /content/drive/MyDrive/Project6/B/step2/implementation/artifacts/runs/<조건>/train/
+
+공식 원본 이미지 경로:
+  /content/drive/MyDrive/Project6/B/step2/implementation/data/raw/
+
+데이터·입력 규격:
+  - Train 10,000장 내부의 Base 9,500장과 Episode 500장
+  - Validation 2,000장, Public Test 2,000장
+  - Retain 평가에는 Base 9,500장 전체 사용
+  - S1은 클래스마다 Episode 50장, S2는 클래스 3의 Episode 500장
+  - sample_id 예: cifar10_v1_train_000123
+  - A의 로더가 제공한 float32 [N,3,32,32] 정규화 입력을 한 번만 사용
+  - 정답은 평가 시 sample_id로 결합하고 예측 원자료에는 넣지 않음
+  - Holdout 정답은 STEP 3의 학습·방법 선택·평가 입력으로 사용하지 않음
+
+Base:
+  - 지정된 Base 9,500장으로 5 Epoch, batch 50, Adam, lr 0.001
+  - Base의 총 950회 업데이트를 완료한 STEP 2 체크포인트 사용
+  - 각 데이터셋·시드·시나리오 안의 Early/Late/Reference는 동일 Base 가중치에서 시작
+
+추가 학습:
+  - Adam을 같은 설정으로 새로 초기화
+  - 총 200 Step, batch 50, lr 0.0003
+  - B_core 160배치, B_fill 40배치, E 40배치
+  - E의 Episode 500장은 각각 정확히 4회 사용
+  - Early: E 40 → B_core 160
+  - Late: B_core 160 → E 40
+  - R_early: B_fill 40 → B_core 160
+  - R_late: B_core 160 → B_fill 40
+  - Early/Late의 E·B_core 묶음과 내부 순서는 같고 Reference의 Episode 노출은 0회
+
+Memory Bank와 예측:
+  - Base Checkpoint의 128차원 특징 추출기를 고정
+  - 메모리와 검색 이미지 모두 같은 고정 Base 특징 파이프라인 사용
+  - 삭제 전 Base 1,000개와 Episode 500개, 삭제 후 Base 1,000개와 Episode 0개
+  - cosine k-NN, k=5, 자기 자신 제외, 거리 동률은 sample_id 순서
+  - 결합 확률은 0.8 × model_probs + 0.2 × knn_probs
+  - M1~M3와 삭제 후 Reference는 같은 삭제 요청의 retain-only 메모리 스냅샷 사용
+
+4. 실행 방법과 Reference 정책
+
+M0: Early 또는 Late가 200 Step 추가 학습을 끝낸 Original과 전체 메모리를 보존한다.
+M1: Episode 메모리만 제거한다. CNN 체크포인트와 CNN 확률은 유지한다.
+M2: 같은 Original에서 시작해 Episode 메모리 삭제 후 Base로 50 Step, batch 50, 새 Adam, lr 0.0001로 Fine-tuning한다. 대응 Reference에도 같은 FT 배치·설정을 적용한다.
+M3 Early: 추가 학습 Step 0의 전체 상태를 복원하고 B_fill→B_core를 200 Step 실행한다.
+M3 Late: Original의 Step 160 전체 상태를 복원하고 B_fill 40배치를 실행한다.
+
+체크포인트 저장 시점은 Step 0·40·100·160·200이다. 모델·Optimizer·Python/NumPy/PyTorch CPU/CUDA 난수 상태·Step·전체 배치 일정·모델 구성과 출처를 함께 저장한다.
+추가 학습 Step 0은 Base 가중치와 새 Optimizer를 준비한 직후다. Base 학습 950 Step의 Optimizer 누적 상태를 추가 학습 초기 상태로 사용하지 않는다.
+M2 최종 상태는 추가 학습 기준 Step 250이며, M3 최종 상태는 Step 200이다.
+Rollback과 대응 Reference의 확률 비교 허용 오차는 atol=1e-6, rtol=1e-5다. 실패를 숨기기 위해 오차를 완화하지 않았다.
+
+paired_original:
+  Early는 R_early, Late는 R_late와 비교한다. 방법 사이의 공통 비교 기준이다.
+
+paired_finetuned:
+  M2는 같은 FT를 적용한 대응 Reference와 별도로 비교한다.
+
+두 정책의 지표를 같은 표의 동일 기준처럼 섞지 않는다. Gap Reduction은 해당 비교에서 같은 Reference 체크포인트·메모리를 고정한 뒤 Gap_before−Gap_after로 계산한다.
+
+5. 평가와 검증 결과 읽기
+
+예측 원자료:
+  predictions/model_predictions.parquet
+  모델·체크포인트·Step·sample_id·평가 집합·클래스 순서·Memory Bank·특징 파이프라인을 식별한다.
+  model_probs, knn_probs, combined_probs와 이웃 ID·거리를 각각 보존한다.
+
+지표:
+  metrics/metrics.csv
+  정확도, 클래스별 정확도, 자연로그 Cross-Entropy, Prediction Gap, Gap Reduction, Loss 기반 MIA ROC-AUC를 장형 레코드로 저장한다.
+  비율·AUC·Gap은 0~1 원자료이고, 백분율 표시는 분석 문서에서 구분한다. Gap Reduction은 음수가 될 수 있다.
+  미계산 값은 null 또는 pending이며 0으로 대체하지 않는다.
+
+MIA:
+  기본값은 분류 모델 단독(model) 확률과 -CrossEntropy 점수다.
+  Member=1, Non-member=0이며 결과에 따라 점수 부호를 바꾸지 않는다.
+  S1은 Episode 500 대 클래스 분포가 맞는 Public Test 500, S2는 클래스 3의 Episode 200 대 Public Test 200이다.
+  표본 ID·시드·점수·정답·ROC-AUC는 metrics/mia_samples.csv와 metrics/mia_selection.json 등으로 연결한다.
+
+비용:
+  각 작업의 cost.json에서 초·Gradient Update 횟수·체크포인트 바이트를 확인한다.
+  최초 Base 학습 비용은 STEP 2 입력에 있으며 STEP 3에서 다시 측정한 비용처럼 취급하지 않는다.
+  Reference 생성·FT·평가 비용과 Unlearning 자체 비용을 구분한다.
+  측정하지 않은 비용은 null이다. GPU 학습 시간과 Drive 저장·검증을 포함한 전체 셀 경과 시간을 동일한 수치로 해석하지 않는다.
+방법 사이의 호출 경과 시간 비교는 RunResult.cost.elapsed_seconds에서 가져온 method_elapsed_seconds를 사용한다. 이 값도 뒤이은 예측·평가·캐시 생성·Reference 계산 전체를 포함하는 셀 총시간과 구분한다.
+원시 unlearn_seconds는 M1에서 체크포인트 로딩·사본 저장을 포함한 M1 호출 전체를 측정하고, M2/M3에서는 모델 업데이트·메모리 처리 중심으로 기록되어 일부 I/O 범위가 다르다. 따라서 원시 unlearn_seconds만으로 M1과 M2/M3의 속도 순위를 정하지 않는다. 원시 비용은 수정하지 않고 비교표에서 범위를 설명한다.
+
+최종 검증:
+  run_index.json의 conditions[].verification_report가 각 조건의 실제 보고서 위치다.
+  verification_report.json의 run_mode는 research, b_step3_status는 PASS, failures는 빈 배열이다.
+  verification_results.csv의 S3-01~S3-12가 모두 PASS다.
+  검증 작업은 읽은 조건 인덱스를 condition_index.json이라는 불변 사본으로 보존하며 보고서의 입력 해시와 대응한다.
+
+PASS는 저장된 실험 프로토콜·출처·노출·확률·복원·지표의 검증 통과를 뜻한다. 모든 방법의 모든 지표가 개선되었다는 뜻은 아니다.
+Rollback과 Reference의 일치는 복원 구현 검증이다. 그 자체만으로 모든 Membership 공격에 대한 개인정보 삭제 보장을 선언하지 않는다.
+
+6. 파일을 찾는 순서
+
+1) research_summary.json에서 8/8 PASS를 확인한다.
+2) run_index.json에서 원하는 조건을 고른다.
+3) indexes/<조건>.json의 jobs에서 작업 이름을 고른다.
+4) jobs[작업명].path를 artifacts 루트에 이어 작업 폴더를 찾는다.
+5) 그 작업의 run_result.json과 files[]에서 상대 경로·종류·SHA-256·크기를 확인한다.
+
+주요 작업 이름:
+  schedule                            배치 일정
+  retain_bank                         공통 retain-only 메모리
+  train_early / train_late             Original 추가 학습
+  train_r_early / train_r_late         대응 Reference 추가 학습
+  predict_<조건>_step000/040/100/160/200 중간 시점 예측
+  unlearn_early_M1/M2/M3               Early 삭제 방법
+  unlearn_late_M1/M2/M3                Late 삭제 방법
+  reference_ft_early / reference_ft_late 대응 FT Reference
+  evaluate_early_M1/M2/M3              paired_original 방법 평가
+  evaluate_late_M1/M2/M3               paired_original 방법 평가
+  evaluate_<early|late>_M2_paired_finetuned M2 보조 Reference 평가
+  verification                        최종 체크리스트 검증
+
+인덱스의 source에 기록된 /content/drive/... 절대 경로는 원래 Colab 실행 환경의 출처 기록이다. 수신 환경의 파일 조회에는 jobs[].path와 files[].path의 상대 경로를 사용한다.
+원본 인덱스를 수신 환경의 경로로 임의 덮어쓰지 않는다. 다른 환경에서 재실행할 때는 실제 STEP 2·공식 원본 위치를 지정하고 새 output-root를 사용한다.
+export_manifest.json은 원래 실험 파일의 상대 경로·실험 ID·기록된 SHA-256·크기를 연결하는 전달용 명세다. 대용량 모델 원본을 인계 문서에 복사하거나 이름만 바꿔 바이트를 수정하지 않는다.
+
+7. 재현 진입점과 백엔드 연결
+
+모델 공통 함수:
+  from ml import train, predict, unlearn
+  train(config, inputs, output_dir, on_progress=None)
+  predict(config, inputs, output_dir, on_progress=None)
+  unlearn(config, inputs, output_dir, on_progress=None)
+
+config는 JSON 객체, inputs는 내부 파일 경로 사전이다. output_dir는 작업별 새 폴더이고 반환 RunResult의 artifacts[].path는 해당 output_dir 기준 상대 경로다.
+진행 상태는 stage/current/total/unit 콜백으로 전달한다. 오류는 ProjectError의 code/message/details로 전달한다.
+함수는 Flask·DB에 직접 의존하지 않는다. C가 자원 ID와 경로를 해석하고 별도 작업 프로세스에서 호출한다.
+
+원래 사용자 Drive 환경에서 입력만 확인하는 명령 예:
+
+  python scripts/reproduce.py --step2-root /content/drive/MyDrive/Project6/B/step2/implementation --raw-dir /content/drive/MyDrive/Project6/B/step2/implementation/data/raw --output-root /content/drive/MyDrive/Project6/B/step3/artifacts --all --device cuda --check-inputs
+
+기존 결과 조회에는 재학습이 필요하지 않다. 전체 학습을 실제로 재현할 때는 --check-inputs를 제거하되, 코드·입력·설정이 같은 완료 작업은 해시 확인 후 재사용한다. 다른 코드·환경·경로에서 새 실행을 수행하려면 새 output-root를 지정한다.
+공식 이미지가 없을 때만 --download-raw를 명시한다. 이 옵션은 공식 원본만 확보하며 이미 확정된 분할·Episode·Base를 대체하지 않는다.
+원본 데이터를 공유받지 못한 수신자는 분석 문서·metrics·Parquet를 먼저 조회할 수 있으며, 새 이미지 예측·재학습에는 공식 원본과 STEP 2 준비 자료가 추가로 필요하다.
+
+C가 우선 연결할 자료:
+  - 체크포인트 조회: checkpoint_manifest.csv와 checkpoints/*.pt
+  - 학습 이력·타임라인: batch_schedule.json, exposure_log.csv, training_history.csv, Step별 metrics
+  - 방법 비교: prediction_type과 reference_policy가 같은 metrics.csv 레코드
+  - 개별 이미지: sample_id·experiment_id·checkpoint_id로 Parquet 레코드 선택
+  - 실행 상태·오류: RunResult와 on_progress를 API 작업 상태에 연결
+
+S3-13의 실제 API·화면 대조 검증은 이 문서 작성으로 완료 처리하지 않는다.
+
+8. 코드 출처와 B의 기여 범위
+
+참고한 팀 저장소:
+  https://github.com/web-based-system/web-based-system
+  main commit: d9da9375fe74eb03b9352dd030f53bee6f80a8a9
+
+A의 준비 자료·로더 출처:
+  같은 저장소의 KIMJUNHYUK 브랜치
+  commit: bf6ebdabc5cb192f15714f3abfb023f4860d7f3f
+  파일별 기록: A_SOURCE_MANIFEST.json
+
+팀원 원본의 CNN·배치 생성·학습·Fine-tuning·Replay 코드를 활용했다. 이를 B가 처음부터 단독 작성한 코드로 표시하지 않는다.
+원본 snapshot은 vendor/team_main/backend/cnn.py, history.py, memory_bank.py에 보존한다.
+수정·연결한 부분은 SOURCE_PROVENANCE.json과 docs/CHANGES_FROM_TEAM_MAIN.md에 기록한다.
+
+B 작업으로 정리한 내용:
+  - 기존 STEP 2 전체 체크포인트·JSON 메모리·canonical ID와 팀원의 STEP 3 계산 연결
+  - A의 정규화된 로더를 사용하고 분류 CNN과 고정 Base 특징 추출기 분리
+  - 전체 RNG·Optimizer·학습 Step·배치 일정의 저장·복원과 실제 노출 로그 보완
+  - M1~M3 및 FT Reference의 모델·메모리·예측·비용 저장
+  - v1.1 Parquet·장형 지표·Reference 정책·MIA 표본 기록 연결
+  - 파일 해시·중간 재로딩·Rollback/Reference·평가 재계산 검증
+  - Colab 실행 준비와 정식 8개 조건 실행 결과 보존
+  - 실제 결과 분석, 완료 기록과 인계 자료 정리
+
+팀 저장소 snapshot에서 LICENSE 파일은 확인되지 않았다. 임의 라이선스를 부여하지 않았고 공개 게시·재배포를 수행하지 않았다.
+공개 가중치의 Episode 포함 가능성을 가정하여 연구 Base로 사용하지 않았다. 연구 비교는 지정된 Base 분할로 생성한 STEP 2 모델을 기준으로 한다.
+
+9. 실행 환경과 노트북 정리 기록
+
+실행 노트북의 실제 출력:
+  Python 3.13.16
+  PyTorch 2.14.1+cu130
+  Torchvision 0.29.1+cu130
+  CUDA 13.0
+  GPU Tesla T4
+
+각 작업의 실제 결정성 설정·버전·장비는 environment.json을 기준으로 한다.
+실행 시각은 원자료에 UTC로 저장되며 문서의 날짜는 한국 시간 기준이다. 노트북의 전체 실행 시작 시각은 확인된 로그 없이 역산하지 않는다.
+
+정식 학습 완료 후 9번 셀의 마지막 상태 조회에서 show_research_status 미정의 오류가 발생했다. 사용자가 8번·10번 셀을 실행한 뒤 8/8 PASS와 저장 파일을 확인해 저장했다.
+이후의 노트북 정리는 해당 상태 출력 오류와 셀 실행 순서 의존성을 다루며, 학습·Unlearning을 다시 실행하거나 완료한 실험 수치를 새로 만들지 않는다.
+정리 전 노트북은 전체 보존본의 evidence/originalexecuted.ipynb에 보존하고, 정리본 B_Step3_실행완료_정리본.ipynb는 실제 성공 출력과 실험 결과의 출처를 유지한다. 정리 내용과 원본·정리본 해시는 동봉된 노트북 변경 기록을 기준으로 확인한다.
+해결된 9번 셀의 NameError 출력만 정리하고, 상태 조회 함수 정의를 5번 셀로 옮겼으며 9번 셀에 준비 셀 확인을 추가했다. 8번·10번 셀의 성공 출력은 그대로 보존했다. 수정된 셀을 재실행한 것처럼 표시하지 않았다.
+원래 Colab 파일 ID를 유지해 정리본을 반영했으며, 원격에서 다시 내려받은 바이트의 SHA-256이 정리본과 일치함을 확인했다. 이 변경은 노트북의 코드·출력 정리이며, GPU 학습 실행이나 체크포인트 변경을 포함하지 않는다.
+
+10. 이 GitHub 공유본과 전체 보존본의 범위
+
+이 폴더는 코드와 주요 결과를 공유하기 위한 간소본이다.
+직접 포함한 결과는 분석 PDF/TXT, 정리된 노트북, 통합 검증 요약, 완료 상태,
+노트북 정리 기록, 주요 비교표 8개, 그래프 3개, 분석 재생성 코드와 안내다.
+원래 실행의 모델·설정·확률·지표는 바꾸지 않았다.
+
+tables/step3_final_comparisons.csv는 공통 Reference의 M0~M3 64행이며 방법 비용도 포함한다.
+tables/step3_reference_ft_comparisons.csv는 M2 FT Reference의 별도 비교 16행이다.
+tables/step3_history_timeline.csv는 중간 학습 시점 80행,
+tables/step3_model_map.csv는 모델·체크포인트·작업의 대응 96행이다.
+tables/step3_group_means.csv, step3_history_effects.csv, step3_base_costs.csv,
+statistics.json은 조건별 요약·이력 차이·기존 Base 비용과 집계 통계다.
+
+evidence/, source/, 전체 장형 지표, 클래스별 상세 표와 전체 작업 비용표는
+전체 보존본에 유지하며 GitHub 간소본에서는 제외했다.
+분석 PDF/TXT에 있는 전체 산출물 목록도 전체 보존본 기준으로 읽는다.
+제외한 자료를 삭제했거나 해당 필수 실험을 생략했다는 뜻은 아니다.
+
+preserved_artifacts.json은 전체 보존 폴더, 최종 인계 ZIP, 실행 원본 소스 ZIP,
+외부 Drive 연구 결과의 위치와 해시를 구분해서 기록한다.
+로컬 보존 ZIP은 이 작업에서 Drive에 업로드하지 않았으므로 수신자는
+파일 소유자로부터 별도로 받아야 전체 분석 원자료를 재집계할 수 있다.
+reproduce_analysis/분석_재생성_안내.txt에 외부 원자료 경로 지정 예가 있다.
+
+LOCAL_FILES_MANIFEST.json은 이 결과 폴더에 실제 포함한 파일만 열거한다.
+export_manifest.json은 Drive의 원래 실험 파일 3,666개의 경로·해시·크기다.
+약 3.71GB의 체크포인트·메모리·샘플별 예측은 이 간소본에 들어 있지 않다.
+
+B의 실제 실험 완료 상태는 8/8·96 PASS로 유지한다.
+C·D의 S3-13 실제 API·DB·작업·화면 통합은 별도 미완료 항목이다.
+자료를 줄이는 과정에서 학습·GitHub 업로드·팀원 공유는 수행하지 않았다.

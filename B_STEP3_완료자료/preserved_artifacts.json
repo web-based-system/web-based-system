@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.1",
+  "package_scope": "github_summary",
+  "prepared_date": "2026-11-18",
+  "research_artifacts": {
+    "location_type": "existing_private_drive_folder",
+    "root_url": "https://drive.google.com/drive/folders/1mNbJM9rVBlckFgCF3d7dB5-XfX5VYkKU",
+    "drive_path": "Project6/B/step3/artifacts",
+    "files": 3666,
+    "bytes": 3706997666,
+    "manifest_in_this_package": "export_manifest.json",
+    "manifest_sha256": "7c26e7ea8b7664b6b57cee42f38362c9d5319c3b1d31a23d7789f141ec58c8ca",
+    "checkpoint_prediction_binaries_included": false
+  },
+  "full_handoff": {
+    "location_type": "preserved_local_folder_and_zip",
+    "folder_project_relative": "B_STEP3_완료자료",
+    "folder_on_owner_computer": "C:\\Users\\user\\Desktop\\웹 프로젝트\\B_STEP3_완료자료",
+    "local_files_manifest": "LOCAL_FILES_MANIFEST.json",
+    "local_files_manifest_sha256": "e45a891bd786b71592857f4d3ebc5710361d2e967bc6dbe859e3209230f9d534",
+    "zip_project_relative": "B_STEP3_최종인계자료.zip",
+    "zip_on_owner_computer": "C:\\Users\\user\\Desktop\\웹 프로젝트\\B_STEP3_최종인계자료.zip",
+    "zip_bytes": 3259494,
+    "zip_sha256": "816294ff7944bcb8d1bd4c9ae8c0f3ba38894b96491bf04c5154edeadc72f0b1",
+    "zip_uploaded_to_drive_during_packaging": false,
+    "owner_must_supply_this_archive_separately_for_full_analysis_reproduction": true
+  },
+  "original_execution_source": {
+    "location_type": "inside_preserved_full_handoff",
+    "path": "source/B_STEP3_Source.zip",
+    "sha256": "e8324a49792de1e37ea082b678fc4a6ef716dea6e9c640c5748754592a0e359c",
+    "bytes": 224342,
+    "original_bundle_manifest_path": "source/BUNDLE_MANIFEST.json",
+    "original_bundle_manifest_sha256": "4fd29b3b64b58c3c3110aefcbe5b81676c895147ba8af932ab189ab89d8c2047"
+  },
+  "excluded_from_github_results_but_preserved_in_full_handoff": [
+    "evidence/",
+    "source/",
+    "tables/step3_metrics_all.csv",
+    "tables/step3_classwise_final.csv",
+    "tables/step3_costs.csv",
+    "FINAL_VERIFICATION.json"
+  ],
+  "detailed_tables": [
+    {
+      "path_in_full_handoff": "tables/step3_metrics_all.csv",
+      "bytes": 12259360,
+      "sha256": "527899542b76d280d3a88f54692e2ce78eba94bdc26f79436e4c10d1d0ac1554"
+    },
+    {
+      "path_in_full_handoff": "tables/step3_classwise_final.csv",
+      "bytes": 3584832,
+      "sha256": "93460059dbb35f7eca65361399ed30766a33e8c05f4c6394c618da7a7900495f"
+    },
+    {
+      "path_in_full_handoff": "tables/step3_costs.csv",
+      "bytes": 93460,
+      "sha256": "1dae18c94af192fc674470254c0fb6b78a24fd9b6e8de02cc5d615b6fdbb9e9c"
+    }
+  ],
+  "source_preparation_reports": {
+    "location_type": "inside_preserved_original_source_zip",
+    "path_prefix": "B_Step3/validation_reports/",
+    "status_meaning": "Historical preparation/mock reports, not the completed research status"
+  },
+  "path_rule": "External locations above are preservation references, not files included in the GitHub summary.",
+  "sharing_and_upload_performed": false
+}

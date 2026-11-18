@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.1",
+  "prepared_date": "2026-11-17",
+  "governing_spec": {
+    "path": "TEAM_DEVELOPMENT_SPEC_v1.1.txt",
+    "sha256": "d99c3aa5122ccd4d630f4b7c3ff9c430ec494d3ee2a5c823ee3c6a4452c4a17e"
+  },
+  "team_repository": "https://github.com/web-based-system/web-based-system",
+  "team_main_commit": "d9da9375fe74eb03b9352dd030f53bee6f80a8a9",
+  "original_snapshots": [
+    {
+      "path": "vendor/team_main/backend/cnn.py",
+      "sha256": "247cd91f690021c3d9e50fdcf8bbec65a0582af4d0da41a1b9a89174533723f3",
+      "repository_path": "backend/cnn.py"
+    },
+    {
+      "path": "vendor/team_main/backend/history.py",
+      "sha256": "9749866c1ed04f671ab449529e358ec890357074bcb091600a7751471f83b1e8",
+      "repository_path": "backend/history.py"
+    },
+    {
+      "path": "vendor/team_main/backend/memory_bank.py",
+      "sha256": "6b54f4fec97b0d409e0646ff70246a4d7ad96865fa4956b74e092a13dd2c4e82",
+      "repository_path": "backend/memory_bank.py"
+    }
+  ],
+  "adaptations": {
+    "data_pipeline/step3_schedule.py": "team history.make_batches and plan; canonical IDs, immutable JSON and validation",
+    "ml/history_training.py": "team ordered training, checkpoint, fine-tuning and replay; complete state and executed exposure logs",
+    "ml/step3_prediction.py": "STEP2 B model/bank interface plus fixed Base feature extraction separate from updated classifier",
+    "evaluation/step3_metrics.py": "team Gap and loss-MIA definitions connected to A's strict ID-joined v1.1 evaluation",
+    "ml/step3.py": "v1.1 common interfaces and retain-only memory snapshots for all deletion methods",
+    "scripts/reproduce.py": "Colab/local orchestration, immutable job outputs and resumable manifest validation",
+    "validation/step3_verify.py": "independent saved-evidence comparison for S3-01 through S3-12"
+  },
+  "license_record": {
+    "team_repository_license_file": null,
+    "status": "No LICENSE file in reviewed team snapshot; no license is assumed",
+    "use": "User-authorized private team project development; no publication performed"
+  },
+  "research_settings_changed": false,
+  "source_data": "Reuses previous STEP2 research artifacts; no replacement splits or Base training in research CLI",
+  "test_data": "Explicit CPU mock fixtures and synthetic images, separate from research outputs"
+}
