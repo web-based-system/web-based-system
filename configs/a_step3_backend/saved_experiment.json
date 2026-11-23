@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "seed": 21,
+  "scenario": "S1",
+  "source_profile": "pipeline_v1",
+  "memory_selection_policy": "backend_numpy_v1",
+  "history": "early",
+  "method": "M2",
+  "model_variant": "B1",
+  "reference_policy": "paired_finetuned",
+  "comparison_group_id": "cmp_replace_with_local_comparison",
+  "source_experiment_id": "exp_replace_with_actual_experiment_id",
+  "source_base_model_id": "model_replace_with_actual_base_model_id"
+}

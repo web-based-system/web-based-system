@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "dataset_id": "svhn",
+  "dataset_version": "v1",
+  "seed": 21,
+  "scenario": "S1",
+  "source_profile": "pipeline_v1",
+  "memory_selection_policy": "a_python_v1"
+}

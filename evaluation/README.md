@@ -1,6 +1,8 @@
-# A Step 2 평가·검증 인터페이스
+# A Step2·Step3 평가·검증 인터페이스
 
-이 패키지는 모델을 학습하거나 M1을 수행하지 않는다. B가 전달한 실제 결과를 검증·집계한다. 실행 순서는 [A Step 2 안내](../docs/A_STEP2_GUIDE.md), 데이터/필드 명세는 [공통 계약](../contracts/README.md)을 따른다. Flask·DB를 import하지 않으며 torch는 state_dict 비교 때만 사용한다.
+> Step3는 기존 함수를 바꾸지 않고 `evaluation.step3`에 추가했다. 고정 Reference·Gap·MIA·M3 예측 비교는 [Step3 안내](../docs/A_STEP3_GUIDE.md), 최신 팀 브랜치의 NPZ·체크포인트 연결은 [브랜치 호환 안내](../docs/A_STEP3_BRANCH_COMPATIBILITY.md)를 따른다. 기존 Step2 계약은 아래에 그대로 설명한다.
+
+이 패키지는 모델을 학습하거나 실제 M1 삭제를 수행하지 않는다. B가 전달한 결과를 검증·집계하고, 전체 평가 자료가 필요하면 외부 팀 CNN의 저장된 가중치로 추론한다. 실행 순서는 [A Step2 안내](../docs/A_STEP2_GUIDE.md), 데이터/필드 명세는 [공통 계약](../contracts/README.md)을 따른다. Flask·DB를 import하지 않으며 torch는 tensor 비교와 명시적인 모델 내보내기 경로에서 사용한다.
 
 ## 파일과 공개 함수
 
@@ -45,7 +47,7 @@ schema_version,run_mode,experiment_id,comparison_group_id,model_id,reference_mod
 - Cross-Entropy: `-mean(log(max(P_true,1e-12)))`, 자연로그, unit=nat. 동률 argmax는 가장 작은 클래스 인덱스.
 - Reference와 MIA 표본이 없는 prediction_gap/gap_reduction/mia_auc: value 빈 값/null, n_samples=0, status=pending. 0점으로 가장하지 않는다.
 
-이유·입력 해시·실제 모델/체크포인트 문맥·loss floor·coverage는 `metrics/evaluation_report.json`에 보존한다. 이 단계에서 Reference/MIA 실제 계산은 구현하지 않았다.
+이유·입력 해시·모델/체크포인트 문맥·loss floor·coverage는 `metrics/evaluation_report.json`에 보존한다. 위 Step2 evaluate는 Reference/MIA를 pending으로 남긴다. 아래 Step3 evaluate는 고정 Reference와 MIA 명단을 받아 해당 지표를 실제로 계산한다.
 
 ## 검증 범위
 
@@ -60,3 +62,52 @@ schema_version,run_mode,experiment_id,comparison_group_id,model_id,reference_mod
 `evaluation.step2.export_backend_predictions`는 외부 팀의 SpecCNN과 tensor-only checkpoint를 CPU로 읽어 canonical bank, 전체 평가 JSONL, query features를 생성한다. 모델을 학습하거나 메모리를 삭제하지 않는다. 출력은 기존 evaluate/validate-predictions/verify-m1에 사용할 수 있다.
 
 두 경로는 config와 준비 metadata에 `memory_selection_policy="backend_numpy_v1"`을 명시해야 한다. bank의 `neighbor_policy="backend_numpy_v1"`은 float32·bank 행 순서 동률 규칙을 뜻하며, 기본 A의 거리/ID 순서는 그대로다. 새 API의 반올림된 JSON은 확률 평가 입력으로 사용하지 않는다. [전체 연결 절차](../docs/A_STEP2_BRANCH_COMPATIBILITY.md)에 함수 입력·명령·출력·검증 범위를 정리했다.
+
+## Step3의 세 평가 경로
+
+다음은 서로 다른 입력·평가 범위다. 같은 출력 폴더를 재사용하지 않으며, 부분 결과를 정식 전체 결과로 표시하지 않는다.
+
+| 공개 함수 / CLI | 입력과 원리 | 결과 범위 |
+|---|---|---|
+| `evaluation.step3.evaluate` / `scripts/a_step3.py evaluate` | canonical 전후·Reference JSON/JSONL/Parquet, 정확한 context, A 준비, 고정 MIA 명단 | 연구에서 전체 Forget500/Retain9500/Public Test2000. 선택적 Validation2000 |
+| `import_backend_experiment` / `import-backend` | 팀 실험의 predictions.npz/history.json/metrics.json, 선택적 API metadata·재실행 폴더 | full precision canonical 확률 변환. 현재 backend의 Retain은1000개라는 제한을 보존 |
+| `evaluate_backend_subset` / `evaluate-backend` | 위 원자료와 사전 고정 MIA 명단 | 저장된 Forget/Retain-bank/Public Test만 평가. 지표의 eval_set을 **retain_bank**로 분리 |
+| `export_backend_step3` / `export-backend` | 실제 각 모델의 체크포인트, Base 체크포인트·bank, 원본 이미지, 외부 cnn.py | 전체 코호트를 추론해 엄격한 evaluate에 전달할 A 자료 생성 |
+
+변환·부분 평가는 `scope=backend_saved_subset`이다. 현재 팀 파일의 Retain1000은 메모리 Base 선정 명단과 정확히 대조한다. 이름을 Retain9500으로 바꾸거나 누락 예측을 채워 넣지 않는다. 전체 연구 evaluate의 coverage 조건은 그대로이며1000개를 넣으면 실패한다.
+
+### 저장된 팀 실험을 먼저 확인하기
+
+```powershell
+$pythonExe = '.\.venv\Scripts\python.exe'
+$cfg = 'configs/a_step3_backend/saved_experiment.json'
+$prepared = 'artifacts/my_backend_preparation'
+$experiment = 'C:\team_project\artifacts\experiments\exp_actual'
+& $pythonExe scripts/a_step3.py import-backend --config $cfg `
+  --preparation-dir $prepared --experiment-dir $experiment `
+  --output-dir artifacts/step3_import
+& $pythonExe scripts/a_step3.py evaluate-backend --config $cfg `
+  --preparation-dir $prepared --experiment-dir $experiment `
+  --mia-samples artifacts/my_mia/mia/mia_samples.json `
+  --output-dir artifacts/step3_saved_subset
+```
+
+예제 config의 source_experiment_id/source_base_model_id는 실제 팀 실험·Base 모델 ID로 바꾼다. history/method/reference_policy/model_variant/comparison_group_id도 명시한다. `--experiment-metadata`에 완료된 실험의 API 응답 JSON을 제공하면 source ID·mode·seed·분할/삭제 요청을 추가 대조한다. `--rerun-unlearning-dir`은 row.json과 재실행 predictions.npz를 함께 읽는다. 추가 Reference 정책은 각각 별도 config·출력 폴더로 변환한다.
+
+부분 평가의 `metrics/metrics.csv`는 after, before_metrics.csv/reference_metrics.csv는 전후·Reference를 분리한다. 샘플별 TV Gap/Reduction, 손실, MIA 점수·ROC도 저장한다. backend의 반올림된 metrics.json 수치를 재사용하지 않고 NPZ 확률과 A의 ID별 정답으로 계산한다. 모델·체크포인트·bank ID는 변환 파일 해시에서 만든 문맥 식별자이며 C의 실제 등록 자원 ID나 학습 출처 증명이 아니다.
+
+### 전체 코호트 내보내기와 안전한 체크포인트 읽기
+
+전체 내보내기는 **분류 CNN**과 **검색 특징 CNN**을 구분한다. 각 상태의 분류 확률은 그 상태의 모델로 계산하지만, 모든 kNN query 특징은 같은 고정 Base CNN으로 추출한다. after·Reference에는 평가용 retain-only bank를 사용한다. 실제 삭제 작업을 대신 실행했다는 의미는 아니다.
+
+`step3_checkpoint.load_tensor_state`는 항상 `weights_only=True`로 읽는다. tensor_only가 기본이고, 팀의 `{model,optimizer,torch_rng,numpy_rng,condition,step,batch_sets}` 파일은 checkpoint_profile=backend_history_v1을 명시한다. 그때만 기존 NumPy RNG 배열에 필요한 제한된 타입을 허용하고, 알 수 없는 global은 거부한다. weights_only=False로 재시도하지 않으며 Optimizer/RNG 상태를 복원하지 않는다. 외부 cnn.py는 별도로 선택한 로컬 모델 정의 코드로 실행된다.
+
+현재 팀 backend는 M2/M3 실행 뒤 최종 가중치와 M2 FT Reference 가중치를 저장하지 않는다. 저장 NPZ의 부분 평가는 가능하지만, 그 파일들만으로 전체 코호트 재추론은 불가능하다. 정확한 모델 상태를 B가 제공해야 하며 A는 Reference·Original을 대용으로 넣거나 재학습하지 않는다. M1은 CNN이 동일하므로 before 체크포인트를 after에도 사용할 수 있다.
+
+필수 옵션 전체와 단계별 명령, 출력 파일, 서로 다른 MIA/Reference 정책을 구별하는 방법은 [A Step3 브랜치 호환 안내](../docs/A_STEP3_BRANCH_COMPATIBILITY.md)에 있다.
+
+### B 독립 모듈의 공통 JSON/Parquet 경로
+
+검토 중 추가된 B-STEP2는 full_bank.json과 canonical Parquet, model_state_dict 체크포인트를 사용한다. Parquet는 기존 read_prediction_file/evaluate가 직접 읽는다. 새 전체 추론은 bank_profile=canonical_v1, model_profile=b_step2_base_cnn_v1을 명시해 base_cnn.py의BaseCNN을 불러올 수 있다. bank에 있는 checkpoint/preparation 해시는 원본 파일과 대조한다. 검색은 공통 거리/sample_id 규격이며 main의 float32·bank행 순서와 구분한다. 기본 main 경로의 결과를 바꾸지 않는다.
+
+B의 Step2 Base/M1만으로 Step3 이력이 생기지 않는다. 실제 추가 학습한 상태를 전달받은 뒤 전체 Step3 비교를 수행한다. 저장된8조건 Colab 결과는 이 브랜치 Git에 없으며 전달 기록을 재검증 완료로 표시하지 않는다. [B 모듈 단계별 사용법](../docs/branches/b-step2/README.md)을 따른다.

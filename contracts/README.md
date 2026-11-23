@@ -1,5 +1,7 @@
 # A Step 2 공통 계약과 Step 1 호환 경계
 
+> Step3 추가 계약은 [STEP3.md](STEP3.md)다. Step2의 기존 설정·파일·함수는 유지하며, 새 일정/실노출/MIA/Reference 비교 진입점은 별도 모듈에 둔다.
+
 `step2.py`는 상수, 설정 검사, `ProjectError`, SHA-256, 배타적 파일 생성, 필수 artifact 해시 검사, progress/RunResult 도우미를 제공한다. 표준 라이브러리만 필요하고 네트워크·Flask·DB를 사용하지 않는다. 팀 규격 v1.1의 A 작업에 추가 적용하며 기존 API/CSV 형식을 자동 마이그레이션하지 않는다.
 
 ## 설정·실행 계약
@@ -73,3 +75,24 @@ config.source_profile은 pipeline_v1(기본)/lsy_step1, memory_selection_policy�
 bank.neighbor_policy가 없으면 기존 distance_sample_id_v1 규칙이다. backend_numpy_v1이면 float32 계산·bank 행 순서 동률·자기 제외 후5개를 사용하고 API 반올림은 하지 않는다. 검증 보고서에 정책과 재계산 여부를 기록한다. 확률 허용 오차는 동일한1e-6이며, float32 norm overflow나 후보 부족은 오류다.
 
 NPZ 확률 전용 기록은 neighbor_ids/distances가 없는 별도 산출물이다. 기존 정식 예측 계약을 충족한다고 표시하지 않는다. [연결 계층 안내](../docs/A_STEP2_BRANCH_COMPATIBILITY.md)에 source ID 변환, SHA 기반 자원 ID, 전체 export와 부분 평가의 차이를 설명했다.
+
+## Step3 일정과 노출 로그 호환
+
+2026-11-15에는 최신 main의 `backend/history.py`와 로컬 A Step3 사이를 연결하는 명시적 프로필을 추가했다. 최근 push된 KIMJUNHYUK Step2의 계약은 그대로 유지한다. 서로 다른 목적의 프로필을 같은 값으로 사용하지 않는다.
+
+| 설정 키 | 기본·지원 값 | 결정하는 대상 |
+|---|---|---|
+| source_profile | pipeline_v1 / lsy_step1 | 원본 CSV와 source ID 표현 |
+| memory_selection_policy | a_python_v1 / backend_numpy_v1 | 메모리 Base 대표 표본 선정 |
+| schedule_profile | a_python_v1 / backend_history_numpy_v1 | 학습 배치 묶음의 RNG·내부 순서 |
+| exposure_profile | a_v1 / backend_history_v1 | 노출 CSV의 열과 조건별 저장 형태 |
+
+일정·로그를 연결하는 순서는 다음과 같다.
+
+1. 기존 Step2 준비 폴더와 config의 데이터 조건·출처·메모리 정책을 일치시킨다.
+2. A가 새 일정을 정할 때는 build-schedule을 사용한다. 이미 팀 backend가 만든 batches.npz가 있다면 import-backend-schedule로 명단·순서까지 검사한다.
+3. backend 파일에는 schedule_profile=backend_history_numpy_v1을 명시한다. 기존 A Python 일정으로 조용히 재선정하지 않는다.
+4. 다섯 열짜리 backend 노출 로그에는 exposure_profile=backend_history_v1을 지정한다. 네 조건 전체를 검사하고 선택 조건의 결과를 보고한다.
+5. 보고서의 학습 실행 출처 미검증 표시는 유지한다. backend의 write_exposure_log는 계획을 CSV로 기록할 수 있어 Gradient Update가 실행됐다는 증거가 아니다.
+
+정확한 JSON·NPZ·CSV 구조, CLI와 실제8조건 검증 범위는 [Step3 추가 계약](STEP3.md)의 다음 절을 따른다. 해시나 명단 일치가 모델 학습·상태 복원·DB 등록의 진위를 인증하는 기능은 아니다.

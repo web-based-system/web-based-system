@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "seed": 21,
+  "scenario": "S1",
+  "source_profile": "pipeline_v1",
+  "memory_selection_policy": "backend_numpy_v1",
+  "history": "early",
+  "reference_history": "early",
+  "method": "M2",
+  "model_variant": "B1",
+  "experiment_id": "exp_replace_m2_early",
+  "comparison_group_id": "cmp_replace_comparison",
+  "original_model_id": "model_replace_original_early",
+  "model_id": "model_replace_m2_early",
+  "reference_model_id": "model_replace_reference_ft_early",
+  "before_context": {
+    "experiment_id": "exp_replace_original_early",
+    "model_id": "model_replace_original_early",
+    "checkpoint_id": "ckpt_replace_original_early",
+    "phase": "original",
+    "step": 200,
+    "memory_bank_id": "bank_replace_full",
+    "feature_pipeline_id": "feat_replace_fixed_base"
+  },
+  "after_context": {
+    "experiment_id": "exp_replace_m2_early",
+    "model_id": "model_replace_m2_early",
+    "checkpoint_id": "ckpt_replace_m2_early",
+    "phase": "fine_tuning",
+    "step": 50,
+    "memory_bank_id": "bank_replace_retained",
+    "feature_pipeline_id": "feat_replace_fixed_base"
+  },
+  "reference_context": {
+    "experiment_id": "exp_replace_reference_ft_early",
+    "model_id": "model_replace_reference_ft_early",
+    "checkpoint_id": "ckpt_replace_reference_ft_early",
+    "phase": "fine_tuning",
+    "step": 50,
+    "memory_bank_id": "bank_replace_retained",
+    "feature_pipeline_id": "feat_replace_fixed_base"
+  },
+  "extra_reference_contexts": {
+    "paired_original": {
+      "experiment_id": "exp_replace_reference_original_early",
+      "model_id": "model_replace_reference_original_early",
+      "checkpoint_id": "ckpt_replace_reference_original_early",
+      "phase": "original",
+      "step": 200,
+      "memory_bank_id": "bank_replace_retained",
+      "feature_pipeline_id": "feat_replace_fixed_base"
+    }
+  },
+  "eval_sets": [
+    "forget",
+    "retain",
+    "validation",
+    "public_test"
+  ],
+  "evaluation": {
+    "reference_policy": "paired_finetuned",
+    "extra_reference_policies": [
+      "paired_original"
+    ],
+    "prediction_types": [
+      "model",
+      "knn",
+      "combined"
+    ],
+    "mia_prediction_types": [
+      "model"
+    ]
+  }
+}

@@ -62,6 +62,27 @@ def _load_json(path: Path) -> Any:
         raise _error("JSON 파일을 읽을 수 없습니다.", path=str(path), reason=str(exc)) from exc
 
 
+def _input_hashes(paths: Mapping[str, Path], *, code="INVALID_CONFIG") -> dict[str, str]:
+    """평가가 실제로 읽는 입력의 바이트를 읽기 전에 고정한다.
+
+    해시를 평가 마지막에 처음 계산하면, 계산에 쓰지 않은 새 파일을 결과의
+    근거로 잘못 기록할 수 있다. 사라진 파일도 공개 worker 오류로 전달한다.
+    """
+    try:
+        return {name: file_sha256(path) for name, path in paths.items()}
+    except (OSError, ValueError) as exc:
+        raise ProjectError(code, "평가 입력 파일의 해시를 읽을 수 없습니다.",
+                           {"reason": str(exc)}) from exc
+
+
+def _verify_input_snapshot(paths: Mapping[str, Path], expected: Mapping[str, str]) -> None:
+    actual = _input_hashes(paths, code="CONFLICT")
+    changed = [name for name in expected if expected[name] != actual[name]]
+    if changed:
+        raise ProjectError("CONFLICT", "평가 도중 입력 파일이 변경됐습니다. 새 출력 폴더에서 다시 실행하세요.",
+                           {"changed_inputs": changed})
+
+
 def _read_csv(path: Path, fields: tuple[str, ...]) -> list[dict[str, str]]:
     """추가/누락 열과 빈 셀을 허용하지 않는 UTF-8 CSV 읽기."""
     try:
@@ -275,6 +296,13 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
         raise _error("preparation_dir, predictions, memory_bank 경로가 필요합니다.")
     prepared = Path(inputs["preparation_dir"])
     metadata_path = prepared / "data_preparation.json"
+    selection_path = prepared / "memory_selection.csv"
+    labels_path = prepared / "evaluation_labels.csv"
+    eval_sets_path = prepared / "eval_sets.json"
+    bank_path = Path(inputs["memory_bank"])
+    paths = {"metadata": metadata_path, "selection": selection_path, "labels": labels_path,
+             "eval_sets": eval_sets_path, "predictions": Path(inputs["predictions"]), "memory_bank": bank_path}
+    input_hashes = _input_hashes(paths)
     metadata = _load_json(metadata_path)
     if not isinstance(metadata, dict):
         raise _error("data_preparation.json은 객체여야 합니다.")
@@ -291,13 +319,9 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
     # 해시 검사는 읽기 전용이며 입력 실패에서는 output_dir도 아직 만들지 않는다.
     verify_artifact_hashes(prepared, metadata, ("memory_selection.csv", "evaluation_labels.csv", "eval_sets.json"))
     emit_progress(on_progress, "validate_predictions", 0, 3, "stage")
-    selection_path = prepared / "memory_selection.csv"
-    labels_path = prepared / "evaluation_labels.csv"
-    eval_sets_path = prepared / "eval_sets.json"
     selection = _read_csv(selection_path, ("sample_id", "class_id", "role"))
     labels = _read_labels(labels_path, len(class_names))
     eval_sets = _load_json(eval_sets_path)
-    bank_path = Path(inputs["memory_bank"])
     bank = _load_json(bank_path)
     memory_state = config.get("memory_state", "full")
     if memory_state not in ("full", "retain_only"):
@@ -317,7 +341,7 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
         "gap_reduction": "고정 Reference에 대한 삭제 전후 쌍 비교는 Step 3 평가 범위입니다.",
         "mia_auc": "Step 3의 사전 확정한 클래스 대응 Member/Non-member 표본이 필요합니다.",
     }
-    paths = {"metadata": metadata_path, "selection": selection_path, "labels": labels_path, "eval_sets": eval_sets_path, "predictions": Path(inputs["predictions"]), "memory_bank": bank_path}
+    _verify_input_snapshot(paths, input_hashes)
     report = {
         "schema_version": SCHEMA_VERSION, "run_mode": config["run_mode"],
         "context": context, "dataset_id": config["dataset_id"], "dataset_version": config["dataset_version"],
@@ -325,7 +349,7 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
         "memory_state": memory_state,
         "prediction_rows": len(records), "metric_rows": len(metrics), "errors": [],
         "coverage": {name: sum(row["eval_set"] == name for row in records) for name in requested},
-        "input_sha256": {name: file_sha256(path) for name, path in paths.items()},
+        "input_sha256": input_hashes,
         "loss": {"name": "cross_entropy", "log_base": "e", "probability_floor": LOSS_EPSILON},
         "argmax_tie_policy": "smallest_class_index", "pending_reasons": pending_reasons,
         "pending_n_samples_policy": "0: 해당 비교/표본 선택은 아직 실행하지 않음",
@@ -340,6 +364,9 @@ def evaluate(config: dict[str, Any], inputs: dict[str, Any], output_dir: str | P
     write_csv(output / relative_paths[0], metrics, METRIC_FIELDS)
     write_json(output / relative_paths[1], report)
     emit_progress(on_progress, "evaluate_complete", 3, 3, "stage")
+    # 마지막 progress callback도 외부 코드다. 그 동안 파일이 바뀌어도
+    # 성공 RunResult로 확정하지 않는다. 부분 산출물은 기존 정책대로 보존한다.
+    _verify_input_snapshot(paths, input_hashes)
     return make_result(
         [{"kind": "metrics", "path": relative_paths[0]}, {"kind": "evaluation_report", "path": relative_paths[1]}],
         time.perf_counter() - started,

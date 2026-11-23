@@ -184,6 +184,7 @@ def validate_memory_bank(bank, selection_rows, *, config=None, retained_only=Fal
         "base_class_counts": [base_counts[c] for c in range(CLASS_COUNT)],
         "feature_dimension": FEATURE_DIM, "selection_matches": True,
         "retained_only": bool(retained_only), "features_source_provenance_verified": False,
+        "team_neighbor_policy_compatible": bank.get("neighbor_policy", "distance_sample_id_v1") == "distance_sample_id_v1",
         "scope": "artifact_contract_validation",
     }
 
@@ -297,6 +298,7 @@ def validate_prediction_records(records, bank, *, expected_context=None, expecte
         "nearest_neighbors_recomputed": query_features is not None,
         "zero_vector_cosine_policy": "distance_one",
         "neighbor_policy": neighbor_policy,
+        "team_neighbor_policy_compatible": neighbor_policy == "distance_sample_id_v1",
         "scope": "artifact_contract_validation",
     }
 
@@ -324,6 +326,9 @@ def _load_state_dict(value):
         _require(isinstance(tensor, torch.Tensor), "state_dict value is not a tensor", key=name)
         _require(tensor.layout == torch.strided and not tensor.is_quantized,
                  "Only dense non-quantized CNN tensors are supported", key=name)
+        if tensor.is_floating_point() or tensor.is_complex():
+            _require(torch.isfinite(tensor).all().item(),
+                     "CNN state_dict contains NaN or Infinity", key=name)
     return torch, value
 
 
@@ -357,12 +362,19 @@ def compare_state_dicts(before_checkpoint, after_checkpoint):
 
 
 def validate_m1(before_bank, after_bank, selection_rows, before_predictions, after_predictions,
-                before_checkpoint, after_checkpoint, *, config=None):
+                before_checkpoint, after_checkpoint, *, config=None,
+                before_query_features=None, after_query_features=None):
     """M1 산출물을 검증한다. 원본 bank·예측·체크포인트를 수정하지 않는다.
 
     config.memory_bank_id는 삭제 전 입력 bank를 뜻한다. 명시적인
     before_memory_bank_id/after_memory_bank_id로 각 스냅샷을 지정할 수 있다.
     전역 feature_pipeline_id는 삭제 전후 모두 고정한다.
+
+    선택적 query_features는 sample_id->128-vector mapping 두 개를 함께
+    제공한다. 이때 예측 ID 전체와 정확히 일치해야 하며, 두 query는 ATOL
+    이내로 같아야 한다. 전후 bank의 최근접성을 각각 재검산하지만 실제
+    고정 Base CNN의 학습 출처를 인증하는 기능은 아니다. 생략 시 기존처럼
+    주어진 이웃의 형식/투표만 검사하고 최근접성을 확인했다고 보고하지 않는다.
     """
     _require(config is None or isinstance(config, Mapping), "config must be an object", code="INVALID_CONFIG")
     before_config = dict(config or {})
@@ -379,12 +391,31 @@ def validate_m1(before_bank, after_bank, selection_rows, before_predictions, aft
         _require(before_bank[field] == after_bank[field], "M1 changed frozen metadata", code="CONFLICT", field=field)
     _require(before_bank.get("neighbor_policy", "distance_sample_id_v1") == after_bank.get("neighbor_policy", "distance_sample_id_v1"),
              "M1 changed neighbor policy", code="CONFLICT")
+    queries_supplied = before_query_features is not None or after_query_features is not None
+    if queries_supplied:
+        _require(before_query_features is not None and after_query_features is not None,
+                 "M1 nearest-neighbor validation requires both query snapshots", code="INVALID_CONFIG")
+        for values in (before_query_features, after_query_features):
+            _require(isinstance(values, Mapping), "M1 query features must map sample IDs to vectors", code="INVALID_CONFIG")
+            _require(all(isinstance(key, str) and key.strip() for key in values),
+                     "M1 query feature keys must be nonempty sample IDs", code="INVALID_CONFIG")
     before_entries, after_entries = _entries(before_bank), _entries(after_bank)
     for sample_id, entry in after_entries.items():
         _require(entry == before_entries[sample_id], "M1 changed retained Base features/metadata", code="CONFLICT", sample_id=sample_id)
-    pre_predictions = validate_prediction_records(before_predictions, before_bank)
+    pre_predictions = validate_prediction_records(before_predictions, before_bank,
+                                                   query_features=before_query_features)
     ids = [row["sample_id"] for row in before_predictions]
-    post_predictions = validate_prediction_records(after_predictions, after_bank, expected_sample_ids=ids)
+    post_predictions = validate_prediction_records(after_predictions, after_bank, expected_sample_ids=ids,
+                                                    query_features=after_query_features)
+    if queries_supplied:
+        expected = set(ids)
+        for phase, values in (("before", before_query_features), ("after", after_query_features)):
+            _require(set(values) == expected, "M1 query feature coverage differs from prediction coverage", code="CONFLICT",
+                     phase=phase, missing=sorted(expected - set(values)), unexpected=sorted(set(values) - expected))
+        for sample_id in ids:
+            before_query = _vector(before_query_features[sample_id], "before_query_feature")
+            after_query = _vector(after_query_features[sample_id], "after_query_feature")
+            _require(_close(before_query, after_query), "M1 changed frozen query features", code="CONFLICT", sample_id=sample_id)
     before_by_id = {row["sample_id"]: row for row in before_predictions}
     for row in after_predictions:
         previous = before_by_id[row["sample_id"]]
@@ -397,6 +428,9 @@ def validate_m1(before_bank, after_bank, selection_rows, before_predictions, aft
         "before_predictions": pre_predictions, "after_predictions": post_predictions,
         "cnn_state": state, "retained_features_unchanged": True,
         "model_probabilities_unchanged": True,
-        "nearest_neighbors_recomputed": False,
+        "nearest_neighbors_recomputed": queries_supplied,
+        "query_features_unchanged": True if queries_supplied else None,
+        "query_feature_atol": ATOL if queries_supplied else None,
+        "team_neighbor_policy_compatible": before_bank.get("neighbor_policy", "distance_sample_id_v1") == "distance_sample_id_v1",
         "scope": "artifact_contract_validation",
     }
