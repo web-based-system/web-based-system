@@ -1,0 +1,97 @@
+{
+  "population": "S2 Late, post-FT, Public Test CNN top-1, class 3",
+  "records": {
+    "cifar10": {
+      "B2": [
+        {
+          "profile": "cifar10_seed21_S2",
+          "prediction_experiment_id": "exp_33d9e1a1-7474-45ea-93f7-9368151d58c6",
+          "prediction_file": "formal/B2/exp_33d9e1a1-7474-45ea-93f7-9368151d58c6/predictions/model_predictions.parquet",
+          "prediction_sha256": "75ee1d84c22b45d43a8ccb209037dc420e5beed1074cfdb9d7905ddda3a1d8f7",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 709,
+          "correct": 1062
+        },
+        {
+          "profile": "cifar10_seed42_S2",
+          "prediction_experiment_id": "exp_19815faa-2eaf-499d-84c4-4a3445d83e7a",
+          "prediction_file": "formal/B2/exp_19815faa-2eaf-499d-84c4-4a3445d83e7a/predictions/model_predictions.parquet",
+          "prediction_sha256": "00ed386efb7d4aa2c52a80dd7509d0e549e25d9cc3ad437ee19dd0657e60bd6e",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 893,
+          "correct": 921
+        }
+      ],
+      "B3": [
+        {
+          "profile": "cifar10_seed21_S2",
+          "prediction_experiment_id": "exp_00a7d182-19b9-46ad-8f0f-aa8c5981f02e",
+          "prediction_file": "formal/B3/exp_00a7d182-19b9-46ad-8f0f-aa8c5981f02e/predictions/model_predictions.parquet",
+          "prediction_sha256": "d584fa1ab4babf080098d4bc5429aa40b9f63f9d05a4a351234482cc4ad7273a",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 1493,
+          "correct": 601
+        },
+        {
+          "profile": "cifar10_seed42_S2",
+          "prediction_experiment_id": "exp_dbf5491f-677c-468b-ad34-d2cd825fbbd1",
+          "prediction_file": "formal/B3/exp_dbf5491f-677c-468b-ad34-d2cd825fbbd1/predictions/model_predictions.parquet",
+          "prediction_sha256": "0e8ea722d71f14c90686df340eb0852b87bd8d42a0a42970e9976e9f1c5a2e88",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 1536,
+          "correct": 532
+        }
+      ]
+    },
+    "svhn": {
+      "B2": [
+        {
+          "profile": "svhn_seed21_S2",
+          "prediction_experiment_id": "exp_709dea86-7381-4c2e-86c9-ce8cb456ab43",
+          "prediction_file": "formal/B2/exp_709dea86-7381-4c2e-86c9-ce8cb456ab43/predictions/model_predictions.parquet",
+          "prediction_sha256": "5770d3dd77c50fdd155fc991aa4aa9b2d199c1260aeb26f0b5aa66744e9aa0fb",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 666,
+          "correct": 1363
+        },
+        {
+          "profile": "svhn_seed42_S2",
+          "prediction_experiment_id": "exp_ed3ce199-7234-43a3-9001-40a20f6ac559",
+          "prediction_file": "formal/B2/exp_ed3ce199-7234-43a3-9001-40a20f6ac559/predictions/model_predictions.parquet",
+          "prediction_sha256": "fbab270ad9e5e727dd9bb3f82ed2a019482c33793bce2e633ded496775b14d61",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 434,
+          "correct": 1505
+        }
+      ],
+      "B3": [
+        {
+          "profile": "svhn_seed21_S2",
+          "prediction_experiment_id": "exp_db2c8d13-35cd-47b6-86e8-5433e553f2b4",
+          "prediction_file": "formal/B3/exp_db2c8d13-35cd-47b6-86e8-5433e553f2b4/predictions/model_predictions.parquet",
+          "prediction_sha256": "71542cf9f75831e549892d681871c99b8bb6b3616d21d973292071fedb502f91",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 1533,
+          "correct": 645
+        },
+        {
+          "profile": "svhn_seed42_S2",
+          "prediction_experiment_id": "exp_25a8f61b-c351-47e3-963a-243e10102cf2",
+          "prediction_file": "formal/B3/exp_25a8f61b-c351-47e3-963a-243e10102cf2/predictions/model_predictions.parquet",
+          "prediction_sha256": "c350a6e58f850097469a3ccf0af02a4045ed0f01c008258114edd617037a16c6",
+          "n": 2000,
+          "true_class3": 200,
+          "pred_class3": 1493,
+          "correct": 671
+        }
+      ]
+    }
+  }
+}

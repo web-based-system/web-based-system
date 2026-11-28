@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.1",
+  "stage": "formal",
+  "run_mode": "research",
+  "status": "PASS",
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "profile_count": 8,
+  "comparison_rows_per_policy": 64,
+  "validation_receipt_sha256": "fb3c5141c7153f3640f927bd7865b600aba562d74d00af1583e639cccc9edd28",
+  "original_pairing_checks": [
+    {
+      "profile": "cifar10_seed21_S1",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "94fe506568775e56ac2923319d09113858776e2470f1ddce2aa2fb46a29d95e1",
+      "same_reference_prediction_sha256": "48c5a2087b4d185c9bf2e75bc501abd85ac7857ce46d5941b5b6013dd1fdac0f",
+      "same_retain_bank_sha256": "3c6aa945cb5a55202db1745d3fa9ab5c0ff8dd5bc0974dff2e5ac7a565104169"
+    },
+    {
+      "profile": "cifar10_seed21_S1",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "6dcbc411cfa96a6bbfc394f30ce3c91d0ec4442321e9b4470d4e7ffa16bd6e92",
+      "same_reference_prediction_sha256": "5125fb5f4952b678c4da02f7b6305b98828188a1de2fa68c171b8a0eced1b8e9",
+      "same_retain_bank_sha256": "3c6aa945cb5a55202db1745d3fa9ab5c0ff8dd5bc0974dff2e5ac7a565104169"
+    },
+    {
+      "profile": "cifar10_seed21_S2",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "842bdd9456dc383d581a151c3e897edd8981617adc720492f93dfa5e962c6208",
+      "same_reference_prediction_sha256": "d0e6a765eb4a2d3d7c48466991233bcf1558e9a86259cf56964f5e3fb5c489a2",
+      "same_retain_bank_sha256": "7c532212414696a03f7455883e465ffadbccd69afc57797c33bdeef2cdbad81b"
+    },
+    {
+      "profile": "cifar10_seed21_S2",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "efc84a0a2cc12f6d64562a2322f4867ba010d4e029c563ac4fe5e9e552c620e2",
+      "same_reference_prediction_sha256": "3cd42c9288467172d6bad05575b6424289ec687aa205f7928078e2be573c97d3",
+      "same_retain_bank_sha256": "7c532212414696a03f7455883e465ffadbccd69afc57797c33bdeef2cdbad81b"
+    },
+    {
+      "profile": "cifar10_seed42_S1",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "be13fe7b9fe30bc8204bbd7171e76ca881cf23537fb4fbf5b34cdb071a20440c",
+      "same_reference_prediction_sha256": "b12d85e569f8a0a5acc7e5fd4adb7671e4cc022faf5501e3a46d7bbab04549df",
+      "same_retain_bank_sha256": "a30d0c398323cf6922d428e80c83ebc3ea67f60a0fa4c985e9d7a0fc9bec0f6b"
+    },
+    {
+      "profile": "cifar10_seed42_S1",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "5932f542653736643446287b0c1cf5aaa19cf53a9937d242a248c22be51e4368",
+      "same_reference_prediction_sha256": "4072abe0ccb4a87f527f8fb29e48331b9131d0d933dd7e5885393ebfa4253ef1",
+      "same_retain_bank_sha256": "a30d0c398323cf6922d428e80c83ebc3ea67f60a0fa4c985e9d7a0fc9bec0f6b"
+    },
+    {
+      "profile": "cifar10_seed42_S2",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "e6c12e05d624603963153e83b133deac539c7b9483ad8792292addedaf97e6a3",
+      "same_reference_prediction_sha256": "265037ebf95c6745d8a15d96a8ae7cb88bea2254ddde28e57bc06b065d8f4165",
+      "same_retain_bank_sha256": "3f3384bf09dcb54e0fd4f41f0304cf4310641bd78d67b50e9611d7723c440d85"
+    },
+    {
+      "profile": "cifar10_seed42_S2",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "c4bc429f19f5ab498d71325dfb507c2e0b822b459c034b4d18fc3aaa7f09d5da",
+      "same_reference_prediction_sha256": "35bcfe74c1f79f9df02481bff0ad27b306971dd30670a5bdcb2eb5fe72b6d5c6",
+      "same_retain_bank_sha256": "3f3384bf09dcb54e0fd4f41f0304cf4310641bd78d67b50e9611d7723c440d85"
+    },
+    {
+      "profile": "svhn_seed21_S1",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "8a419ef4f9ac296f0655fca0e42c51605bb30be20a1040f5b3b48a063decb6cb",
+      "same_reference_prediction_sha256": "fa640d3ceeda5e67922f57d29e678a51948b52367a5057aa8edd02ee269335a7",
+      "same_retain_bank_sha256": "64963fbcd7171b2b34e72518b612bb590c6028bf623041b8a1eb072d5f45e9e9"
+    },
+    {
+      "profile": "svhn_seed21_S1",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "b9abe288f2d5f32f9ec8523d0b9d5cc28592b5f39cf82510e603d1834f96aa3f",
+      "same_reference_prediction_sha256": "90f4cc04edcc6afc572ea9efe1273254b4e28bfc4462961638aff25dcf10c93f",
+      "same_retain_bank_sha256": "64963fbcd7171b2b34e72518b612bb590c6028bf623041b8a1eb072d5f45e9e9"
+    },
+    {
+      "profile": "svhn_seed21_S2",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "49fa6237e24092852df055e0acdeb1162f7985f36d919e1e111a85df1523f7db",
+      "same_reference_prediction_sha256": "a5464fd48facc02f5e3e074aeaa6112438e0754c3ed9f21d6798ca5568ac4c56",
+      "same_retain_bank_sha256": "7299aa85a0e9146d90c5115ea40062539354a24106afd3beb99f2b5e9c1f97f1"
+    },
+    {
+      "profile": "svhn_seed21_S2",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "14ba56299a13e86dbe481f78144f06bd2a7105c90fe3206e49d67307c1f2637f",
+      "same_reference_prediction_sha256": "e613a561f64abf8acf53b5d19dc138a9a06b4ae934fe436969bbe8172b840164",
+      "same_retain_bank_sha256": "7299aa85a0e9146d90c5115ea40062539354a24106afd3beb99f2b5e9c1f97f1"
+    },
+    {
+      "profile": "svhn_seed42_S1",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "470ba357c93f068d23376cf9fc0e7f959475b3a837d63419378b25f29a366d98",
+      "same_reference_prediction_sha256": "079dc7113fdaf3589aec1ef44d8de72a369729bec8516d56e14beade2969ab28",
+      "same_retain_bank_sha256": "1f9fffa40230c84a7d88022f222a403d9fa6b64f93453bc2625035ac576eb919"
+    },
+    {
+      "profile": "svhn_seed42_S1",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "7bd7e6ac9c9da21fe905a57adf9397536be22230ea52facb5e12597f7301e937",
+      "same_reference_prediction_sha256": "c437bd6f2ef097ecc4e872758850fff5d7c516a4457968762b20834bbf4b2426",
+      "same_retain_bank_sha256": "1f9fffa40230c84a7d88022f222a403d9fa6b64f93453bc2625035ac576eb919"
+    },
+    {
+      "profile": "svhn_seed42_S2",
+      "history": "early",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "4fee6ccf091bfab27dbb24ba260e4778887a8802861251078f2ecbb154d99b88",
+      "same_reference_prediction_sha256": "60bf7b853a92a88f073b93892ddd5eb98976e041078dff7cc08c6ab8f6e08fff",
+      "same_retain_bank_sha256": "608dbaf43b6f11b1ba22b60241ba4118472f87fbcba5505ab8248d552f05f082"
+    },
+    {
+      "profile": "svhn_seed42_S2",
+      "history": "late",
+      "status": "PASS",
+      "same_original_checkpoint_sha256": "8e215bffe3ee4017affb3e04fe6be551f610f36d939861964ec9e7ca247211e1",
+      "same_reference_prediction_sha256": "e34ed2f5272507a2f1a7eef14224a25a6076f86c5e0afe8b5d4567b829b829a4",
+      "same_retain_bank_sha256": "608dbaf43b6f11b1ba22b60241ba4118472f87fbcba5505ab8248d552f05f082"
+    }
+  ],
+  "cost_note": "Base time is per Base model. B3 shares B2 Base; do not double-count across histories/variants.",
+  "external_pending": {
+    "S4-08": "C integration evidence pending",
+    "S4-09": "C+D integration evidence pending",
+    "S4-10": "team contribution and verification evidence pending"
+  },
+  "tables": [
+    "b0_b3_paired_original.csv",
+    "b0_b3_paired_finetuned.csv",
+    "b_variant_deltas.csv",
+    "b_variant_means_by_history.csv"
+  ]
+}

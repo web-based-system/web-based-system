@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.1",
+  "stage": "validation",
+  "selection_eval_set": "validation",
+  "public_test_used_for_selection": false,
+  "holdout_used_for_selection": false,
+  "criterion": "accuracy floor in each pair, then lowest mean model Gap, accuracy and loss as tiebreakers",
+  "max_accuracy_drop": 0.0,
+  "baseline": "default",
+  "selected_candidate": "changed",
+  "selected_settings": {
+    "learning_rate": 5e-05
+  },
+  "selection_purpose": "formal contrast; selecting a changed condition does not establish improvement",
+  "validation_preference": "default",
+  "candidates": {
+    "changed": {
+      "settings": {
+        "learning_rate": 5e-05
+      },
+      "meets_accuracy_floor": false,
+      "mean_accuracy": 0.6060000000000001,
+      "mean_gap": 0.08880035523188076,
+      "mean_loss": 1.1611885330033658,
+      "comparisons": [
+        {
+          "dataset_id": "cifar10",
+          "dataset_version": "v1",
+          "seed": 21,
+          "scenario": "S1",
+          "history": "early",
+          "run_mode": "research",
+          "split_hash": "d76f309b7784152b8e65e733238fd89c67ea77620c3b55e07356f5fd2dcd8103",
+          "deletion_request_hash": "eeb4848afc8d7d381455038b30cae707a8d6f0b516becd98a721f3cf06748dcd",
+          "before_checkpoint_id": "ckpt_b897a07b-7af4-4dbb-b90b-155831e5c2f4",
+          "before_prediction_sha256": "9f793e765f42e6eb7ee2bb4e4f1407764b1ec4a635e3074d4774739862ee7d9a",
+          "reference_prediction_sha256": "72c7f380ab2e74fd8fafc83f2485975390ebd91306beba8da311705ed1792670",
+          "current_bank_sha256": "6c865c82d5da7be532f17735e5525a59771aa97705378ddbc22460b5d0d25980",
+          "accuracy": 0.6125,
+          "gap": 0.08808918233504556,
+          "loss": 1.16439438116549,
+          "evaluation_experiment_id": "exp_69ffd464-5e5d-4fae-be3e-2b56132f4d20",
+          "metrics_sha256": "62efb824a2287f29ac7fee301d6e160ab659c55d3bea724c2069583679d68810",
+          "evaluation_report_sha256": "bb36b1fe612aa17488f76aa1008304a9043e7ba96488c224f8c446296e372ca5",
+          "accuracy_delta": 0.0015000000000000568,
+          "gap_delta": -0.008292668397598776,
+          "loss_delta": -0.009686626595639236
+        },
+        {
+          "dataset_id": "cifar10",
+          "dataset_version": "v1",
+          "seed": 21,
+          "scenario": "S1",
+          "history": "late",
+          "run_mode": "research",
+          "split_hash": "d76f309b7784152b8e65e733238fd89c67ea77620c3b55e07356f5fd2dcd8103",
+          "deletion_request_hash": "eeb4848afc8d7d381455038b30cae707a8d6f0b516becd98a721f3cf06748dcd",
+          "before_checkpoint_id": "ckpt_384c5d10-e8bd-4ce8-a451-c40b23e81710",
+          "before_prediction_sha256": "85e79b5f83ef00fed10e6eab14b3586162b95d3dbfb79a9face85f7605a2355e",
+          "reference_prediction_sha256": "053a565628587cb4b1460bf7fbf78d7fb7c89f92fd6956c260643cca48455b55",
+          "current_bank_sha256": "6c865c82d5da7be532f17735e5525a59771aa97705378ddbc22460b5d0d25980",
+          "accuracy": 0.5995,
+          "gap": 0.08951152812871595,
+          "loss": 1.1579826848412416,
+          "evaluation_experiment_id": "exp_4d4db954-39b6-4b49-8489-54a3d0e4a61d",
+          "metrics_sha256": "70cbbb2357817e6f68aba24e340d9371b88dc2e663c98230a4ff945afeb67d23",
+          "evaluation_report_sha256": "c2bc816db8bb3533069e2057d8db59ff25daabf99ceb23956a80e34f37268f5e",
+          "accuracy_delta": -0.005499999999999949,
+          "gap_delta": -0.0018640814093626862,
+          "loss_delta": -0.009977379178442103
+        }
+      ]
+    },
+    "default": {
+      "settings": {
+        "learning_rate": 0.0001
+      },
+      "meets_accuracy_floor": true,
+      "mean_accuracy": 0.608,
+      "mean_gap": 0.0938787301353615,
+      "mean_loss": 1.1710205358904064,
+      "comparisons": [
+        {
+          "dataset_id": "cifar10",
+          "dataset_version": "v1",
+          "seed": 21,
+          "scenario": "S1",
+          "history": "early",
+          "run_mode": "research",
+          "split_hash": "d76f309b7784152b8e65e733238fd89c67ea77620c3b55e07356f5fd2dcd8103",
+          "deletion_request_hash": "eeb4848afc8d7d381455038b30cae707a8d6f0b516becd98a721f3cf06748dcd",
+          "before_checkpoint_id": "ckpt_b897a07b-7af4-4dbb-b90b-155831e5c2f4",
+          "before_prediction_sha256": "9f793e765f42e6eb7ee2bb4e4f1407764b1ec4a635e3074d4774739862ee7d9a",
+          "reference_prediction_sha256": "72c7f380ab2e74fd8fafc83f2485975390ebd91306beba8da311705ed1792670",
+          "current_bank_sha256": "6c865c82d5da7be532f17735e5525a59771aa97705378ddbc22460b5d0d25980",
+          "accuracy": 0.611,
+          "gap": 0.09638185073264434,
+          "loss": 1.1740810077611292,
+          "evaluation_experiment_id": "exp_6e645da5-708b-405b-a36d-a9bf74e17bba",
+          "metrics_sha256": "4760d41e59cfabe8151a77bd087e65ed500f76a5dfa9d3d628c0105200b83d26",
+          "evaluation_report_sha256": "131a490465447c685d8f6cc071b224f82533b0a2de9a5c72bac9d1069d22017b",
+          "accuracy_delta": 0.0,
+          "gap_delta": 0.0,
+          "loss_delta": 0.0
+        },
+        {
+          "dataset_id": "cifar10",
+          "dataset_version": "v1",
+          "seed": 21,
+          "scenario": "S1",
+          "history": "late",
+          "run_mode": "research",
+          "split_hash": "d76f309b7784152b8e65e733238fd89c67ea77620c3b55e07356f5fd2dcd8103",
+          "deletion_request_hash": "eeb4848afc8d7d381455038b30cae707a8d6f0b516becd98a721f3cf06748dcd",
+          "before_checkpoint_id": "ckpt_384c5d10-e8bd-4ce8-a451-c40b23e81710",
+          "before_prediction_sha256": "85e79b5f83ef00fed10e6eab14b3586162b95d3dbfb79a9face85f7605a2355e",
+          "reference_prediction_sha256": "053a565628587cb4b1460bf7fbf78d7fb7c89f92fd6956c260643cca48455b55",
+          "current_bank_sha256": "6c865c82d5da7be532f17735e5525a59771aa97705378ddbc22460b5d0d25980",
+          "accuracy": 0.605,
+          "gap": 0.09137560953807863,
+          "loss": 1.1679600640196837,
+          "evaluation_experiment_id": "exp_d842744e-8445-47ec-baf5-fe5deb3b299e",
+          "metrics_sha256": "30d991a08ee85a465e00bb226e7f87fa09d1608d42a9c93dbe4a2d0b22fa91d6",
+          "evaluation_report_sha256": "2f0a0348be699bbfae0595e48d3efba5f8d29b1c7456b131bf0b31b19e271544",
+          "accuracy_delta": 0.0,
+          "gap_delta": 0.0,
+          "loss_delta": 0.0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "status": "PASS",
+  "checked_at": "2026-11-28T13:11:16+09:00",
+  "source_archives_sha256": {
+    "B_STEP2_Artifacts.zip": "16948ad5d1f36d42b033a560c9c8807312f0e60df858c9cb55075d86fb2cd99d",
+    "B_STEP4_Source.zip": "1e52cbb08bd4dd7f400cacd20337aaeebf98daabe3314a435ae79ad84966dda0"
+  },
+  "extracted_input_manifests": {
+    "B_Step2": {
+      "files": 256,
+      "bytes": 536614885
+    },
+    "B_Step4": {
+      "files": 76,
+      "bytes": 704037
+    }
+  },
+  "raw_reference_md5": {
+    "cifar-10-python.tar.gz": "c58f30108f718f92721af3b95e74349a",
+    "cifar-10-batches-py/data_batch_1": "c99cafc152244af753f735de768cd75f",
+    "cifar-10-batches-py/data_batch_2": "d4bba439e000b95fd0a9bffe97cbabec",
+    "cifar-10-batches-py/data_batch_3": "54ebc095f3ab1f0389bbae665268c751",
+    "cifar-10-batches-py/data_batch_4": "634d18415352ddfa80567beed471001a",
+    "cifar-10-batches-py/data_batch_5": "482c414d41f54cd18b22e5b47cb7c3cb",
+    "cifar-10-batches-py/test_batch": "40351d587109b95175f43aff81a1287e",
+    "cifar-10-batches-py/batches.meta": "5ff9c542aee3614f3951f8cda6e48888",
+    "train_32x32.mat": "e26dedcc434d2e4c54c9b2d4a06d8373",
+    "test_32x32.mat": "eb5a983be6a315427106f1b164d9cef3"
+  },
+  "run_artifact_manifests": {
+    "base": {
+      "indexes": 24,
+      "jobs": 24,
+      "files": 288,
+      "bytes": 288565040
+    },
+    "validation": {
+      "indexes": 2,
+      "jobs": 22,
+      "files": 192,
+      "bytes": 252619613
+    },
+    "formal": {
+      "indexes": 32,
+      "jobs": 1560,
+      "files": 11800,
+      "bytes": 10822431071
+    }
+  },
+  "profile_count": 8,
+  "comparison_rows_per_policy": 64,
+  "verified_original_pairings": 16,
+  "failure_files_preserved": [],
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "gpu_driver": "621.01",
+  "report_files_sha256": {
+    "b0_b3_paired_finetuned.csv": "a93a6744dab7b21fc3f7edf7c31efb1b6bc337ba1bed9761c09b6664c8e4e43a",
+    "b0_b3_paired_original.csv": "73b83d5dc8f7ffb33a0be3af73bde8056862457fe3cca82934ce37bace3179c1",
+    "B_STEP4_실험결과.pdf": "0ea5559eec60c27f56ab00039637658ce78cd29f3f73792f1b129a05c3355f99",
+    "b_variant_deltas.csv": "092a7429a124ce5dc1e1f71a43481e0d3d7072b99959d7cd9c2a07f1ef3d6fe6",
+    "b_variant_means_by_history.csv": "2e7f2a8f5332a60217001acea813f043268e1fc85369dc1f07c1ab0354d9d4c6",
+    "s2_late_class3_predictions.json": "29a684b85e75957adc19a9b701c34ea4a558c5cd4dfe610e0b61cbf8418e5293",
+    "step4_comparison_summary.json": "4a5cb751b26ef33e856df5b51cfebd6fc8c0a9fa58a25c3c3df47570c1cfafb4"
+  }
+}

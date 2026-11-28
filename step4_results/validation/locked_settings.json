@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.1",
+  "pilot": "cifar10_seed21_S1",
+  "selection_data": [
+    "validation"
+  ],
+  "base_validation": {
+    "B1": {
+      "accuracy": 0.5905,
+      "cross_entropy": 1.2076437225341796,
+      "checkpoint_sha256": "9c96421027afa0c8282c3abac2c9b2af5ab21b160f82fcdd4c2bb659147d57fa",
+      "training_history_sha256": "0babbb1b4c1577f34e608a6499d76bd8b5fe4ac89556f52ad8dfd300daf3df66",
+      "base_train_seconds": 5.918849300011061
+    },
+    "B2": {
+      "accuracy": 0.5825,
+      "cross_entropy": 1.21507666015625,
+      "checkpoint_sha256": "658e214a6a2295a0c7a154cbe03f2886dc3aa24320657c45ee33863a0cf9e35b",
+      "training_history_sha256": "41138a09599bb103089f06613c062e6b232217536469d64db0b71dffb38c465e",
+      "base_train_seconds": 5.76577910000924
+    }
+  },
+  "base_validation_preference": "B1",
+  "b2_weight_decay": 0.0001,
+  "b3_learning_rate": 5e-05,
+  "ft_validation_sha256": "50bd6ff090dd9cf63741c56cc85e902af6e2d7c93e89fe4a1def4241d9cf0f0f",
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "comparison_scope": "B2/B3 are the predeclared changed settings; the preference is recorded separately."
+}
