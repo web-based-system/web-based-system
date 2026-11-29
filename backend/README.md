@@ -105,7 +105,7 @@ CIFAR-10, SVHN 두 개. 이름, 사용 목적, 이미지 모양, 클래스 이�
 ```
 `create_episode.py`가 만든 `forget_requests.csv`에서 요청 하나를 읽어 등록합니다. ID는 파이프라인 규칙대로 `{dataset}_seed{seed}_{scenario}`입니다.
 - `S1` (Balanced Random): 클래스마다 50장 → Episode 500장
-- `S2` (Class-Concentrated): 클래스 3에서 500장 (파이프라인 규칙상 클래스 3만 가능)
+- `S2` (Class-Concentrated): 대상 클래스(0~9, 기본 3)에서 500장. 클래스 3은 `create_episode.py` 산출물 그대로(`cifar10_seed21_S2`), 다른 클래스는 `backend/s2_classes.py` 가 같은 규칙으로 뽑아 `artifacts/deletion_requests/{요청 ID}.csv` 에 저장하고 요청 ID 뒤에 `_c{클래스}` 가 붙습니다(예: `cifar10_seed21_S2_c0`)
 - `seed`는 분할 시드와 같아야 합니다 (`create_episode.py`가 분할 시드를 씀).
 
 필수 검증(중복 0건, Base + Episode = Train, Episode 500장, 같은 시드로 다시 뽑아도 같은지)을 `checks`에 담습니다.
