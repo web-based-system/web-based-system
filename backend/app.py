@@ -2241,6 +2241,11 @@ import ft_presets_api  # noqa: E402
 
 ft_presets_api.register(sys.modules[__name__])
 
+# ID 입력 칸의 최근 후보 API (/api/recent) 는 recent_api.py 에 있습니다.
+import recent_api  # noqa: E402
+
+recent_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 

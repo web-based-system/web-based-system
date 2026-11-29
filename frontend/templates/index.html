@@ -343,6 +343,153 @@
     </main>
 
     <script>
+      // ------------------------------------------------------------------ ID 입력 칸의 최근 후보
+      // 칸을 누르면 아래에 후보를 최대 8개 보여 주고, 누르면 그 값이 칸에 들어갑니다.
+      // 순서: 이 브라우저에서 최근에 쓴 ID → 서버에서 최근에 만든 ID (GET /api/recent/{kind}).
+      // 세 화면(index · improve · experiments)에 같은 코드가 들어 있습니다.
+      const RECENT_MAX = 8;
+      const recentServer = {}; // kind → {at, items}
+
+      function recentLocal(kind) {
+        try {
+          return JSON.parse(localStorage.getItem("recent-ids-" + kind) || "[]");
+        } catch (e) {
+          return [];
+        }
+      }
+      function rememberRecent(kind, id) {
+        id = (id || "").trim();
+        if (!id) return;
+        try {
+          const list = [id, ...recentLocal(kind).filter((x) => x !== id)].slice(0, 20);
+          localStorage.setItem("recent-ids-" + kind, JSON.stringify(list));
+        } catch (e) {}
+      }
+      async function recentFromServer(kind) {
+        const c = recentServer[kind];
+        if (c && Date.now() - c.at < 5000) return c.items;
+        try {
+          const res = await fetch(`/api/recent/${kind}?limit=${RECENT_MAX}`);
+          const items = res.ok ? (await res.json()).items : [];
+          recentServer[kind] = { at: Date.now(), items };
+          return items;
+        } catch (e) {
+          return [];
+        }
+      }
+
+      const recentPop = document.createElement("div");
+      recentPop.className = "recent-pop";
+      recentPop.hidden = true;
+      const recentStyle = document.createElement("style");
+      recentStyle.textContent = `
+        .recent-pop { position: fixed; z-index: 50; background: #fff; border: 1px solid #d0d7e2;
+          border-radius: 8px; box-shadow: 0 6px 20px rgba(20, 30, 50, .15); padding: 4px 0;
+          max-height: 300px; overflow-y: auto; font-size: 13px; }
+        .recent-pop .head { color: #6b7280; font-size: 11px; padding: 4px 12px; }
+        .recent-pop button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0;
+          background: none; color: inherit; padding: 6px 12px; font: inherit; cursor: pointer; }
+        .recent-pop button:hover, .recent-pop button.on { background: #eef3fc; }
+        .recent-pop .sub { color: #6b7280; font-size: 11px; margin-left: 8px; }`;
+      document.head.appendChild(recentStyle);
+      document.addEventListener("DOMContentLoaded", () => document.body.appendChild(recentPop));
+      if (document.body) document.body.appendChild(recentPop);
+      let recentFor = null; // 지금 후보를 보여 주는 칸
+
+      const recentFields = []; // [{el, kind, multi}]
+      // multi = true 면 쉼표로 여러 개를 넣는 칸 (고르면 뒤에 덧붙임)
+      function attachRecent(id, kind, multi = false) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.removeAttribute("list"); // 브라우저 기본 목록과 겹치지 않게
+        el.setAttribute("autocomplete", "off");
+        recentFields.push({ el, kind, multi });
+        const open = () => showRecent2(el, kind, multi);
+        el.addEventListener("focus", open);
+        el.addEventListener("click", open);
+        el.addEventListener("input", open);
+        el.addEventListener("blur", () => setTimeout(() => recentFor === el && hideRecent(), 150));
+        el.addEventListener("change", () => valuesOf(el, multi).forEach((v) => rememberRecent(kind, v)));
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") hideRecent();
+          if (recentPop.hidden || !["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+          const items = [...recentPop.querySelectorAll("button")];
+          let i = items.findIndex((b) => b.classList.contains("on"));
+          if (e.key === "Enter") {
+            if (i >= 0) {
+              e.preventDefault();
+              items[i].click();
+            }
+            return;
+          }
+          e.preventDefault();
+          i = e.key === "ArrowDown" ? Math.min(i + 1, items.length - 1) : Math.max(i - 1, 0);
+          items.forEach((b, j) => b.classList.toggle("on", j === i));
+        });
+      }
+      const valuesOf = (el, multi) =>
+        multi ? el.value.split(",").map((s) => s.trim()).filter(Boolean) : [el.value.trim()].filter(Boolean);
+
+      async function showRecent2(el, kind, multi) {
+        recentFor = el;
+        const server = await recentFromServer(kind);
+        if (recentFor !== el || document.activeElement !== el) return;
+        const labels = Object.fromEntries(server.map((s) => [s.id, s.label]));
+        const used = new Set(valuesOf(el, multi));
+        const typed = multi ? "" : el.value.trim().toLowerCase();
+        const ids = [...new Set([...recentLocal(kind), ...server.map((s) => s.id)])]
+          .filter((id) => !used.has(id) || (!multi && id.toLowerCase() !== typed))
+          .filter((id) => !typed || id.toLowerCase().includes(typed))
+          .slice(0, RECENT_MAX);
+        if (!ids.length) return hideRecent();
+        const local = new Set(recentLocal(kind));
+        recentPop.innerHTML =
+          `<div class="head">최근 후보 (누르면 ${multi ? "덧붙입니다" : "넣습니다"})</div>` +
+          ids
+            .map(
+              (id) =>
+                `<button type="button" data-id="${id.replace(/"/g, "&quot;")}">${id.replace(/</g, "&lt;")}` +
+                `<span class="sub">${local.has(id) ? "최근 사용" : ""}${local.has(id) && labels[id] ? " · " : ""}${(labels[id] || "").replace(/</g, "&lt;")}</span></button>`,
+            )
+            .join("");
+        recentPop.querySelectorAll("button").forEach((b) => {
+          b.addEventListener("mousedown", (e) => e.preventDefault()); // 칸의 포커스를 유지
+          b.addEventListener("click", () => {
+            const id = b.dataset.id;
+            el.value = multi ? [...valuesOf(el, true), id].join(", ") : id;
+            rememberRecent(kind, id);
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+            if (multi) showRecent2(el, kind, multi); // 여러 개 칸은 이어서 더 고를 수 있게
+            else hideRecent();
+          });
+        });
+        const r = el.getBoundingClientRect();
+        recentPop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 328)) + "px";
+        recentPop.style.top = r.bottom + 4 + "px";
+        recentPop.style.width = Math.max(r.width, 320) + "px";
+        recentPop.hidden = false;
+      }
+      function hideRecent() {
+        recentPop.hidden = true;
+        recentFor = null;
+      }
+      window.addEventListener("resize", hideRecent);
+      window.addEventListener("scroll", () => recentFor && showRecent2(recentFor, ...kindOf(recentFor)), true);
+      const kindOf = (el) => {
+        const f = recentFields.find((x) => x.el === el);
+        return f ? [f.kind, f.multi] : ["split", false];
+      };
+      // 버튼을 누를 때마다 칸에 들어 있는 ID 를 "최근 사용"으로 기억합니다 (화면이 채운 ID 포함).
+      document.addEventListener(
+        "click",
+        (e) => {
+          if (!e.target.closest || !e.target.closest("button") || e.target.closest(".recent-pop")) return;
+          for (const f of recentFields) valuesOf(f.el, f.multi).forEach((v) => rememberRecent(f.kind, v));
+        },
+        true,
+      );
+    </script>
+    <script>
       // ------------------------------------------------------------------ 공통
       let datasets = []; // GET /api/datasets/ 결과
       let currentSplit = null;
@@ -597,6 +744,9 @@
         ),
       );
       loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+      // ID 입력 칸에 최근 후보 붙이기
+      attachRecent("split-id", "split");
+      attachRecent("del-id", "deletion");
     </script>
   </body>
 </html>

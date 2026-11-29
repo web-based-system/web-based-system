@@ -49,7 +49,7 @@
 | http://127.0.0.1:5000/experiments | 3 실험 · 결과 비교 (실험 실행, 학습 이력, Unlearning 결과, 여러 실험 B0~B3 비교, B0 등록) |
 | http://127.0.0.1:5000/api/docs | Swagger 문서. 모든 API를 화면 없이 직접 눌러 시험할 수 있습니다 |
 
-**순서는 `/` → `/improve` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID)와 모델 · 설정을 다음 화면에서 씁니다.
+**순서는 `/` → `/improve` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID)와 모델 · 설정을 다음 화면에서 씁니다. ID 칸을 누르면 최근에 쓰거나 만든 ID 후보가 나와서 눌러서 넣을 수 있습니다 (`GET /api/recent/{split|deletion|model|experiment}`).
 
 ---
 
@@ -115,12 +115,18 @@
 
 ## 4. 화면 `/experiments` — 실험 · 결과 비교 (Step 3 · 4)
 
-### ① 실험 실행 / 불러오기
+### ① 공개 Baseline(B0) 결과 등록
+
+| 누르는 것 | 실행되는 것 | 결과 |
+|---|---|---|
+| 이름, 데이터셋, 지표 등 + **B0 등록** | `POST /api/baselines/` | ⑦ 비교에 B0 행 추가 |
+
+### ② 실험 실행 / 불러오기
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
 | 분할 ID, 삭제 요청 ID + **모델 · 설정 불러오기** | `GET /api/models/?split_id=...`, `GET /api/ft-presets/` | Base 모델 목록(이 삭제 요청으로 학습한 B1/B2)과 Fine-tuning 설정 목록 |
-| Base 모델, Fine-tuning 설정, 시드, 실행 모드 + **실험 실행** | `POST /api/experiments/` (#9) → 1.5초마다 `GET /api/jobs/<id>` (#11) → 끝나면 `GET /api/experiments/<id>` (#10), `/history` (#14), `/metrics` (#13) | 진행 막대. Fine-tuning 설정을 골랐으면 이어서 Early · Late 에 `POST /api/unlearning {"method": "M2", "config": 설정}` (B3). 끝나면 아래 ②~④가 채워지고 ⑤ 여러 실험 비교에 이 실험이 더해집니다 |
+| Base 모델, Fine-tuning 설정, 시드, 실행 모드 + **실험 실행** | `POST /api/experiments/` (#9) → 1.5초마다 `GET /api/jobs/<id>` (#11) → 끝나면 `GET /api/experiments/<id>` (#10), `/history` (#14), `/metrics` (#13) | 진행 막대. Fine-tuning 설정을 골랐으면 이어서 Early · Late 에 `POST /api/unlearning {"method": "M2", "config": 설정}` (B3). 끝나면 아래 ③~⑤가 채워지고 ⑦ 여러 실험 비교에 이 실험이 더해집니다 |
 | 실험 ID + **ID로 불러오기** | `GET /api/experiments/<id>` + `/history` + `/metrics` | 예전에 끝난 실험 결과를 다시 봅니다 |
 
 입력값과 실행 모드:
@@ -130,7 +136,7 @@
 
 실험 안에서는 Early/Late/Reference 학습(각 200 Step), Step 0/40/100/160/200 체크포인트 저장, M1·M2·M3 실행, Prediction Gap·MIA 계산이 모두 실행됩니다.
 
-### ② 학습 이력 (Early / Late)
+### ③ 학습 이력 (Early / Late)
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -139,7 +145,7 @@
 | Early / Late 등 체크박스 | (API 없음) | 그래프에서 해당 학습 이력을 켜고 끕니다 |
 | Step 슬라이더 / Step 버튼(0·40·100·160·200) / 그래프 클릭 | (API 없음) | 그 Step의 값을 표시합니다 |
 
-### ③ Unlearning 결과 비교
+### ④ Unlearning 결과 비교
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -149,7 +155,7 @@
 | 비교표의 행 클릭 | (API 없음) | 그 조건의 클래스별 정확도를 보여줍니다 |
 | **비교표 CSV 저장** | (API 없음) | 비교표를 `<실험ID>_comparison.csv`로 내려받습니다 |
 
-### ④ 개별 이미지 예측 변화
+### ⑤ 개별 이미지 예측 변화
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -158,23 +164,17 @@
 
 ---
 
-### ⑤ 여러 실험 비교 (B0 ~ B3)
-
-| 누르는 것 | 실행되는 것 | 결과 |
-|---|---|---|
-| 실험 ID 여러 개(쉼표) + **비교 불러오기** | `GET /api/improvements/compare?experiment_ids=...` | B0~B3 정확도 · Gap · MIA 막대, 비교표(B1 대비 초록/빨강), 학습 시간 대비 성능 산점도 |
-
 ### ⑥ Fine-tuning 설정별 비교 (B3)
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
-| 실험 ID, 학습 시점, 저장한 설정(또는 직접 입력) + **M2 다시 실행** | `POST /api/unlearning {"method": "M2", "config": {...}}` → `GET /api/jobs/<id>` | 설정별 표와 Forget Gap · Test Accuracy 막대, ⑤ 비교도 다시 불러옴 |
+| 실험 ID, 학습 시점, 저장한 설정(또는 직접 입력) + **M2 다시 실행** | `POST /api/unlearning {"method": "M2", "config": {...}}` → `GET /api/jobs/<id>` | 설정별 표와 Forget Gap · Test Accuracy 막대, ⑦ 비교도 다시 불러옴 |
 
-### ⑦ 공개 Baseline(B0) 결과 등록
+### ⑦ 여러 실험 비교 (B0 ~ B3)
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
-| 이름, 데이터셋, 지표 등 + **B0 등록** | `POST /api/baselines/` | ⑤ 비교에 B0 행 추가 |
+| 실험 ID 여러 개(쉼표) + **비교 불러오기** | `GET /api/improvements/compare?experiment_ids=...` | B0~B3 정확도 · Gap · MIA 막대, 비교표(B1 대비 초록/빨강), 학습 시간 대비 성능 산점도 |
 
 ---
 
@@ -183,4 +183,4 @@
 1. 터미널: `python data_pipeline/load_dataset.py` (처음 한 번) → `python backend/app.py`
 2. `/` 화면: CIFAR-10 → 시드 21 → **분할 만들기** → S1 → 삭제 시드 21 → **삭제 요청 저장** → 삭제 요청 ID(`cifar10_seed21_S1`) 확인
 3. `/improve` 화면: 같은 분할 ID · 삭제 요청 ID → B1 기본으로 **학습 시작** (→ B2 개선 예시로 한 번 더) → ③에서 Fine-tuning 설정 하나 **설정 저장**
-4. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1` → **모델 · 설정 불러오기** → Base 모델(B1), Fine-tuning 설정, mock → **실험 실행** → ②~④ 그래프와 표, ⑤ B0~B3 비교 확인 (B2 모델로 한 번 더 실행하면 ⑤에 나란히 나옵니다)
+4. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1` → **모델 · 설정 불러오기** → Base 모델(B1), Fine-tuning 설정, mock → **실험 실행** → ③~⑤ 그래프와 표, ⑦ B0~B3 비교 확인 (B2 모델로 한 번 더 실행하면 ⑦에 나란히 나옵니다)
