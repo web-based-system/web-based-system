@@ -80,7 +80,7 @@ def new_page():
 ## Step 3 화면 (`/experiments`)
 
 명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당합니다.
-화면은 위에서 아래로 1~4 구역이고(5 구역은 Step 4에서 추가, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
+화면은 위에서 아래로 1~4 구역이고, 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
 여기서는 **"이걸 누르면 무엇이 나오고, 그게 무엇을 보여 주는지"** 순서로 설명합니다.
 
 ### ① 실험 실행 / 불러오기
@@ -125,9 +125,9 @@ def new_page():
 
 ---
 
-## Step 4 화면 (`/improve`) + `/experiments` 5 구역
+## Step 4 화면 (`/improve`)
 
-명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, Step 3 화면 맨 아래에 추가된 **5 구역 "여러 실험 함께 비교"** 두 곳입니다.
+명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)입니다. 여러 실험(B0~B3)을 함께 비교하는 것은 `/improve` ③에서 합니다.
 `/experiments` 위쪽의 **"Step 4 모델 개선 실험 →"** 링크로 들어갈 수 있습니다.
 
 먼저 모델 구분(태그)의 뜻입니다. 화면 곳곳에서 이 색으로 표시됩니다.
@@ -194,18 +194,6 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 |---|---|---|
 | 이름, 데이터셋, 시나리오, 학습 시점, 공개 코드 URL, commit hash, 지표(Forget/Retain/Test Acc, Gap (F), MIA AUC, Unlearning 초, 학습 초)를 넣고 **"B0 등록"** | "`b0_...` 를 B0 로 등록했습니다." ③ 비교에 회색 B0 행이 추가됨 | 팀원의 Starting Kit 결과를 학생 모델과 **따로 저장**하고, 같은 표·그림에서 비교 |
 
-### `/experiments` ⑤ 여러 실험 함께 비교 (Baseline · 개선 모델)
-
-Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지만, 고른 시점의 **M0~M3 모든 방법**을 한 번에 펼쳐 봅니다.
-
-| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
-|---|---|---|
-| **"지금 실험 추가"** | ①에서 불러온 실험 ID가 입력 칸에 덧붙음 | 실험을 하나씩 보면서 비교 목록 만들기 |
-| 실험 ID를 쉼표로 넣고 **"비교 불러오기"** | "실험 N개 · B0 N개" 문구, 막대 그래프, 표 | 여러 실험(예: B1 실험 vs B2 실험, CIFAR-10 vs SVHN)을 한 화면에서 비교 |
-| **"학습 시점"** (Early / Late) | 그 시점의 행만 보임 | 같은 시점끼리 비교 |
-| **"지표"** (Prediction Gap (Forget) ↓ / Forget Accuracy / Public Test Accuracy ↑ / MIA AUC / 실행 시간 ↓) | 행마다 막대 하나, 막대 색 = 모델 구분(B0 회색 · B1 주황 · B2 파랑 · B3 초록), 아래 글자 = 방법과 구분 | 고른 지표 하나로 모든 모델·방법을 줄 세워 비교 (↓는 낮을수록, ↑는 높을수록 좋음) |
-| (자동으로 보임) 표 | 모델 구분, 실험(mock 표시), 데이터셋·시나리오, 방법, Forget/Retain/Test Acc, Gap (F), MIA AUC, 시간 | 그래프 값의 원자료 |
-
 ### Step 4 코드 읽는 법 (`improve.html`의 `<script>`)
 
 | 화면 | 함수 | 부르는 API |
@@ -215,4 +203,3 @@ Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지
 | ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
 | ④ | `readFt()`, `runFineTuning()`, `drawFineTuning()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
 | ⑤ | `registerB0()` | `POST /api/baselines/` |
-| `/experiments` ⑤ | `loadMulti()`, `multiRows()`, `drawMulti()` (`experiments.html`) | `GET /api/improvements/compare?experiment_ids=...` |
