@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>모델 개선 실험</title>
+    <title>모델 · 설정</title>
     <style>
       :root {
         --bg: #f6f7f9;
@@ -304,15 +304,16 @@
   </head>
   <body>
     <header>
-      <h1>모델 개선 실험</h1>
+      <h1>모델 · 설정</h1>
       <p>
-        Step 4 · CNN 직접 학습(B1) → 학습 설정 개선(B2) → Fine-tuning 개선(B3)
-        → 공개 Baseline(B0)과 비교합니다. 설정은 Validation 결과로만
-        고르십시오 (Public Test 는 기록용).
+        Base 모델(B1 기본 CNN)을 학습하고, CNN 학습 설정을 바꿔(B2) 비교하고,
+        Fine-tuning(M2) 설정(B3 방식)을 저장합니다. 여기서 만든 모델과 설정으로
+        <a href="/experiments">실험 화면</a>에서 실험합니다. 설정은 Validation
+        결과로만 고르십시오 (Public Test 는 기록용).
       </p>
       <nav>
-        <a href="/">← Step 1 데이터 및 삭제 요청</a>
-        <a href="/experiments">Step 3 학습 이력 · 결과 비교</a>
+        <a href="/">← 1 데이터 및 삭제 요청</a>
+        <a href="/experiments">3 실험 · 결과 비교 →</a>
         <a href="/api/docs" target="_blank">API 문서</a>
       </nav>
     </header>
@@ -320,7 +321,7 @@
     <main>
       <!-- 1. 학습 설정 -->
       <section>
-        <h2><span class="step">1</span>CNN 학습 설정과 실행</h2>
+        <h2><span class="step">1</span>Base 모델 · CNN 학습 설정 (B1 / B2)</h2>
         <div class="row">
           <label
             >분할 ID
@@ -462,125 +463,16 @@
         <div class="legend" id="curve-legend"></div>
       </section>
 
-      <!-- 3. B0~B3 비교 -->
+      <!-- 3. Fine-tuning 설정 (B3 방식) -->
       <section>
-        <h2><span class="step">3</span>B0 ~ B3 모델 비교</h2>
+        <h2><span class="step">3</span>Fine-tuning 설정 저장 (B3 방식)</h2>
+        <p class="note" style="margin-top: 0">
+          M2(Retain Fine-tuning)를 어떻게 할지 정해 이름을 붙여 저장합니다. 저장한 설정은
+          <a href="/experiments">실험 화면</a>에서 골라 M2 를 다시 실행하고, 명세서 7장 기본값(50 Step,
+          lr 0.0001, 전체 층, 무작위 Retain)과 다르면 결과가 B3 로 표시됩니다.
+        </p>
         <div class="row">
-          <label
-            >실험 ID (쉼표로 여러 개)
-            <input id="cmp-ids" class="wide" type="text" list="recent-exps" placeholder="exp_... , exp_..."
-          /></label>
-          <datalist id="recent-exps"></datalist>
-          <button id="btn-compare">비교 불러오기</button>
-        </div>
-        <div class="row" style="margin-top: 10px; gap: 18px">
-          <label
-            >학습 시점
-            <select id="cmp-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label
-            >방법 (B1·B2 행)
-            <select id="cmp-method">
-              <option value="M2" selected>M2 Retain Fine-tuning</option>
-              <option value="M0">M0 Original</option>
-              <option value="M1">M1 Memory Deletion</option>
-              <option value="M3">M3 Rollback + Replay</option>
-            </select>
-          </label>
-          <label
-            >Gap · 비용 기준 집합
-            <select id="cmp-subset">
-              <option value="forget">Forget</option>
-              <option value="retain">Retain</option>
-              <option value="test">Public Test</option>
-            </select>
-          </label>
-          <label
-            >예측 기준
-            <select id="cmp-basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
-            </select>
-          </label>
-        </div>
-        <div id="msg-compare" class="msg"></div>
-        <div id="cmp-body" class="hidden">
-          <h3>Accuracy · Prediction Gap · MIA AUC</h3>
-          <div class="chart" id="cmp-bars"></div>
-          <div class="legend">
-            <span><i style="background: var(--forget)"></i>Forget Acc</span>
-            <span><i style="background: var(--retain)"></i>Retain Acc</span>
-            <span><i style="background: var(--test)"></i>Public Test Acc</span>
-            <span>◆ Prediction Gap · ● MIA AUC (오른쪽 값)</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>구분</th>
-                  <th>실험 / 결과</th>
-                  <th>방법 · 설정</th>
-                  <th class="num">Forget Acc</th>
-                  <th class="num">Retain Acc</th>
-                  <th class="num">Test Acc</th>
-                  <th class="num">Gap</th>
-                  <th class="num">MIA AUC</th>
-                  <th class="num">Unlearning 시간</th>
-                  <th class="num">Grad Update</th>
-                  <th class="num">CNN 학습 시간</th>
-                </tr>
-              </thead>
-              <tbody id="cmp-table"></tbody>
-            </table>
-          </div>
-          <p class="note">
-            개선된 지표(초록)와 악화된 지표(빨강)는 B1 같은 학습 시점·방법 행과 비교한
-            것입니다. 개선·악화 결과를 모두 보고하십시오.
-          </p>
-
-          <!-- 4. 학습 시간 대비 성능 -->
-          <h3>학습 시간 대비 성능</h3>
-          <div class="row">
-            <label
-              >x 축
-              <select id="sc-x">
-                <option value="train">CNN 학습 시간 (초)</option>
-                <option value="unlearn">Unlearning 시간 (초)</option>
-                <option value="updates">Gradient Update 수</option>
-              </select>
-            </label>
-            <label
-              >y 축
-              <select id="sc-y">
-                <option value="test_acc">Public Test Accuracy</option>
-                <option value="gap">Prediction Gap (기준 집합)</option>
-                <option value="mia">MIA AUC</option>
-              </select>
-            </label>
-          </div>
-          <div class="chart" id="scatter"></div>
-          <div class="legend" id="tag-legend"></div>
-        </div>
-      </section>
-
-      <!-- 5. Fine-tuning 설정별 비교 -->
-      <section>
-        <h2><span class="step">4</span>Fine-tuning 설정별 비교 (B3)</h2>
-        <div class="row">
-          <label
-            >실험 ID
-            <input id="ft-exp" type="text" list="recent-exps" placeholder="exp_..."
-          /></label>
-          <label
-            >학습 시점
-            <select id="ft-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
+          <label>이름 <input id="ft-name" type="text" placeholder="예: lr 0.0005 · 분류기만" /></label>
           <label>Step 수 <input id="ft-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
           <label>학습률 <input id="ft-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
           <label
@@ -602,10 +494,7 @@
           <label class="check"><input id="ft-es" type="checkbox" />조기 종료 (Validation)</label>
           <label>확인 간격 <input id="ft-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
           <label>참는 횟수 <input id="ft-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
-          <button id="btn-ft">M2 다시 실행</button>
-        </div>
-        <div id="ft-job" class="hidden">
-          <div class="progress"><div id="ft-job-bar"></div></div>
+          <button id="btn-ft-save">설정 저장</button>
         </div>
         <div id="msg-ft" class="msg"></div>
         <div class="table-wrap">
@@ -613,74 +502,15 @@
             <thead>
               <tr>
                 <th>구분</th>
-                <th>실행</th>
+                <th>이름</th>
+                <th>설정 ID</th>
                 <th>설정</th>
-                <th class="num">Forget Acc</th>
-                <th class="num">Test Acc</th>
-                <th class="num">Gap (F)</th>
-                <th class="num">MIA AUC</th>
-                <th class="num">Step (계획)</th>
-                <th class="num">시간 (초)</th>
-                <th>조기 종료</th>
+                <th>저장 시각</th>
               </tr>
             </thead>
             <tbody id="ft-table"></tbody>
           </table>
         </div>
-        <h3>설정별 Forget Gap · Public Test Accuracy</h3>
-        <div class="chart" id="ft-chart"></div>
-        <div class="legend">
-          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget) ↓ 좋음</span>
-          <span><i style="background: var(--test)"></i>Public Test Accuracy ↑ 좋음</span>
-        </div>
-      </section>
-
-      <!-- 6. B0 등록 -->
-      <section>
-        <h2><span class="step">5</span>공개 Baseline(B0) 결과 등록</h2>
-        <p class="note" style="margin-top: 0">
-          팀원이 NeurIPS Starting Kit 로 얻은 결과를 넣으면 위 비교에 B0 로 나옵니다.
-          학생이 직접 학습한 모델과 따로 저장됩니다.
-        </p>
-        <div class="row">
-          <label>이름 <input id="b0-name" type="text" placeholder="Starting Kit baseline" /></label>
-          <label
-            >데이터셋
-            <select id="b0-dataset">
-              <option value="cifar10">CIFAR-10</option>
-              <option value="svhn">SVHN</option>
-            </select>
-          </label>
-          <label
-            >시나리오
-            <select id="b0-scenario">
-              <option value="">–</option>
-              <option value="S1">S1</option>
-              <option value="S2">S2</option>
-            </select>
-          </label>
-          <label
-            >학습 시점
-            <select id="b0-history">
-              <option value="">–</option>
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label>공개 코드 URL <input id="b0-url" type="text" /></label>
-          <label>commit hash <input id="b0-commit" type="text" /></label>
-        </div>
-        <div class="row" style="margin-top: 10px">
-          <label>Forget Acc <input id="b0-acc-forget" class="short" type="number" step="0.001" /></label>
-          <label>Retain Acc <input id="b0-acc-retain" class="short" type="number" step="0.001" /></label>
-          <label>Test Acc <input id="b0-acc-test" class="short" type="number" step="0.001" /></label>
-          <label>Gap (F) <input id="b0-gap-forget" class="short" type="number" step="0.001" /></label>
-          <label>MIA AUC <input id="b0-mia" class="short" type="number" step="0.001" /></label>
-          <label>Unlearning 초 <input id="b0-seconds" class="short" type="number" step="0.1" /></label>
-          <label>학습 초 <input id="b0-train-seconds" class="short" type="number" step="0.1" /></label>
-          <button id="btn-b0">B0 등록</button>
-        </div>
-        <div id="msg-b0" class="msg"></div>
       </section>
     </main>
 
@@ -711,7 +541,6 @@
       let models = []; // GET /api/models/
       const modelDetail = {}; // model_id → GET /api/models/{id}
       const shownModels = new Set();
-      let compare = null; // GET /api/improvements/compare
 
       const $ = (id) => document.getElementById(id);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -773,20 +602,6 @@
 
       const tagCell = (tag) =>
         `<span class="tag model" style="background:${(TAGS[tag] || {}).color || "#888"}">${tag || "?"}</span>`;
-
-      function remember(key, id) {
-        try {
-          const list = JSON.parse(localStorage.getItem(key) || "[]");
-          localStorage.setItem(key, JSON.stringify([id, ...list.filter((x) => x !== id)].slice(0, 10)));
-        } catch (e) {}
-      }
-      function recall(key) {
-        try {
-          return JSON.parse(localStorage.getItem(key) || "[]");
-        } catch (e) {
-          return [];
-        }
-      }
 
       // ------------------------------------------------------------------ SVG 도우미
       const scale = (d0, d1, r0, r1) => (v) =>
@@ -998,182 +813,9 @@
             .join("") + `<span>★ 가장 좋았던 Validation 에폭</span>`;
       }
 
-      // ------------------------------------------------------------------ 3. B0~B3 비교
-      const cnnOnly = () => $("cmp-basis").value === "cnn";
-      const accOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : (r.accuracy || {})[sub]);
-      const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : (r.gap || {})[sub]);
-      const aucOf = (r) => (cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
+      // ------------------------------------------------------------------ 3. Fine-tuning 설정 저장
+      let presets = []; // GET /api/ft-presets/
 
-      async function loadCompare() {
-        const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.length) throw new Error("실험 ID 를 하나 이상 넣으십시오.");
-        setMsg("msg-compare", "불러오는 중…");
-        compare = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`);
-        ids.forEach((id) => remember("step3-exps", id));
-        showRecent();
-        const notDone = compare.experiments.filter((e) => e.status !== "succeeded");
-        setMsg(
-          "msg-compare",
-          `실험 ${compare.experiments.length}개 · B0 ${compare.baselines.length}개` +
-            (notDone.length ? ` · 결과 없음: ${notDone.map((e) => `${short(e.experiment_id)}(${e.status})`).join(", ")}` : "") +
-            (compare.experiments.some((e) => e.run_mode === "mock") ? " · mock 결과는 정식 결과에 섞지 마십시오" : ""),
-          notDone.length > 0,
-        );
-        $("cmp-body").classList.remove("hidden");
-        if (!$("ft-exp").value) {
-          const first = compare.experiments.find((e) => e.status === "succeeded");
-          if (first) $("ft-exp").value = first.experiment_id;
-        }
-        drawCompareAll();
-        drawFineTuning();
-      }
-
-      // 비교할 행: B0 + (B1/B2 실험의 고른 방법 행) + (B3 = 개선 Fine-tuning 으로 다시 실행한 M2 행)
-      function compareRows() {
-        if (!compare) return [];
-        const hist = $("cmp-history").value;
-        const method = $("cmp-method").value;
-        const rows = [];
-        for (const b of compare.baselines) {
-          if (b.history && b.history !== hist) continue;
-          rows.push({
-            tag: "B0", label: b.name, sub: `${b.dataset_id}${b.scenario ? " · " + b.scenario : ""}${b.commit_hash ? " · " + b.commit_hash.slice(0, 7) : ""}`,
-            accuracy: b.metrics.accuracy, gap: b.metrics.gap || {}, mia: { auc: b.metrics.mia_auc },
-            cnn: null, cost: b.cost || {}, train_seconds: b.training_seconds, isB0: true,
-          });
-        }
-        for (const e of compare.experiments) {
-          for (const r of e.rows || []) {
-            if (r.history !== hist) continue;
-            const isB3 = r.model_tag === "B3";
-            if (!isB3 && (r.method !== method || r.run_id)) continue;
-            rows.push({
-              ...r,
-              tag: r.model_tag,
-              label: `${short(e.experiment_id)} · ${e.dataset_id} ${e.scenario || ""}`,
-              sub: isB3 ? `M2 · ${ftSummary(r.config)}` : `${r.method}${e.run_mode === "mock" ? " · mock" : ""}`,
-              train_seconds: e.base_model ? e.base_model.training_seconds : null,
-              exp: e,
-            });
-          }
-        }
-        return rows;
-      }
-
-      function ftSummary(cfg) {
-        if (!cfg) return "기본";
-        const parts = [`${cfg.ft_steps ?? 50} step`, `lr ${cfg.ft_lr ?? 0.0001}`];
-        if (cfg.ft_layers && cfg.ft_layers !== "all") parts.push(`층 ${cfg.ft_layers}`);
-        if (cfg.ft_retain && cfg.ft_retain !== "random") parts.push(`retain ${cfg.ft_retain}`);
-        if (cfg.ft_early_stopping) parts.push(`조기종료 ${cfg.ft_early_stopping.check_every}/${cfg.ft_early_stopping.patience}`);
-        return parts.join(" · ");
-      }
-
-      function drawCompareAll() {
-        const rows = compareRows();
-        drawCompareBars(rows);
-        drawCompareTable(rows);
-        drawScatter(rows);
-      }
-
-      // Grouped Bar Chart: 행마다 Forget/Retain/Test 정확도 막대 + Gap(◆) · MIA AUC(●)
-      function drawCompareBars(rows) {
-        const sub = $("cmp-subset").value;
-        const W = 900, H = 280, L = 46, R = 46, T = 12, B = 46;
-        const y = scale(0, 1, H - B, T);
-        const gw = (W - L - R) / Math.max(rows.length, 1);
-        const bw = Math.min(20, (gw - 18) / 3);
-        let s = svgOpen(W, H);
-        s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
-        for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${y(t) + 4}">${t}</text>`;
-        rows.forEach((r, i) => {
-          const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
-          ["forget", "retain", "test"].forEach((k, j) => {
-            const v = accOf(r, k);
-            if (v == null) return;
-            s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${k})"><title>${r.tag} ${esc(r.label)} · ${k} ${pct(v)}</title></rect>`;
-          });
-          const cx = L + i * gw + gw / 2;
-          const g = gapOf(r, sub);
-          if (g != null)
-            s += `<rect x="${cx - 5}" y="${y(g) - 5}" width="10" height="10" transform="rotate(45 ${cx} ${y(g)})" fill="var(--text)"><title>Gap (${sub}) ${num(g)}</title></rect>`;
-          const a = aucOf(r);
-          if (a != null)
-            s += `<circle cx="${cx + 12}" cy="${y(a)}" r="4.5" fill="#fff" stroke="var(--text)" stroke-width="2"><title>MIA AUC ${num(a)}</title></circle>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.tag] || {}).color};font-weight:700">${r.tag}</text>`;
-          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${esc(r.isB0 ? r.label.slice(0, 14) : short((r.exp || {}).experiment_id))}</text>`;
-        });
-        $("cmp-bars").innerHTML = s + "</svg>";
-      }
-
-      // 표에 나온 첫 B1 행과 비교해 좋아졌으면 초록(ok), 나빠졌으면 빨강(bad)
-      function delta(cur, ref, higherBetter) {
-        if (cur == null || ref == null || Math.abs(cur - ref) < 1e-9) return "";
-        return (cur > ref) === higherBetter ? "ok" : "bad";
-      }
-
-      function drawCompareTable(rows) {
-        const sub = $("cmp-subset").value;
-        const b1 = rows.find((x) => x.tag === "B1");
-        $("cmp-table").innerHTML = rows
-          .map((r) => {
-            const ref = r === b1 ? null : b1;
-            const cls = (cur, refv, hb) => (ref ? delta(cur, refv, hb) : "");
-            const fa = accOf(r, "forget"), ra = accOf(r, "retain"), ta = accOf(r, "test");
-            const g = gapOf(r, sub), a = aucOf(r);
-            return (
-              `<tr><td>${tagCell(r.tag)}</td><td>${esc(r.label)}</td><td style="white-space:normal;max-width:260px">${esc(r.sub)}</td>` +
-              `<td class="num">${pct(fa)}</td>` +
-              `<td class="num ${cls(ra, ref && accOf(ref, "retain"), true)}">${pct(ra)}</td>` +
-              `<td class="num ${cls(ta, ref && accOf(ref, "test"), true)}">${pct(ta)}</td>` +
-              `<td class="num ${cls(g, ref && gapOf(ref, sub), false)}">${num(g)}</td>` +
-              `<td class="num ${cls(a == null ? null : Math.abs(a - 0.5), ref && aucOf(ref) != null ? Math.abs(aucOf(ref) - 0.5) : null, false)}">${num(a)}</td>` +
-              `<td class="num ${cls(r.cost && r.cost.seconds, ref && ref.cost && ref.cost.seconds, false)}">${r.cost && r.cost.seconds != null ? num(r.cost.seconds, 1) : "–"}</td>` +
-              `<td class="num">${fmt(r.cost && r.cost.gradient_updates)}</td>` +
-              `<td class="num">${r.train_seconds == null ? "–" : num(r.train_seconds, 1) + "초"}</td></tr>`
-            );
-          })
-          .join("");
-      }
-
-      // Scatter Plot: x = 학습/Unlearning 시간, y = 성능. 모델 구분별 색.
-      function drawScatter(rows) {
-        const sub = $("cmp-subset").value;
-        const xk = $("sc-x").value, yk = $("sc-y").value;
-        const xOf = (r) =>
-          xk === "train" ? r.train_seconds : xk === "unlearn" ? r.cost && r.cost.seconds : r.cost && r.cost.gradient_updates;
-        const yOf = (r) => (yk === "test_acc" ? accOf(r, "test") : yk === "gap" ? gapOf(r, sub) : aucOf(r));
-        const pts = rows.filter((r) => xOf(r) != null && yOf(r) != null);
-        const W = 900, H = 300, L = 56, R = 20, T = 14, B = 40;
-        const xhi = Math.max(...pts.map(xOf), 1) * 1.1;
-        const ys = pts.map(yOf);
-        const isAcc = yk === "test_acc";
-        const ylo = isAcc ? Math.max(0, Math.floor(Math.min(...ys, 1) * 10) / 10) : 0;
-        const yhi = isAcc ? Math.min(1, Math.ceil(Math.max(...ys, 0) * 10) / 10 || 1) : Math.max(...ys, 0.01) * 1.15;
-        const x = scale(0, xhi, L, W - R);
-        const y = scale(ylo, yhi > ylo ? yhi : ylo + 0.1, H - B, T);
-        const xLabel = $("sc-x").selectedOptions[0].textContent;
-        const yLabel = $("sc-y").selectedOptions[0].textContent;
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(ylo, yhi > ylo ? yhi : ylo + 0.1, 4), y, L, W - R, isAcc ? (t) => Math.round(t * 100) + "%" : (t) => t);
-        for (const t of niceTicks(0, xhi, 5)) s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${fmt(t)}</text>`;
-        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
-        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${xLabel}</text>`;
-        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yLabel}${yk === "test_acc" ? " ↑" : " ↓"} 좋음</text>`;
-        for (const r of pts) {
-          const c = (TAGS[r.tag] || {}).color || "#888";
-          s += `<circle cx="${x(xOf(r))}" cy="${y(yOf(r))}" r="7" fill="${c}" fill-opacity="0.85"><title>${r.tag} ${esc(r.label)} · ${esc(r.sub)} · x ${fmt(xOf(r))} · y ${num(yOf(r))}</title></circle>`;
-          s += `<text x="${x(xOf(r)) + 10}" y="${y(yOf(r)) - 8}" style="fill:var(--text)">${r.tag}</text>`;
-        }
-        if (!pts.length)
-          s += `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle">이 축으로 그릴 값이 없습니다 (Step 4 이전 모델은 학습 시간이 없습니다)</text>`;
-        $("scatter").innerHTML = s + "</svg>";
-        $("tag-legend").innerHTML = Object.entries(TAGS)
-          .map(([, v]) => `<span><i style="background:${v.color}"></i>${v.name}</span>`)
-          .join("");
-      }
-
-      // ------------------------------------------------------------------ 4. Fine-tuning 설정별 비교
       function readFt() {
         const cfg = {
           ft_steps: Number($("ft-steps").value),
@@ -1189,127 +831,55 @@
         return cfg;
       }
 
-      async function runFineTuning() {
-        const exp = $("ft-exp").value.trim();
-        if (!exp) throw new Error("실험 ID 를 넣으십시오.");
-        const body = { experiment_id: exp, history: $("ft-history").value, method: "M2", config: readFt() };
-        setMsg("msg-ft", "M2 를 다시 실행하는 중…");
-        const r = await api("POST", "/api/unlearning", body);
-        await waitForJob(r.job_id, "ft-job-bar", "ft-job", "msg-ft");
-        const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.includes(exp)) $("cmp-ids").value = [...ids, exp].join(", ");
-        $("cmp-history").value = body.history;
-        await loadCompare();
-        setMsg("msg-ft", `${r.unlearning_id} 완료 · 아래 표에 추가되었습니다.`);
+      function ftSummary(cfg) {
+        if (!cfg) return "기본";
+        const parts = [`${cfg.ft_steps ?? 50} step`, `lr ${cfg.ft_lr ?? 0.0001}`];
+        if (cfg.ft_layers && cfg.ft_layers !== "all") parts.push(`층 ${cfg.ft_layers}`);
+        if (cfg.ft_retain && cfg.ft_retain !== "random") parts.push(`retain ${cfg.ft_retain}`);
+        if (cfg.ft_early_stopping) parts.push(`조기종료 ${cfg.ft_early_stopping.check_every}/${cfg.ft_early_stopping.patience}`);
+        return parts.join(" · ");
       }
 
-      function ftRows() {
-        if (!compare) return [];
-        const exp = compare.experiments.find((e) => e.experiment_id === $("ft-exp").value.trim());
-        if (!exp) return [];
-        const hist = $("ft-history").value;
-        return (exp.rows || []).filter((r) => r.history === hist && (r.method === "M2" || r.method === "M0"));
+      async function savePreset() {
+        const config = readFt();
+        const name = $("ft-name").value.trim() || ftSummary(config);
+        const p = await api("POST", "/api/ft-presets/", { name, config });
+        await loadPresets();
+        setMsg("msg-ft", `${p.preset_id} 로 저장했습니다.` + (p.improved ? " (기본과 다름 → B3)" : " (기본 M2 와 같음)"));
       }
 
-      function drawFineTuning() {
-        const rows = ftRows();
-        if (!rows.length) {
-          $("ft-table").innerHTML = `<tr><td colspan="10" class="note">위 3번에서 이 실험을 불러오면 M2 설정별 결과가 나옵니다.</td></tr>`;
-          $("ft-chart").innerHTML = "";
-          return;
-        }
-        $("ft-table").innerHTML = rows
-          .map((r) => {
-            const c = r.cost || {};
-            return (
-              `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>` +
-              `<td style="white-space:normal;max-width:260px">${r.method === "M0" ? "Unlearning 전" : esc(ftSummary(r.config || {}))}</td>` +
-              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
-              `<td class="num">${num(gapOf(r, "forget"))}</td><td class="num">${num(aucOf(r))}</td>` +
-              `<td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>` +
-              `<td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>` +
-              `<td>${c.stopped_early ? `<span class="tag">Step ${c.best_step} 로 되돌림 · Val ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 · 최고 Step ${c.best_step}</span>` : "–"}</td></tr>`
-            );
-          })
-          .join("");
-        // Bar Chart: 설정별 Forget Gap (왼쪽 축) 과 Public Test Accuracy (오른쪽 축)
-        const W = 900, H = 240, L = 46, R = 46, T = 12, B = 40;
-        const gmax = Math.max(...rows.map((r) => gapOf(r, "forget") || 0), 0.01) * 1.15;
-        const yg = scale(0, gmax, H - B, T);
-        const ya = scale(0, 1, H - B, T);
-        const gw = (W - L - R) / rows.length;
-        const bw = Math.min(26, (gw - 12) / 2);
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(0, gmax, 4), yg, L, W - R, (t) => t);
-        for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${ya(t) + 4}">${t * 100}%</text>`;
-        rows.forEach((r, i) => {
-          const cx = L + i * gw + gw / 2;
-          const g = gapOf(r, "forget"), a = accOf(r, "test");
-          if (g != null) s += `<rect x="${cx - bw}" y="${yg(g)}" width="${bw - 2}" height="${H - B - yg(g)}" fill="var(--forget)"><title>Gap ${num(g)}</title></rect>`;
-          if (a != null) s += `<rect x="${cx}" y="${ya(a)}" width="${bw - 2}" height="${H - B - ya(a)}" fill="var(--test)"><title>Test ${pct(a)}</title></rect>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color};font-weight:700">${r.model_tag} ${r.method}</text>`;
-          s += `<text x="${cx}" y="${H - B + 29}" text-anchor="middle">${r.run_id ? short(r.run_id).slice(4) : "기본"}</text>`;
-        });
-        $("ft-chart").innerHTML = s + "</svg>";
-      }
-
-      // ------------------------------------------------------------------ 5. B0 등록
-      async function registerB0() {
-        const val = (id) => ($(id).value === "" ? null : Number($(id).value));
-        const body = {
-          name: $("b0-name").value.trim(),
-          dataset_id: $("b0-dataset").value,
-          metrics: {
-            accuracy: { forget: val("b0-acc-forget"), retain: val("b0-acc-retain"), test: val("b0-acc-test") },
-            gap: { forget: val("b0-gap-forget") },
-            mia_auc: val("b0-mia"),
-          },
-        };
-        if (!body.name) throw new Error("이름을 넣으십시오.");
-        for (const [k, id] of [["scenario", "b0-scenario"], ["history", "b0-history"], ["source_url", "b0-url"], ["commit_hash", "b0-commit"]])
-          if ($(id).value.trim()) body[k] = $(id).value.trim();
-        if (val("b0-seconds") != null) body.cost = { seconds: val("b0-seconds") };
-        if (val("b0-train-seconds") != null) body.training_seconds = val("b0-train-seconds");
-        const b = await api("POST", "/api/baselines/", body);
-        setMsg("msg-b0", `${b.baseline_id} 를 B0 로 등록했습니다.`);
-        if (compare) await loadCompare();
+      async function loadPresets() {
+        presets = await api("GET", "/api/ft-presets/");
+        $("ft-table").innerHTML = presets.length
+          ? presets
+              .map(
+                (p) =>
+                  `<tr><td>${p.improved ? tagCell("B3") : '<span class="tag">기본</span>'}</td><td>${esc(p.name)}</td>` +
+                  `<td title="${p.preset_id}">${short(p.preset_id)}</td><td>${esc(ftSummary(p.config))}</td>` +
+                  `<td>${p.created_at ? new Date(p.created_at).toLocaleString("ko-KR") : "–"}</td></tr>`,
+              )
+              .join("")
+          : `<tr><td colspan="5" class="note">저장한 설정이 없습니다.</td></tr>`;
       }
 
       // ------------------------------------------------------------------ 연결
-      function showRecent() {
-        $("recent-exps").innerHTML = recall("step3-exps").map((id) => `<option value="${id}">`).join("");
-      }
-
       $("preset").addEventListener("change", () => fillForm(PRESETS[$("preset").value]));
       document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
       $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
       $("btn-models").addEventListener("click", (e) => run(e.target, "msg-models", loadModels));
       $("curve-metric").addEventListener("change", drawCurve);
-      $("btn-compare").addEventListener("click", (e) => run(e.target, "msg-compare", loadCompare));
-      for (const id of ["cmp-history", "cmp-method", "cmp-subset", "cmp-basis", "sc-x", "sc-y"])
-        $(id).addEventListener("change", () => {
-          drawCompareAll();
-          drawFineTuning();
-        });
-      for (const id of ["ft-exp", "ft-history"]) $(id).addEventListener("change", drawFineTuning);
-      $("btn-ft").addEventListener("click", (e) => run(e.target, "msg-ft", runFineTuning));
-      $("btn-b0").addEventListener("click", (e) => run(e.target, "msg-b0", registerB0));
+      $("btn-ft-save").addEventListener("click", (e) => run(e.target, "msg-ft", savePreset));
 
       fillForm(PRESETS.B1);
-      showRecent();
-      drawFineTuning();
+      loadPresets().catch((e) => setMsg("msg-ft", e.message, true));
       try {
         $("split-id").value = localStorage.getItem("step4-split") || "";
         $("del-id").value = localStorage.getItem("step4-del") || "";
       } catch (e) {}
-      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 로 열면 바로 불러옵니다.
+      // /improve?split_id=...&deletion_request_id=... 로 열면 바로 불러옵니다.
       const params = new URLSearchParams(location.search);
       if (params.get("split_id")) $("split-id").value = params.get("split_id");
       if (params.get("deletion_request_id")) $("del-id").value = params.get("deletion_request_id");
-      if (params.get("experiment_ids")) {
-        $("cmp-ids").value = params.get("experiment_ids");
-        run($("btn-compare"), "msg-compare", loadCompare);
-      }
       if ($("split-id").value) run($("btn-models"), "msg-models", loadModels);
     </script>
   </body>

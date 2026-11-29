@@ -2236,6 +2236,11 @@ import step4_api  # noqa: E402
 
 step4_api.register(sys.modules[__name__])
 
+# Fine-tuning 설정 저장 API (/api/ft-presets) 는 ft_presets_api.py 에 있습니다.
+import ft_presets_api  # noqa: E402
+
+ft_presets_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
