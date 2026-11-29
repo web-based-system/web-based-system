@@ -1278,27 +1278,41 @@
 
       // 모델 · 설정 화면에서 만든 모델(이 분할 · 삭제 요청)과 Fine-tuning 설정을 목록에 채웁니다.
       const choices = { models: [], presets: [] };
+      // 학습한 모델을 모두 보여 줍니다. 지금 분할 · 삭제 요청으로 학습한 것이 맨 위.
+      // 다른 분할 · 삭제 요청의 모델을 고르면 위 두 칸을 그 모델의 값으로 바꿉니다
+      // (실험은 Base 모델을 학습한 삭제 요청으로만 돌릴 수 있습니다: Memory Bank 와 Episode 가 같아야 함).
+      // 쓸 수 없는 모델(학습 중 · 실패 · 삭제 요청 없이 Train 전체로 학습해 Memory Bank 없음)은 이유와 함께 회색으로.
       async function loadChoices() {
         const split = $("split-id").value.trim();
         const del = $("del-id").value.trim();
-        if (!split || !del) throw new Error("분할 ID 와 삭제 요청 ID 를 먼저 넣으십시오.");
         const [m, p] = await Promise.all([
-          api("GET", `/api/models/?split_id=${encodeURIComponent(split)}`),
+          api("GET", "/api/models/?limit=200"),
           api("GET", "/api/ft-presets/"),
         ]);
-        choices.models = m.data.items.filter(
-          (x) => x.status === "succeeded" && x.deletion_request_id === del,
-        );
-        choices.presets = p.data;
         const pctv = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
+        const why = (x) =>
+          x.status !== "succeeded"
+            ? x.status === "failed" ? "학습 실패" : `학습 중 (${x.status})`
+            : !x.deletion_request_id ? "삭제 요청 없이 Train 전체로 학습 → Memory Bank 없음" : "";
+        const all = m.data.items;
+        choices.models = all;
+        choices.presets = p.data;
+        const same = all.filter((x) => x.split_id === split && x.deletion_request_id === del);
+        const other = all.filter((x) => !same.includes(x));
+        const opt = (x, note) => {
+          const reason = why(x);
+          const text =
+            `${x.model_tag} · ${x.model_id.slice(0, 12)} · Val ${pctv(x.val_accuracy)}` +
+            (note ? ` · ${x.split_id} / ${x.deletion_request_id || "–"}` : "") +
+            (reason ? ` — 사용 불가: ${reason}` : "");
+          return `<option value="${x.model_id}" ${reason ? "disabled" : ""}>${text.replace(/</g, "&lt;")}</option>`;
+        };
         $("model-id").innerHTML =
           `<option value="">새로 학습 (B1 기본)</option>` +
-          choices.models
-            .map(
-              (x) =>
-                `<option value="${x.model_id}">${x.model_tag} · ${x.model_id.slice(0, 12)} · Val ${pctv(x.val_accuracy)}</option>`,
-            )
-            .join("");
+          (same.length ? `<optgroup label="지금 분할 · 삭제 요청의 모델">${same.map((x) => opt(x, false)).join("")}</optgroup>` : "") +
+          (other.length
+            ? `<optgroup label="다른 분할 · 삭제 요청의 모델 (고르면 위 두 칸이 바뀝니다)">${other.map((x) => opt(x, true)).join("")}</optgroup>`
+            : "");
         $("run-preset").innerHTML =
           `<option value="">기본 M2 만</option>` +
           choices.presets
@@ -1307,11 +1321,24 @@
                 `<option value="${x.preset_id}">${x.name.replace(/</g, "&lt;")}${x.improved ? " (B3)" : ""}</option>`,
             )
             .join("");
+        const usable = all.filter((x) => !why(x));
         setMsg(
           "msg-exp",
-          `모델 ${choices.models.length}개 · Fine-tuning 설정 ${choices.presets.length}개를 불러왔습니다.` +
-            (choices.models.length ? "" : " 모델이 없으면 모델 · 설정 화면에서 먼저 학습하거나, 새로 학습으로 실행하십시오."),
+          `모델 ${all.length}개 (쓸 수 있는 것 ${usable.length}개, 지금 분할 · 삭제 요청의 것 ${same.filter((x) => !why(x)).length}개) · ` +
+            `Fine-tuning 설정 ${choices.presets.length}개를 불러왔습니다.` +
+            (all.length ? "" : " 학습한 모델이 없습니다. 모델 · 설정 화면에서 먼저 학습하거나, 새로 학습으로 실행하십시오."),
         );
+      }
+
+      // 다른 분할 · 삭제 요청의 모델을 고르면 그 모델의 분할 · 삭제 요청으로 맞춥니다.
+      function onModelPicked() {
+        const x = choices.models.find((m) => m.model_id === $("model-id").value);
+        if (!x) return;
+        if (x.split_id !== $("split-id").value.trim() || x.deletion_request_id !== $("del-id").value.trim()) {
+          $("split-id").value = x.split_id;
+          $("del-id").value = x.deletion_request_id;
+          setMsg("msg-exp", `이 모델에 맞춰 분할 ID 를 ${x.split_id}, 삭제 요청 ID 를 ${x.deletion_request_id} 로 바꿨습니다.`);
+        }
       }
 
       // 작업이 끝날 때까지 /api/jobs/{id} 를 1.5초마다 확인합니다.
@@ -1965,6 +1992,7 @@
       $("btn-choices").addEventListener("click", (e) =>
         run(e.target, "msg-exp", loadChoices),
       );
+      $("model-id").addEventListener("change", onModelPicked);
       $("btn-load").addEventListener("click", (e) =>
         run(e.target, "msg-exp", () => loadExperiment($("exp-id").value)),
       );
@@ -2009,8 +2037,7 @@
         if (params.get(k)) $(el).value = params.get(k);
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
-      else if ($("split-id").value && $("del-id").value)
-        run($("btn-choices"), "msg-exp", loadChoices);
+      else run($("btn-choices"), "msg-exp", loadChoices);
       window.rememberExperiment = rememberExperiment;
       // ID 입력 칸에 최근 후보 붙이기
       attachRecent("split-id", "split");

@@ -125,7 +125,7 @@
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
-| 분할 ID, 삭제 요청 ID + **모델 · 설정 불러오기** | `GET /api/models/?split_id=...`, `GET /api/ft-presets/` | Base 모델 목록(이 삭제 요청으로 학습한 B1/B2)과 Fine-tuning 설정 목록 |
+| **모델 · 설정 불러오기** (화면을 열 때도 자동) | `GET /api/models/?limit=200`, `GET /api/ft-presets/` | 학습한 모든 Base 모델(지금 분할 · 삭제 요청의 것이 위, 쓸 수 없는 것은 이유와 함께 회색)과 Fine-tuning 설정 목록. 다른 분할 · 삭제 요청의 모델을 고르면 두 ID 칸이 그 모델 값으로 바뀝니다 |
 | Base 모델, Fine-tuning 설정, 시드, 실행 모드 + **실험 실행** | `POST /api/experiments/` (#9) → 1.5초마다 `GET /api/jobs/<id>` (#11) → 끝나면 `GET /api/experiments/<id>` (#10), `/history` (#14), `/metrics` (#13) | 진행 막대. Fine-tuning 설정을 골랐으면 이어서 Early · Late 에 `POST /api/unlearning {"method": "M2", "config": 설정}` (B3). 끝나면 아래 ③~⑤가 채워지고 ⑦ 여러 실험 비교에 이 실험이 더해집니다 |
 | 실험 ID + **ID로 불러오기** | `GET /api/experiments/<id>` + `/history` + `/metrics` | 예전에 끝난 실험 결과를 다시 봅니다 |
 
