@@ -179,3 +179,20 @@ M1은 모델마다 한 번만 할 수 있습니다. 실행 후에는 버튼이 �
 2. `/` 화면: CIFAR-10 → 시드 21 → **분할 만들기** → S1 → 삭제 시드 21 → **삭제 요청 저장** → 삭제 요청 ID(`cifar10_seed21_S1`) 확인
 3. `/predictions` 화면: `cifar10_seed21_S1`, epochs 1 → **M0 학습 시작** → Episode 탭에서 이미지 클릭 → **M1 실행** → 같은 이미지의 삭제 전후 비교
 4. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1`, 3에서 나온 모델 ID, mock → **실험 실행** → ②~④ 그래프와 표 확인
+
+---
+
+## GPU 에서 학습하기 (선택)
+
+학습·예측 장치는 `backend/torch_device.py` 가 서버를 켤 때 한 번 고릅니다. 순서는 **NVIDIA GPU(cuda) → Apple Silicon GPU(mps) → CPU** 입니다. Base 학습, Early/Late/Reference, M1~M3, 평가, Step 4 개선 학습이 모두 같은 장치를 씁니다.
+
+| 하는 일 | 명령 |
+|---|---|
+| NVIDIA GPU 용 PyTorch 설치 (CUDA 12.6 예시, Windows/Linux) | `python -m pip install --force-reinstall torch torchvision --index-url https://download.pytorch.org/whl/cu126` |
+| GPU 가 보이는지 확인 | `python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"` → `True` 와 GPU 이름 |
+| 서버 켜기 | `python backend/app.py` → 첫 줄에 `[torch_device] 학습·예측 장치: cuda (GPU 이름)` |
+| GPU 가 있어도 CPU 로 | `TORCH_DEVICE=cpu python backend/app.py` (Windows PowerShell: `$env:TORCH_DEVICE="cpu"; python backend/app.py`) |
+
+- Mac(M1 이상)은 기본 `pip install torch` 로 이미 `mps` 가 잡힙니다.
+- Step 4 학습 결과의 `device` 값으로도 어느 장치에서 학습했는지 확인할 수 있습니다.
+- GPU 에서도 같은 seed 면 같은 결과가 나오도록 cuDNN 자동 선택을 껐습니다. 다만 CPU 결과와 GPU 결과는 소수점 끝자리가 조금 다를 수 있습니다.

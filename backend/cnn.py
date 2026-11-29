@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+from torch_device import DEVICE  # (cuda → mps → cpu 자동 선택, TORCH_DEVICE 로 바꿀 수 있음)
 FEATURE_DIM = 128  # Memory Bank 에 쓰는 특징 벡터 크기 (명세서 6.1)
 
 
