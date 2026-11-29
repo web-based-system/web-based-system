@@ -585,12 +585,6 @@ def experiments_page():
     return render_template("experiments.html")
 
 
-@app.route("/predictions")
-def predictions_page():
-    """Step 2 화면 (개별 이미지 예측). 화면 안의 자바스크립트가 아래 /api 를 부릅니다."""
-    return render_template("predictions.html")
-
-
 # ----------------------------------------------------------------- API
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 

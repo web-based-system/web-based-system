@@ -3,7 +3,7 @@
 이 파일은 **실행 방법만** 다룹니다. API 하나하나의 요청·응답 모양은 [README.md](README.md)를 보세요.
 
 1. 터미널에 무엇을 입력하면 무엇이 되는지
-2. 화면 세 개(`/`, `/predictions`, `/experiments`)에서 어떤 버튼을 누르면 무엇이 실행되는지 (뒤에서 부르는 API 포함)
+2. 화면(`/`, `/experiments`, `/improve`)에서 어떤 버튼을 누르면 무엇이 실행되는지 (뒤에서 부르는 API 포함)
 
 ---
 
@@ -45,11 +45,10 @@
 | 주소 | 화면 |
 |---|---|
 | http://127.0.0.1:5000/ | Step 1: 데이터 및 삭제 요청 |
-| http://127.0.0.1:5000/predictions | Step 2: 개별 이미지 예측 (CNN / Memory Bank / M1) |
 | http://127.0.0.1:5000/experiments | Step 3: 학습 이력과 Unlearning 결과 비교 |
 | http://127.0.0.1:5000/api/docs | Swagger 문서. 모든 API를 화면 없이 직접 눌러 시험할 수 있습니다 |
 
-**순서는 `/` → `/predictions` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID, 모델 ID)를 다음 화면에 넣어 씁니다.
+**순서는 `/` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID)를 다음 화면에 넣어 씁니다.
 
 ---
 
@@ -88,45 +87,7 @@
 
 ---
 
-## 3. 화면 `/predictions` — 개별 이미지 예측 (Step 2)
-
-### ① 모델과 Memory Bank
-
-| 누르는 것 | 실행되는 것 | 결과 |
-|---|---|---|
-| 삭제 요청 ID + epochs + **M0 학습 시작** | `GET /api/deletion-requests/<id>`로 분할 ID 확인 → `POST /api/models/train` (#7) → 끝날 때까지 1.5초마다 `GET /api/jobs/<job_id>` (#11) → `GET /api/models/<id>` (#8) | 진행 막대가 차오르고, 끝나면 모델 ID(`model_...`), 정확도, Memory Bank 개수(Base 1,000 / Episode 500) 카드 |
-| 모델 ID + **불러오기** | `GET /api/models/<id>` (#8) + `GET /api/deletion-requests/<id>` (#6) | 이미 학습한 모델을 다시 불러옵니다. 마지막에 쓴 모델 ID는 브라우저가 기억해 다음에 자동으로 불러옵니다 |
-
-M0 학습은 **Base 9,500장으로 진짜 CNN을 학습**하므로 epochs 5면 몇 분 걸립니다. 빨리 확인만 하려면 epochs를 1로 하세요.
-
-### ② 이미지 고르기
-
-| 누르는 것 | 실행되는 것 | 결과 |
-|---|---|---|
-| **Episode (삭제 대상)** / **Base (남는 데이터)** 탭 | 이미지마다 `GET /api/samples/<id>/image` | 해당 이미지들을 격자로 보여줍니다 |
-| 격자의 **이미지 클릭** | `GET /api/predictions/<sample_id>?model_id=...` (#16) | 아래 ③, ④에 결과가 나옵니다 |
-| sample_id 직접 입력 (예: `cifar10_test_000012`) + **예측 보기** | 같은 #16 | Memory Bank에 없는 Public Test 이미지도 볼 수 있습니다 |
-| **더 보기** | 이미지 API | 이미지를 더 보여줍니다 |
-
-### ③ 예측 결과 / ④ 최근접 이웃 5개
-
-버튼은 없습니다. ②에서 이미지를 고르면 결과가 채워집니다.
-- **③ 예측 결과**: CNN 예측, Memory Bank k-NN 예측, 결합 예측(0.8×CNN + 0.2×k-NN)의 클래스별 확률
-- **④ 최근접 이웃**: Memory Bank에서 가장 비슷한 5장과 거리, base/episode 구분
-
-### ⑤ M1 Memory Deletion (삭제 전후 비교)
-
-| 누르는 것 | 실행되는 것 | 결과 |
-|---|---|---|
-| **M1 실행 (Episode 삭제)** | `POST /api/unlearning` `{model_id, method: "M1"}` (#12) → `GET /api/jobs/<id>` 반복 → `GET /api/models/<id>` | Memory Bank가 Base 1,000 / Episode 0으로 바뀝니다. 삭제 전후 정확도와 검증 결과(CNN 그대로인지 등)가 나옵니다. 이미지를 골라 둔 상태면 그 이미지의 **삭제 전 / 후** 예측을 바로 비교해 보여줍니다 |
-
-M1은 모델마다 한 번만 할 수 있습니다. 실행 후에는 버튼이 꺼집니다.
-
-👉 여기서 나온 **모델 ID**를 다음 화면에 넣으면 같은 Base 모델로 실험합니다. 넣지 않아도 됩니다.
-
----
-
-## 4. 화면 `/experiments` — 학습 이력과 Unlearning 결과 비교 (Step 3)
+## 3. 화면 `/experiments` — 학습 이력과 Unlearning 결과 비교 (Step 3)
 
 ### ① 실험 실행 / 불러오기
 
@@ -174,5 +135,4 @@ M1은 모델마다 한 번만 할 수 있습니다. 실행 후에는 버튼이 �
 
 1. 터미널: `python data_pipeline/load_dataset.py` (처음 한 번) → `python backend/app.py`
 2. `/` 화면: CIFAR-10 → 시드 21 → **분할 만들기** → S1 → 삭제 시드 21 → **삭제 요청 저장** → 삭제 요청 ID(`cifar10_seed21_S1`) 확인
-3. `/predictions` 화면: `cifar10_seed21_S1`, epochs 1 → **M0 학습 시작** → Episode 탭에서 이미지 클릭 → **M1 실행** → 같은 이미지의 삭제 전후 비교
-4. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1`, 3에서 나온 모델 ID, mock → **실험 실행** → ②~④ 그래프와 표 확인
+3. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1`, (모델 ID는 비워 둠), mock → **실험 실행** → ②~④ 그래프와 표 확인
