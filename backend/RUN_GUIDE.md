@@ -57,12 +57,11 @@
 
 화면을 열면 바로 `GET /api/datasets/`(#1)를 불러와 데이터셋 목록을 채웁니다.
 
-### ① 데이터셋 선택과 요약
+### ① 데이터셋 선택
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
 | 데이터셋 선택 (CIFAR-10 / SVHN) | (API 없음) | 클래스 이름, 이미지 크기 등 기본 정보가 바뀝니다 |
-| **요약 보기** | `GET /api/datasets/<id>/summary` (#2) | 공식 Train/Test 개수와 클래스별 개수 막대그래프. `data/raw`가 없으면 오류 메시지 |
 
 ### ② 데이터 분할 (Train / Validation / Public Test / Holdout)
 
@@ -78,10 +77,8 @@
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
 | 시나리오 선택 (S1 / S2) | (API 없음) | S2를 고르면 대상 클래스 칸이 나옵니다 |
-| 삭제 시드, (S2면) 대상 클래스 + **삭제 요청 저장** | `POST /api/deletion-requests/` (#5) → `GET /api/deletion-requests/<id>` (#6) | 삭제 요청 ID(예: `cifar10_seed21_S1`), Base 9,500 / Episode 500 카드, 클래스별 Base/Episode 막대, 삭제 대상 이미지 목록 |
+| 삭제 시드, (S2면) 대상 클래스 + **삭제 요청 저장** | `POST /api/deletion-requests/` (#5) → `GET /api/deletion-requests/<id>` (#6) | 삭제 요청 ID(예: `cifar10_seed21_S1`), Base 9,500 / Episode 500 카드, 클래스별 Base/Episode 막대 |
 | 삭제 요청 ID 입력 + **ID로 불러오기** | `GET /api/deletion-requests/<id>` (#6) | 예전에 만든 삭제 요청을 다시 보여줍니다 |
-| 클래스로 거르기 | (API 없음) | 삭제 대상 이미지를 클래스별로 거릅니다 |
-| **더 보기** | 이미지마다 `GET /api/samples/<sample_id>/image` | 삭제 대상 이미지를 더 보여줍니다 |
 
 주의할 점:
 - 삭제 시드는 **분할 시드와 같아야** 합니다. 다르면 400 오류가 납니다.

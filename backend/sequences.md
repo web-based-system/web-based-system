@@ -16,10 +16,6 @@ sequenceDiagram
     U->>S: 화면 열기
     S->>A: GET /api/datasets/
     A-->>S: 데이터셋 목록 (cifar10, svhn)
-    U->>S: [요약 보기]
-    S->>A: GET /api/datasets/{id}/summary
-    A->>D: data/raw 읽기
-    A-->>S: Train/Test 개수, 클래스별 개수 (원본 없으면 503)
     U->>S: 시드 입력 + [분할 만들기]
     S->>A: POST /api/splits/generate
     alt 같은 데이터셋·시드 분할이 이미 있음
@@ -35,12 +31,7 @@ sequenceDiagram
     A->>D: DeletionRequest 저장
     A-->>S: deletion_request_id (예: cifar10_seed21_S1)
     S->>A: GET /api/deletion-requests/{id}
-    A-->>S: Base 9,500 / Episode 500, 클래스별 개수, 대상 목록
-    U->>S: [더 보기]
-    loop 이미지마다
-        S->>A: GET /api/samples/{sample_id}/image
-        A-->>S: PNG
-    end
+    A-->>S: Base 9,500 / Episode 500, 클래스별 개수
 ```
 
 ## seq2 · ② Step 2 (화면 /predictions): M0 CNN 학습 → Memory Bank 생성

@@ -226,38 +226,6 @@
         font-size: 12px;
       }
 
-      /* 삭제 대상 이미지 */
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-        gap: 8px;
-        margin-top: 10px;
-      }
-      .grid figure {
-        margin: 0;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 4px;
-        text-align: center;
-      }
-      .grid img {
-        width: 64px;
-        height: 64px;
-        image-rendering: pixelated;
-        background: #eef1f5;
-        display: block;
-        margin: 0 auto;
-      }
-      .grid figcaption {
-        font-size: 10px;
-        color: var(--muted);
-        word-break: break-all;
-        margin-top: 2px;
-      }
-      .grid figcaption b {
-        color: var(--text);
-        font-weight: 500;
-      }
     </style>
   </head>
   <body>
@@ -272,30 +240,16 @@
     </header>
 
     <main>
-      <!-- 1. 데이터셋 선택과 요약 -->
+      <!-- 1. 데이터셋 선택 -->
       <section>
-        <h2><span class="step">1</span>데이터셋 선택과 요약</h2>
+        <h2><span class="step">1</span>데이터셋 선택</h2>
         <div class="row">
           <label
             >데이터셋
             <select id="dataset"></select
           ></label>
-          <button id="btn-summary">요약 보기</button>
         </div>
         <div id="dataset-info" class="msg"></div>
-        <div id="summary" class="hidden">
-          <div class="cards" id="summary-cards"></div>
-          <div class="two">
-            <div>
-              <h3>공식 Train 클래스별 개수</h3>
-              <div class="bars" id="bars-train"></div>
-            </div>
-            <div>
-              <h3>공식 Test 클래스별 개수</h3>
-              <div class="bars" id="bars-test"></div>
-            </div>
-          </div>
-        </div>
         <div id="msg-summary" class="msg"></div>
       </section>
 
@@ -384,27 +338,6 @@
               대상)</span
             >
           </div>
-
-          <!-- Image Grid: 삭제 대상 이미지 -->
-          <h3 style="font-size: 13px; margin: 20px 0 0">
-            삭제 대상 이미지
-            <span
-              id="grid-count"
-              style="color: var(--muted); font-weight: 400"
-            ></span>
-          </h3>
-          <div class="row" style="margin-top: 8px">
-            <label
-              >클래스로 거르기
-              <select id="grid-filter">
-                <option value="">전체</option>
-              </select></label
-            >
-          </div>
-          <div class="grid" id="grid"></div>
-          <div style="text-align: center; margin-top: 12px">
-            <button class="ghost hidden" id="btn-more">더 보기</button>
-          </div>
         </div>
       </section>
     </main>
@@ -413,8 +346,6 @@
       // ------------------------------------------------------------------ 공통
       let datasets = []; // GET /api/datasets/ 결과
       let currentSplit = null;
-      let episodeSamples = [];
-      let gridLimit = 100; // 이미지 그리드는 100장씩 보여 줍니다
 
       const $ = (id) => document.getElementById(id);
 
@@ -507,39 +438,6 @@
               `<option value="${i}" ${i === 3 ? "selected" : ""}>${i} · ${c}</option>`,
           )
           .join("");
-        $("grid-filter").innerHTML =
-          `<option value="">전체</option>` +
-          d.class_names
-            .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
-            .join("");
-        $("summary").classList.add("hidden");
-      }
-
-      async function loadSummary() {
-        setMsg(
-          "msg-summary",
-          "불러오는 중… 처음이면 데이터를 내려받느라 몇 분 걸릴 수 있습니다.",
-        );
-        const { data } = await api(
-          "GET",
-          `/api/datasets/${$("dataset").value}/summary`,
-        );
-        $("summary-cards").innerHTML =
-          card("전체 이미지", fmt(data.total)) +
-          card("공식 Train", fmt(data.train.count)) +
-          card("공식 Test", fmt(data.test.count)) +
-          card("클래스 수", data.num_classes);
-        for (const sourceSplit of ["train", "test"]) {
-          drawBars(
-            $(`bars-${sourceSplit}`),
-            data[sourceSplit].class_counts.map((c) => ({
-              name: `${c.class_id} · ${c.class_name}`,
-              values: [{ n: c.count, color: "var(--accent)" }],
-            })),
-          );
-        }
-        $("summary").classList.remove("hidden");
-        setMsg("msg-summary", "");
       }
 
       // ------------------------------------------------------------------ 2. 분할
@@ -670,11 +568,6 @@
           })),
         );
 
-        // Image Grid: 삭제 대상 이미지
-        episodeSamples = data.episode_samples;
-        $("grid-filter").value = "";
-        gridLimit = 100;
-        drawGrid();
         $("deletion").classList.remove("hidden");
         setMsg(
           "msg-del",
@@ -683,31 +576,8 @@
         );
       }
 
-      function drawGrid() {
-        const f = $("grid-filter").value;
-        const shown =
-          f === ""
-            ? episodeSamples
-            : episodeSamples.filter((im) => im.label === Number(f));
-        $("grid-count").textContent =
-          `${fmt(Math.min(gridLimit, shown.length))} / ${fmt(shown.length)}장`;
-        $("btn-more").classList.toggle("hidden", shown.length <= gridLimit);
-        // loading="lazy": 화면에 보이는 이미지부터 불러옵니다.
-        $("grid").innerHTML = shown
-          .slice(0, gridLimit)
-          .map(
-            (im) =>
-              `<figure><img loading="lazy" src="/api/samples/${im.sample_id}/image" alt="${im.sample_id}">` +
-              `<figcaption><b>${im.label} · ${className(im.label)}</b><br>${im.sample_id}</figcaption></figure>`,
-          )
-          .join("");
-      }
-
       // ------------------------------------------------------------------ 버튼 연결
       $("dataset").addEventListener("change", showDatasetInfo);
-      $("btn-summary").addEventListener("click", (e) =>
-        run(e.target, "msg-summary", loadSummary),
-      );
       $("btn-split").addEventListener("click", (e) =>
         run(e.target, "msg-split", createSplit),
       );
@@ -726,15 +596,6 @@
           $("scenario").value !== "S2",
         ),
       );
-      $("grid-filter").addEventListener("change", () => {
-        gridLimit = 100;
-        drawGrid();
-      });
-      $("btn-more").addEventListener("click", () => {
-        gridLimit += 100;
-        drawGrid();
-      });
-
       loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
     </script>
   </body>
