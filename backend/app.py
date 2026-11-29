@@ -35,6 +35,7 @@ import cnn  # noqa: E402  (CNN 학습·예측, 명세서 6.1)
 import memory_bank  # noqa: E402  (Memory Bank·k-NN·결합 예측·M1, 명세서 6.2·6.3·9장)
 import history  # noqa: E402  (Step 3: Early/Late/Reference 학습, M2·M3, Gap·MIA, 명세서 8~10장)
 import improve  # noqa: E402  (Step 4: 학습 설정·학습 시간 기록, Fine-tuning 개선, B0~B3 구분)
+import s2_classes  # noqa: E402  (S2 대상 클래스 0~9 허용. 클래스 3 은 create_episode.py 그대로)
 
 improve.install()  # Step 4: 구조를 바꾼 CNN(B2) 체크포인트도 cnn.load / history 가 읽을 수 있게 합니다
 
@@ -53,7 +54,8 @@ ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 DATASET_VERSION = "v1"
 # create_episode.py / record_dataset.py 가 허용하는 시드
 PIPELINE_SEEDS = (21, 42)
-# create_episode.py 의 S2 는 클래스 3 에서 500장으로 고정입니다.
+# create_episode.py 의 S2 는 클래스 3 에서 500장으로 고정입니다 (기본값).
+# 다른 클래스는 s2_classes.py 가 같은 규칙으로 뽑습니다.
 S2_TARGET_CLASS = 3
 EPISODE_SIZE = 500
 
@@ -378,6 +380,8 @@ def train_rows(data_dir, dataset_id):
 
 def episode_ids(data_dir, request_id):
     """forget_requests.csv 에서 요청 하나의 Episode sample_id 목록."""
+    if s2_classes.is_extra_id(request_id):  # 클래스 3 이 아닌 S2
+        return s2_classes.episode_ids(request_id)
     return sorted(
         r["sample_id"]
         for r in read_csv(Path(data_dir) / "forget_requests.csv")
@@ -385,12 +389,16 @@ def episode_ids(data_dir, request_id):
     )
 
 
-def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
+def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_class=S2_TARGET_CLASS):
     """forget_requests.csv 의 요청 하나를 Base/Episode 요약으로 만듭니다 (DB 에 저장할 값)."""
     num_classes = DATASETS[dataset_id]["num_classes"]
     # create_episode.py 의 요청 ID 규칙: {dataset}_seed{seed}_{scenario}
-    request_id = f"{dataset_id}_seed{seed}_{scenario}"
+    request_id = s2_classes.request_id(dataset_id, seed, scenario, target_class)
+    extra = s2_classes.is_extra(scenario, target_class)
     train = train_rows(data_dir, dataset_id)
+    if extra:
+        s2_classes.ensure_episode(train, dataset_id, seed, target_class)
+    source_csv = s2_classes.csv_path(request_id) if extra else Path(data_dir) / "forget_requests.csv"
     train_ids = {r["sample_id"] for r in train}
     episode = episode_ids(data_dir, request_id)
     if not episode:
@@ -403,14 +411,17 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
     episode_counts = Counter(label_of[s] for s in episode_set if s in label_of)
 
     # create_episode.py 의 선택 함수로 같은 결과가 다시 나오는지도 확인합니다.
-    reproduced = create_episode.select_episode(train, scenario, seed) == episode_set
+    if extra:
+        reproduced = s2_classes.select_episode(train, seed, target_class) == episode_set
+    else:
+        reproduced = create_episode.select_episode(train, scenario, seed) == episode_set
 
     config = {
         "dataset_id": dataset_id,
         "split_id": split_id,
         "scenario": scenario,
         "seed": seed,
-        "target_class": S2_TARGET_CLASS if scenario == "S2" else None,
+        "target_class": target_class if scenario == "S2" else None,
     }
     request_hash = sha256_json({"config": config, "episode_ids": episode})
     return {
@@ -420,7 +431,7 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
         "seed": seed,
         "target_class": config["target_class"],
         "request_hash": request_hash,
-        "forget_requests_sha256": sha256_file(Path(data_dir) / "forget_requests.csv"),
+        "forget_requests_sha256": sha256_file(source_csv),
         "base_count": len(base_set),
         "episode_count": len(episode_set),
         "base_class_counts": [base_counts[c] for c in range(num_classes)],
@@ -488,7 +499,7 @@ class DeletionRequest(db.Model):
     split_id = db.Column(db.String(40), db.ForeignKey("split.split_id"), nullable=False)
     scenario = db.Column(db.String(2), nullable=False)
     seed = db.Column(db.Integer, nullable=False)
-    target_class = db.Column(db.Integer)  # S2 일 때만 (항상 3)
+    target_class = db.Column(db.Integer)  # S2 일 때만 (기본 3, 0~9 가능)
     request_hash = db.Column(db.String(64), nullable=False)
     forget_requests_sha256 = db.Column(db.String(64), nullable=False)
     base_count = db.Column(db.Integer, nullable=False)
@@ -828,7 +839,7 @@ deletion_input = api.model(
         ),
         "scenario": fields.String(
             required=True, enum=list(SCENARIOS),
-            description="S1: 클래스마다 50장 · S2: 클래스 3 에서 500장", example="S1",
+            description="S1: 클래스마다 50장 · S2: 대상 클래스(기본 3)에서 500장", example="S1",
         ),
         "seed": fields.Integer(
             description="삭제 시드. create_episode.py 는 분할 시드를 그대로 쓰므로 분할 시드와 같아야 합니다",
@@ -836,7 +847,8 @@ deletion_input = api.model(
         ),
         "target_class": fields.Integer(
             min=0, max=9,
-            description=f"S2 의 대상 클래스. create_episode.py 규칙상 {S2_TARGET_CLASS} 만 가능",
+            description=f"S2 의 대상 클래스 0~9 (기본 {S2_TARGET_CLASS}). "
+            f"{S2_TARGET_CLASS} 이 아니면 요청 ID 뒤에 _c{{클래스}} 가 붙습니다",
             example=S2_TARGET_CLASS,
         ),
     },
@@ -915,7 +927,11 @@ def deletion_view(req):
         "episode_class_counts": req.episode_class_counts,
         "checks": req.checks,
         "files": {
-            "forget_requests": f"{split.data_dir}/forget_requests.csv",
+            "forget_requests": (
+                rel_path(s2_classes.csv_path(req.deletion_request_id))
+                if s2_classes.is_extra_id(req.deletion_request_id)
+                else f"{split.data_dir}/forget_requests.csv"
+            ),
             "train_labels": f"{split.data_dir}/labeled/train_labels.csv",
         },
         "request_hash": req.request_hash,
@@ -946,19 +962,23 @@ class DeletionRequestList(Resource):
                 400,
                 f"create_episode.py 는 분할 시드로 Episode 를 뽑습니다. seed 는 {split.seed} 이어야 합니다",
             )
-        if scenario == "S2" and api.payload.get("target_class", S2_TARGET_CLASS) != S2_TARGET_CLASS:
-            ns_deletions.abort(
-                400, f"create_episode.py 의 S2 는 클래스 {S2_TARGET_CLASS} 만 지원합니다"
-            )
+        target_class = None
+        if scenario == "S2":  # 대상 클래스 0~9 (안 주면 create_episode.py 와 같은 3)
+            target_class = api.payload.get("target_class")
+            target_class = S2_TARGET_CLASS if target_class is None else target_class
+        num_classes = DATASETS[split.dataset_id]["num_classes"]
+        if scenario == "S2" and not 0 <= target_class < num_classes:
+            ns_deletions.abort(400, f"S2 의 대상 클래스는 0~{num_classes - 1} 이어야 합니다")
 
-        request_id = f"{split.dataset_id}_seed{seed}_{scenario}"
+        request_id = s2_classes.request_id(split.dataset_id, seed, scenario, target_class)
         old = db.session.get(DeletionRequest, request_id)
         if old is not None:
             return deletion_view(old), 200
 
         try:
             result = summarize_deletion(
-                PROJECT_ROOT / split.data_dir, split.dataset_id, seed, scenario, split.split_id
+                PROJECT_ROOT / split.data_dir, split.dataset_id, seed, scenario, split.split_id,
+                target_class=target_class,
             )
         except PipelineError as e:
             abort_pipeline(ns_deletions, e)
