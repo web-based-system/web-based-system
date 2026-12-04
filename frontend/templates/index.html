@@ -258,6 +258,66 @@
         color: var(--text);
         font-weight: 500;
       }
+      /* S3 커스텀: 삭제 후보 · 후보 삭제 */
+      .s3-note {
+        background: #f1f5fd;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 8px 0;
+      }
+      .timeline {
+        display: flex;
+        height: 22px;
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        margin: 8px 0 4px;
+      }
+      .timeline div {
+        font-size: 10px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-right: 1px solid #fff;
+      }
+      .decision {
+        border-left: 4px solid var(--ok);
+        padding: 10px 12px;
+        background: #f8fafe;
+        border-radius: 6px;
+        margin: 10px 0;
+        line-height: 1.6;
+      }
+      .decision.subtract {
+        border-color: #b7791f;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        color: #fff;
+        background: var(--ok);
+      }
+      .tag.subtract {
+        background: #b7791f;
+      }
+      table.s3 {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      table.s3 th,
+      table.s3 td {
+        border-bottom: 1px solid var(--line);
+        padding: 5px;
+        text-align: left;
+      }
     </style>
   </head>
   <body>
@@ -269,7 +329,6 @@
       </p>
       <p><a href="/predictions">Step 2 개별 이미지 예측 →</a></p>
       <p><a href="/experiments">Step 3 학습 이력과 Unlearning 결과 비교 →</a></p>
-      <p><a href="/candidates">제안 기능: 삭제 후보 지정 · 후보 삭제 · 가중치 빼기 →</a></p>
     </header>
 
     <main>
@@ -348,26 +407,120 @@
               <option value="S2">
                 S2 · Class-Concentrated (한 클래스에서 500장)
               </option>
+              <option value="S3">S3 · 커스텀 (삭제 후보 지정 · 후보 삭제)</option>
             </select>
           </label>
-          <label
+          <label class="s12"
             >삭제 시드 <input id="del-seed" type="number" value="21"
           /></label>
           <label id="target-wrap" class="hidden"
             >대상 클래스
             <select id="target-class"></select
           ></label>
-          <button id="btn-del">삭제 요청 저장</button>
-          <label
+          <button class="s12" id="btn-del">삭제 요청 저장</button>
+          <label class="s12"
             >삭제 요청 ID
             <input
               id="del-id"
               type="text"
               placeholder="예: del_b82078ff561eaf12"
           /></label>
-          <button class="ghost" id="btn-del-get">ID로 불러오기</button>
+          <button class="ghost s12" id="btn-del-get">ID로 불러오기</button>
         </div>
         <div id="msg-del" class="msg"></div>
+
+        <!-- S3 커스텀: 삭제 후보 지정 → 후보를 맨 뒤에 몰아 학습 → 후보 삭제 -->
+        <div id="s3" class="hidden">
+          <div class="s3-note">
+            <b>삭제 후보 지정</b>: 지워 달라고 할 수도 있는 사진(후보)을 고릅니다. Base 는 후보를 뺀 Train 으로 학습하고,
+            추가 학습의 <b>맨 뒤</b>에 후보를 조각 단위로 몰아서 학습합니다. 조각이 시작할 때마다 Checkpoint 를,
+            후보가 든 Step 마다 가중치 변화(float16)를 저장합니다.<br />
+            <b>후보 삭제</b>: 삭제 데이터 개수만큼 <b>맨 뒤 조각의 후보부터</b> 자동으로 지웁니다. 처리 방법이 자동이면
+            지울 사진이 적을 때(개수·비율·빼야 할 Step 비율이 모두 기준 이하) <b>가중치 빼기</b>, 아니면 가장 앞 후보 조각
+            직전 Checkpoint 로 <b>rollback 후 재학습</b>합니다.
+          </div>
+          <div class="row">
+            <label
+              >후보 클래스
+              <select id="s3-class">
+                <option value="">전체</option>
+              </select></label
+            >
+            <label
+              >후보 개수 <input id="s3-count" type="number" min="1" value="500"
+            /></label>
+            <label
+              >실행 모드
+              <select id="s3-mode">
+                <option value="research">research</option>
+                <option value="mock">mock (빠른 확인)</option>
+              </select></label
+            >
+            <button id="btn-s3-run">삭제 후보 지정</button>
+            <label
+              >후보 학습 ID
+              <input id="s3-run-id" type="text" placeholder="crun_..."
+            /></label>
+            <button class="ghost" id="btn-s3-get">ID로 불러오기</button>
+          </div>
+          <div id="msg-s3" class="msg"></div>
+          <div id="s3-run" class="hidden">
+            <div class="cards" id="s3-cards"></div>
+            <div class="timeline" id="s3-timeline"></div>
+            <div class="legend">
+              <span><i style="background: var(--base)"></i>Base 학습 Step</span>
+              <span
+                ><i style="background: var(--episode)"></i>후보 조각 (오른쪽부터 지움)</span
+              >
+            </div>
+            <h3 style="font-size: 13px; margin: 16px 0 0">
+              후보 (지우는 순서)
+              <span id="s3-grid-count" style="color: var(--muted); font-weight: 400"></span>
+            </h3>
+            <div class="grid" id="s3-grid"></div>
+            <div style="text-align: center; margin-top: 12px">
+              <button class="ghost hidden" id="btn-s3-more">더 보기</button>
+            </div>
+            <div class="row" style="margin-top: 14px">
+              <label
+                >삭제 데이터 개수
+                <input id="s3-del-count" type="number" min="1" value="20"
+              /></label>
+              <label
+                >처리 방법
+                <select id="s3-method">
+                  <option value="auto">자동 (기준대로)</option>
+                  <option value="subtract">가중치 빼기</option>
+                  <option value="rollback">rollback + 재학습</option>
+                </select></label
+              >
+              <label
+                ><span
+                  ><input type="checkbox" id="s3-ref" checked /> 처음부터 다시 학습한
+                  모델(Reference)과 비교</span
+                ></label
+              >
+              <button id="btn-s3-del">후보 삭제</button>
+            </div>
+            <div id="s3-rule" class="msg"></div>
+            <div id="msg-s3-del" class="msg"></div>
+            <div id="s3-decision"></div>
+            <div class="cards" id="s3-result"></div>
+            <div id="s3-hist-wrap" class="hidden" style="overflow-x: auto">
+              <h3 style="font-size: 13px; margin: 16px 0 0">후보 삭제 기록</h3>
+              <table class="s3">
+                <thead>
+                  <tr>
+                    <th>개수</th><th>방법</th><th>시간(초)</th><th>재학습 Step</th>
+                    <th>Reference 대비 속도</th><th>Gap 지운 사진</th><th>Gap Test</th>
+                    <th>Test 정확도</th><th>Reference 와 같음</th>
+                  </tr>
+                </thead>
+                <tbody id="s3-hist"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
 
         <div id="deletion" class="hidden">
           <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
@@ -508,6 +661,11 @@
               `<option value="${i}" ${i === 3 ? "selected" : ""}>${i} · ${c}</option>`,
           )
           .join("");
+        $("s3-class").innerHTML =
+          `<option value="">전체</option>` +
+          d.class_names
+            .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
+            .join("");
         $("grid-filter").innerHTML =
           `<option value="">전체</option>` +
           d.class_names
@@ -704,6 +862,171 @@
           .join("");
       }
 
+      // ------------------------------------------------------------------ 3. S3 커스텀 (후보 삭제)
+      let s3RunId = null;
+      let s3Offset = 0;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
+      const pct = (x) => (x == null ? "-" : `${(x * 100).toFixed(1)}%`);
+      const METHOD = { subtract: "가중치 빼기", rollback: "rollback + 재학습" };
+
+      async function s3Start() {
+        if (!currentSplit)
+          throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
+        const body = {
+          split_id: currentSplit.split_id,
+          candidate_count: Number($("s3-count").value),
+          run_mode: $("s3-mode").value,
+        };
+        if ($("s3-class").value !== "")
+          body.candidate_class = Number($("s3-class").value);
+        const { data } = await api("POST", "/api/candidate-runs/", body);
+        $("s3-run-id").value = data.run_id;
+        await s3Load(data.run_id);
+      }
+
+      async function s3Load(id) {
+        s3RunId = id;
+        let r;
+        for (;;) {
+          ({ data: r } = await api("GET", `/api/candidate-runs/${id}`));
+          if (r.status === "succeeded" || r.status === "failed") break;
+          const p = r.progress || {};
+          setMsg("msg-s3", `${r.status} · ${p.percent ?? 0}% ${p.message || ""}`);
+          await sleep(2000);
+        }
+        if (r.status === "failed") throw new Error(`학습 실패: ${r.error?.message}`);
+        setMsg("msg-s3", `후보 학습 ${r.run_id} 완료`);
+        const s = r.result.schedule;
+        const st = r.result.storage;
+        const src = r.candidate_source;
+        $("s3-cards").innerHTML =
+          card("삭제 후보", `${fmt(r.candidate_count)}장`) +
+          card("후보 클래스", src.class == null ? "전체" : `${src.class} · ${className(src.class)}`) +
+          card("Step (Base + 후보)", `${s.core_steps} + ${s.candidate_steps}`) +
+          card("후보 조각", s.slices) +
+          card("Checkpoint", `${st.num_checkpoints}개 · ${mb(st.checkpoint_bytes)}`) +
+          card(
+            "가중치 변화 저장",
+            `${mb(st.update_bytes)} (${st.update_steps} Step · ${st.update_dtype})`,
+          ) +
+          (st.update_bytes_if_all_float32
+            ? card("모든 Step float32 였다면", mb(st.update_bytes_if_all_float32))
+            : "") +
+          card("Test 정확도", pct(r.result.test_accuracy));
+        const total = s.total_steps;
+        const per = s.candidate_steps / s.slices;
+        let html = `<div style="width:${(s.core_steps / total) * 100}%;background:var(--base)">Base ${s.core_steps}</div>`;
+        for (let k = 0; k < s.slices; k++)
+          html += `<div style="width:${(per / total) * 100}%;background:var(--episode);opacity:${0.5 + (0.5 * (k + 1)) / s.slices}">${k}</div>`;
+        $("s3-timeline").innerHTML = html;
+        $("s3-grid").innerHTML = "";
+        s3Offset = 0;
+        await s3Candidates();
+        const { data: opt } = await api("GET", "/api/candidate-runs/options");
+        const rule = opt.subtract_rule;
+        $("s3-rule").textContent =
+          `자동 기준: 지울 사진 ≤ ${rule.max_count}장, 학습 사진의 ${pct(rule.max_ratio)} 이하, ` +
+          `빼야 할 Step ≤ ${pct(rule.max_step_ratio)} 이면 가중치 빼기${opt.rule_is_placeholder ? " (임시값)" : ""}`;
+        $("s3-run").classList.remove("hidden");
+        await s3History();
+      }
+
+      async function s3Candidates() {
+        const { data } = await api(
+          "GET",
+          `/api/candidate-runs/${s3RunId}/candidates?limit=100&offset=${s3Offset}`,
+        );
+        $("s3-grid").insertAdjacentHTML(
+          "beforeend",
+          data.items
+            .map(
+              (c) =>
+                `<figure><img loading="lazy" src="/api/samples/${c.sample_id}/image" alt="${c.sample_id}">` +
+                `<figcaption><b>#${c.order + 1} · 조각 ${c.slice}</b><br>${c.label} · ${className(c.label)}</figcaption></figure>`,
+            )
+            .join(""),
+        );
+        s3Offset += data.items.length;
+        $("s3-grid-count").textContent = `${fmt(s3Offset)} / ${fmt(data.total)}장`;
+        $("btn-s3-more").classList.toggle("hidden", s3Offset >= data.total);
+      }
+
+      async function s3Delete() {
+        let { data: d } = await api(
+          "POST",
+          `/api/candidate-runs/${s3RunId}/deletions`,
+          {
+            mode: "candidate",
+            count: Number($("s3-del-count").value),
+            method: $("s3-method").value,
+            compute_reference: $("s3-ref").checked,
+          },
+        );
+        const dec = d.decision;
+        const st = dec.stats;
+        const c = dec.checks;
+        const r = dec.rule;
+        const mark = (ok) => `<b class="${ok ? "ok" : "bad"}">${ok ? "이하" : "초과"}</b>`;
+        $("s3-decision").innerHTML =
+          `<div class="decision ${dec.method}"><span class="tag ${dec.method}">${METHOD[dec.method]}</span> ` +
+          `후보 ${d.count}장 삭제<br>${dec.reason}<br><span style="font-size:12px">` +
+          `사진 수 ${st.delete_count}/${r.max_count} ${mark(c.count_ok)} · 비율 ${pct(st.delete_ratio)}/${pct(r.max_ratio)} ${mark(c.ratio_ok)} · ` +
+          `빼야 할 Step ${st.affected_steps}/${st.total_steps} (${pct(st.affected_step_ratio)})/${pct(r.max_step_ratio)} ${mark(c.step_ratio_ok)}</span></div>`;
+        $("s3-result").innerHTML = "";
+        while (d.status !== "succeeded" && d.status !== "failed") {
+          const p = d.progress || {};
+          setMsg("msg-s3-del", `${d.status} · ${p.percent ?? 0}% ${p.message || ""}`);
+          await sleep(1500);
+          ({ data: d } = await api("GET", `/api/candidate-deletions/${d.deletion_id}`));
+        }
+        if (d.status === "failed") throw new Error(`삭제 실패: ${d.error?.message}`);
+        setMsg("msg-s3-del", `후보 삭제 ${d.deletion_id} 완료`);
+        const m = d.result.metrics;
+        const cost = d.result.cost;
+        let html =
+          card("걸린 시간", `${cost.seconds}초`) +
+          card("다시 학습한 Step", cost.gradient_updates) +
+          (d.decision.method === "rollback"
+            ? card("되돌린 Checkpoint", `Step ${cost.restored_step}`)
+            : card("뺀 Step", cost.removed_steps) +
+              card("함께 빠진 다른 사진", `${cost.collateral_samples}장`)) +
+          card("Test 정확도 전→후", `${pct(m.accuracy.before.test)} → ${pct(m.accuracy.after.test)}`);
+        if (m.gap)
+          html +=
+            card("Gap 지운 사진 전→후", `${m.gap.before.forget} → ${m.gap.after.forget}`) +
+            card("Gap Test 전→후", `${m.gap.before.test} → ${m.gap.after.test}`) +
+            card("Reference 대비 속도", `${cost.speedup_vs_reference}배`) +
+            card(
+              "Reference 와 같음",
+              m.matches_reference ? "예" : `아니오 (최대 차 ${m.max_abs_diff.toFixed(4)})`,
+              m.matches_reference ? "ok" : "bad",
+            );
+        $("s3-result").innerHTML = html;
+        await s3History();
+      }
+
+      async function s3History() {
+        const { data } = await api("GET", `/api/candidate-runs/${s3RunId}/deletions`);
+        $("s3-hist").innerHTML = data
+          .map((d) => {
+            const r = d.result || {};
+            const c = r.cost || {};
+            const m = r.metrics || {};
+            return (
+              `<tr title="${d.decision.reason}"><td>${d.count}</td>` +
+              `<td><span class="tag ${d.decision.method}">${METHOD[d.decision.method]}</span>${d.method_requested !== "auto" ? " (직접)" : ""}</td>` +
+              `<td>${c.seconds ?? d.status}</td><td>${c.gradient_updates ?? "-"}</td>` +
+              `<td>${c.speedup_vs_reference ? c.speedup_vs_reference + "배" : "-"}</td>` +
+              `<td>${m.gap ? m.gap.after.forget : "-"}</td><td>${m.gap ? m.gap.after.test : "-"}</td>` +
+              `<td>${m.accuracy ? pct(m.accuracy.after.test) : "-"}</td>` +
+              `<td>${m.gap ? (m.matches_reference ? "예" : "아니오") : "-"}</td></tr>`
+            );
+          })
+          .join("");
+        $("s3-hist-wrap").classList.toggle("hidden", data.length === 0);
+      }
+
       // ------------------------------------------------------------------ 버튼 연결
       $("dataset").addEventListener("change", showDatasetInfo);
       $("btn-summary").addEventListener("click", (e) =>
@@ -721,11 +1044,26 @@
       $("btn-del-get").addEventListener("click", (e) =>
         run(e.target, "msg-del", () => getDeletion($("del-id").value)),
       );
-      $("scenario").addEventListener("change", () =>
-        $("target-wrap").classList.toggle(
-          "hidden",
-          $("scenario").value !== "S2",
-        ),
+      $("scenario").addEventListener("change", () => {
+        const sc = $("scenario").value;
+        $("target-wrap").classList.toggle("hidden", sc !== "S2");
+        document
+          .querySelectorAll(".s12")
+          .forEach((el) => el.classList.toggle("hidden", sc === "S3"));
+        $("s3").classList.toggle("hidden", sc !== "S3");
+        if (sc === "S3") $("deletion").classList.add("hidden");
+      });
+      $("btn-s3-run").addEventListener("click", (e) =>
+        run(e.target, "msg-s3", s3Start),
+      );
+      $("btn-s3-get").addEventListener("click", (e) =>
+        run(e.target, "msg-s3", () => s3Load($("s3-run-id").value.trim())),
+      );
+      $("btn-s3-more").addEventListener("click", (e) =>
+        run(e.target, "msg-s3", s3Candidates),
+      );
+      $("btn-s3-del").addEventListener("click", (e) =>
+        run(e.target, "msg-s3-del", s3Delete),
       );
       $("grid-filter").addEventListener("change", () => {
         gridLimit = 100;

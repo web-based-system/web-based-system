@@ -47,7 +47,6 @@
 | http://127.0.0.1:5000/ | Step 1: 데이터 및 삭제 요청 |
 | http://127.0.0.1:5000/predictions | Step 2: 개별 이미지 예측 (CNN / Memory Bank / M1) |
 | http://127.0.0.1:5000/experiments | Step 3: 학습 이력과 Unlearning 결과 비교 |
-| http://127.0.0.1:5000/candidates | 제안 기능: 삭제 후보 지정 → 후보를 맨 뒤에 몰아 학습(가중치 변화 저장) → 후보 삭제 / 일반 삭제(가중치 빼기 또는 rollback + 재학습 자동 선택) |
 | http://127.0.0.1:5000/api/docs | Swagger 문서. 모든 API를 화면 없이 직접 눌러 시험할 수 있습니다 |
 
 **순서는 `/` → `/predictions` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID, 모델 ID)를 다음 화면에 넣어 씁니다.
@@ -81,6 +80,8 @@
 | 시나리오 선택 (S1 / S2) | (API 없음) | S2를 고르면 대상 클래스 칸이 나옵니다 |
 | 삭제 시드, (S2면) 대상 클래스 + **삭제 요청 저장** | `POST /api/deletion-requests/` (#5) → `GET /api/deletion-requests/<id>` (#6) | 삭제 요청 ID(예: `cifar10_seed21_S1`), Base 9,500 / Episode 500 카드, 클래스별 Base/Episode 막대, 삭제 대상 이미지 목록 |
 | 삭제 요청 ID 입력 + **ID로 불러오기** | `GET /api/deletion-requests/<id>` (#6) | 예전에 만든 삭제 요청을 다시 보여줍니다 |
+| 시나리오 **S3 · 커스텀** → 후보 클래스·후보 개수 + **삭제 후보 지정** | `POST /api/candidate-runs/` → 끝날 때까지 `GET /api/candidate-runs/<id>` → `GET /api/candidate-runs/<id>/candidates` | 후보를 뺀 Train 으로 Base 학습 → 후보를 맨 뒤 조각에 몰아 학습. 후보 학습 ID(`crun_...`), Checkpoint·가중치 변화 저장 용량, 지우는 순서대로 후보 이미지 |
+| (S3) 삭제 데이터 개수 + 처리 방법 + **후보 삭제** | `POST /api/candidate-runs/<id>/deletions` → `GET /api/candidate-deletions/<id>` | 맨 뒤 조각의 후보부터 삭제. 자동이면 기준(사진 수·비율·빼야 할 Step 비율)에 따라 가중치 빼기 또는 rollback + 재학습. 고른 방법과 이유, 시간, Reference 와의 Gap, 삭제 기록 표 |
 | 클래스로 거르기 | (API 없음) | 삭제 대상 이미지를 클래스별로 거릅니다 |
 | **더 보기** | 이미지마다 `GET /api/samples/<sample_id>/image` | 삭제 대상 이미지를 더 보여줍니다 |
 

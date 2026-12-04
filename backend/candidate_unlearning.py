@@ -14,6 +14,8 @@ Flask 와 DB 를 import 하지 않습니다 (history.py 와 같은 규칙). sugg
 
 2) 가중치 빼기 (Amnesiac 처럼)
    - 학습하면서 Step 마다 가중치 변화량 Δ_t = θ_t − θ_(t−1) 을 따로 저장합니다 (updates.npy).
+     용량을 줄이려고 기본은 후보가 든 Step 만(update_scope=candidates), Step 마다 최대값으로 나눈
+     float16 으로 저장합니다 (모든 Step float32 대비 약 1/10). core 사진 삭제는 rollback 으로만 처리합니다.
    - 삭제 요청이 오면 지울 사진이 들어 있던 Step 들의 Δ_t 를 최종 가중치에서 뺍니다. 재학습 없음.
      같은 배치의 다른 사진 기여도 함께 빠지고, 뒤 Step 들이 그 Δ 위에서 계산된 영향은 남으므로 근사입니다.
    - 그래서 "지울 사진이 전체에 비해 적을 때"만 가중치 빼기를 쓰고, 아니면 rollback + 재학습을 합니다.
@@ -34,13 +36,19 @@ DEFAULT_CONFIG = {
     "batch_size": 50,
     "lr": 0.0003,            # 추가 학습률 (history.py 와 같음)
     "core_batches": 160,     # Base 로 학습하는 배치 수 (B_core 와 같음)
-    "core_ckpt_every": 40,   # core 구간 Checkpoint 간격 (Step). 일반 삭제 rollback 지점
+    # core 구간 Checkpoint 간격 (Step). 후보 삭제에는 필요 없어서 기본은 Step 0 하나만 (용량 절약)
+    "core_ckpt_every": 160,
     "slice_size": 50,        # 후보 조각 하나의 사진 수
     "candidate_repeat": 4,   # 후보 사진 하나를 몇 번 학습하는지 (Episode 와 같은 4회)
-    "update_dtype": "float32",  # 가중치 변화 저장 형식 (float32 / float16)
+    # 가중치 변화 저장 용량 줄이기 (Step 하나 = 가중치 54만 개 ≈ float32 2.2MB)
+    #  - update_scope "candidates": 후보가 든 Step 만 저장 (core Step 은 저장 안 함 → core 사진 삭제는 rollback)
+    #    "all": 모든 Step 저장 (원래 Amnesiac 방식, 200 Step ≈ 440MB)
+    #  - update_dtype "float16": Step 마다 최대값으로 나눠(-1~1) float16 으로 저장 → float32 의 절반, 오차 작음
+    "update_scope": "candidates",
+    "update_dtype": "float16",
     "eval_retain": 1000,     # 평가용 retain (core 에서 학습한 Base) 사진 수
 }
-MOCK_OVERRIDES = {"core_batches": 20, "core_ckpt_every": 10, "candidate_repeat": 2}
+MOCK_OVERRIDES = {"core_batches": 20, "core_ckpt_every": 20, "candidate_repeat": 2}
 
 # 가중치 빼기 vs rollback + 재학습 판단 기준.
 # !! 지금 값은 임시(placeholder)입니다. 후보·가중치 빼기 실험 결과가 나오면 바꾸십시오. !!
@@ -65,6 +73,8 @@ def make_config(overrides=None, run_mode="research"):
             raise ValueError(f"{k} 는 1 이상의 정수여야 합니다")
     if cfg["update_dtype"] not in ("float32", "float16"):
         raise ValueError("update_dtype 는 float32 또는 float16 입니다")
+    if cfg["update_scope"] not in ("candidates", "all"):
+        raise ValueError("update_scope 는 candidates 또는 all 입니다")
     return cfg
 
 
@@ -104,7 +114,7 @@ def make_schedule(base_ids, candidate_ids, seed, config):
 
 def checkpoint_steps(steps, config):
     """Checkpoint 를 저장할 Step 번호 (그 Step 을 학습하기 '전' 상태). 0, core 간격, 각 조각 시작, 끝."""
-    out = {0, len(steps)}
+    out = {0}
     n_core = sum(1 for s in steps if s["stage"] == "core")
     out.update(range(0, n_core, config["core_ckpt_every"]))
     prev = None
@@ -168,11 +178,19 @@ def _one_step(model, optimizer, ids, store, loss_fn):
     optimizer.step()
 
 
+def stored_update_steps(steps, config):
+    """가중치 변화를 저장할 Step 번호."""
+    if config["update_scope"] == "all":
+        return list(range(len(steps)))
+    return [i for i, s in enumerate(steps) if s["stage"] == "candidate"]
+
+
 def train_run(base_path, steps, store, config, seed, out_dir, report=lambda f, m: None):
     """Base Checkpoint 에서 steps 를 순서대로 학습합니다.
 
     - checkpoint_steps 마다 ckpt_stepXXXX.pt (모델 + Optimizer + 난수)
-    - Step 마다 가중치 변화량을 updates.npy (Step 수 × 가중치 수) 에 저장
+    - 저장 대상 Step(stored_update_steps) 의 가중치 변화량을 updates.npy (저장 Step 수 × 가중치 수) 에 저장.
+      float16 이면 Step 마다 최대 절대값(update_scales.npy)으로 나눠 저장합니다.
     - 마지막 가중치는 final.pt
     """
     out = Path(out_dir)
@@ -182,8 +200,11 @@ def train_run(base_path, steps, store, config, seed, out_dir, report=lambda f, m
     ckpts = set(checkpoint_steps(steps, config))
     n_params = len(flat_weights(model))
     dtype = np.float16 if config["update_dtype"] == "float16" else np.float32
+    keep = stored_update_steps(steps, config)
+    row_of = {step: row for row, step in enumerate(keep)}
     updates = np.lib.format.open_memmap(out / "updates.npy", mode="w+", dtype=dtype,
-                                        shape=(len(steps), n_params))
+                                        shape=(len(keep), n_params))
+    scales = np.ones(len(keep), dtype=np.float32)
     ckpt_bytes, save_seconds = 0, 0.0
     started = time.perf_counter()
     prev = flat_weights(model)
@@ -195,22 +216,30 @@ def train_run(base_path, steps, store, config, seed, out_dir, report=lambda f, m
             save_seconds += time.perf_counter() - t
         _one_step(model, optimizer, s["ids"], store, loss_fn)
         now = flat_weights(model)
-        updates[i] = (now - prev).astype(dtype)
+        if i in row_of:
+            delta = now - prev
+            if dtype == np.float16:
+                scales[row_of[i]] = max(float(np.abs(delta).max()), 1e-30)
+                delta = delta / scales[row_of[i]]
+            updates[row_of[i]] = delta.astype(dtype)
         prev = now
         if i % 20 == 0:
             report(i / len(steps), f"Step {i}/{len(steps)} ({s['stage']})")
     model.eval()
-    ckpt_bytes += _save_ckpt(out / "checkpoints" / f"ckpt_step{len(steps):04d}.pt", model, optimizer, len(steps))
     updates.flush()
     del updates
+    np.save(out / "update_scales.npy", scales)
+    (out / "update_steps.json").write_text(json.dumps(keep))
     torch.save(model.state_dict(), out / "final.pt")
     (out / "schedule.json").write_text(json.dumps(steps))
     return model, {
         "seconds": round(time.perf_counter() - started, 3),
         "gradient_updates": len(steps),
-        "checkpoint_steps": sorted(ckpts | {len(steps)}),
+        "checkpoint_steps": sorted(ckpts),
         "checkpoint_bytes": ckpt_bytes,
         "update_bytes": (out / "updates.npy").stat().st_size,
+        "update_steps": len(keep),
+        "update_bytes_if_all_float32": len(steps) * n_params * 4,
         "num_weights": n_params,
     }
 
@@ -254,9 +283,15 @@ def rollback_point(steps, deleted, config):
 
 
 def decide(steps, deleted, mode, method, rule, config):
-    """어떤 방법으로 지울지 정하고 그 이유를 돌려줍니다."""
+    """어떤 방법으로 지울지 정하고 그 이유를 돌려줍니다.
+
+    후보 삭제·일반 삭제 모두 method=auto 이면 SUBTRACT_RULE 로 고릅니다.
+    지울 사진이 든 Step 의 가중치 변화를 저장하지 않았으면(update_scope=candidates 인데 core 사진) rollback 만 됩니다.
+    """
     trained = len({sid for s in steps for sid in s["ids"]})
     aff = affected_steps(steps, deleted)
+    stored = set(stored_update_steps(steps, config))
+    can_subtract = all(i in stored for i in aff)
     restore, first = rollback_point(steps, deleted, config)
     stats = {
         "delete_count": len(deleted),
@@ -268,23 +303,31 @@ def decide(steps, deleted, mode, method, rule, config):
         "first_affected_step": first,
         "rollback_from_step": restore,
         "replay_steps": len(steps) - restore,
+        "updates_available": can_subtract,
     }
     checks = {
         "count_ok": len(deleted) <= rule["max_count"],
         "ratio_ok": stats["delete_ratio"] <= rule["max_ratio"],
         "step_ratio_ok": stats["affected_step_ratio"] <= rule["max_step_ratio"],
     }
+    picked = (f"맨 뒤 조각의 후보부터 {len(deleted)}장을 골랐습니다 (가장 앞 사진은 Step {first} 에 처음 나옴). "
+              if mode == "candidate" else "")
     if method == "subtract":
-        chosen, reason = "subtract", "요청에서 가중치 빼기를 직접 골랐습니다 (기준 판단 생략)"
+        if not can_subtract:
+            raise ValueError("지울 사진 중 가중치 변화를 저장하지 않은 Step(core)에 든 사진이 있어 가중치 빼기를 할 수 "
+                             "없습니다 (update_scope=candidates). rollback 을 고르십시오")
+        chosen, reason = "subtract", picked + "요청에서 가중치 빼기를 직접 골랐습니다 (기준 판단 생략)"
     elif method == "rollback":
-        chosen, reason = "rollback", "요청에서 rollback + 재학습을 직접 골랐습니다 (기준 판단 생략)"
-    elif mode == "candidate":
         chosen = "rollback"
-        reason = (f"후보 삭제: 맨 뒤 조각의 후보부터 {len(deleted)}장을 골랐고, 그중 가장 앞 사진이 Step {first} 에 "
-                  f"처음 나와서 Step {restore} Checkpoint 로 되돌린 뒤 {stats['replay_steps']} Step 만 다시 학습합니다")
+        reason = (picked + f"요청에서 rollback + 재학습을 직접 골랐습니다. Step {restore} Checkpoint 로 되돌린 뒤 "
+                  f"{stats['replay_steps']} Step 을 다시 학습합니다")
+    elif not can_subtract:
+        chosen = "rollback"
+        reason = (picked + "지울 사진이 가중치 변화를 저장하지 않은 core Step 에 있어 가중치 빼기를 할 수 없습니다. "
+                  f"Step {restore} 로 되돌려 {stats['replay_steps']} Step 을 다시 학습합니다")
     elif all(checks.values()):
         chosen = "subtract"
-        reason = (f"지울 사진 {len(deleted)}장(≤ {rule['max_count']}), 전체의 {stats['delete_ratio']:.2%}"
+        reason = picked + (f"지울 사진 {len(deleted)}장(≤ {rule['max_count']}), 전체의 {stats['delete_ratio']:.2%}"
                   f"(≤ {rule['max_ratio']:.2%}), 빼야 할 Step {stats['affected_step_ratio']:.1%}"
                   f"(≤ {rule['max_step_ratio']:.0%}) 로 모두 기준 이하라 가중치 변화만 뺍니다 (재학습 없음)")
     else:
@@ -296,7 +339,7 @@ def decide(steps, deleted, mode, method, rule, config):
         if not checks["step_ratio_ok"]:
             failed.append(f"빼야 할 Step 비율 {stats['affected_step_ratio']:.1%} > {rule['max_step_ratio']:.0%}")
         chosen = "rollback"
-        reason = (f"{', '.join(failed)} 라서 가중치 빼기로는 근사가 크다고 보고 Step {restore} 로 되돌려 "
+        reason = picked + (f"{', '.join(failed)} 라서 가중치 빼기로는 근사가 크다고 보고 Step {restore} 로 되돌려 "
                   f"{stats['replay_steps']} Step 을 다시 학습합니다")
     return {"method": chosen, "reason": reason, "rule": rule, "checks": checks, "stats": stats}
 
@@ -334,11 +377,19 @@ def subtract_updates(out_dir, steps, deleted):
     """지울 사진이 들어 있던 Step 의 가중치 변화량을 최종 가중치에서 뺍니다."""
     started = time.perf_counter()
     aff = affected_steps(steps, deleted)
-    updates = np.load(Path(out_dir) / "updates.npy", mmap_mode="r")
+    out = Path(out_dir)
+    updates = np.load(out / "updates.npy", mmap_mode="r")
+    scales = np.load(out / "update_scales.npy")
+    row_of = {step: row for row, step in enumerate(json.loads((out / "update_steps.json").read_text()))}
+    missing = [i for i in aff if i not in row_of]
+    if missing:
+        raise ValueError(f"가중치 변화를 저장하지 않은 Step 이 있습니다: {missing[:5]}")
     model = load_final(out_dir)
     vec = flat_weights(model).astype(np.float64)
     for i in aff:
-        vec -= updates[i]
+        row = row_of[i]
+        delta = updates[row].astype(np.float64)
+        vec -= delta * scales[row] if updates.dtype == np.float16 else delta
     set_flat_weights(model, vec)
     model.eval()
     removed = {sid for i in aff for sid in steps[i]["ids"]} - set(deleted)

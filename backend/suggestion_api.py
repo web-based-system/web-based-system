@@ -13,15 +13,22 @@ app.py 의 기존 코드를 고치지 않으려고 따로 둔 파일입니다 (s
   POST /api/candidate-runs/{run_id}/deletions          삭제 요청 (후보 삭제 / 일반 삭제, 삭제 사진 개수)
   GET  /api/candidate-runs/{run_id}/deletions          이 학습의 삭제 요청 목록 (방법·비용 비교)
   GET  /api/candidate-deletions/{deletion_id}          삭제 요청 하나 (고른 방법, 이유, 결과)
-  GET  /candidates                                     화면
+
+화면은 / (Step 1) 의 ③ 삭제 요청 칸에서 시나리오 "S3 · 커스텀" 을 고르면 나옵니다.
+
+S3 커스텀: 삭제 요청(S1/S2) 없이 분할의 Train 에서 후보(클래스·개수)를 직접 고릅니다.
+  Base 모델은 후보를 뺀 Train 으로 이 작업 안에서 먼저 학습합니다 (후보를 본 적 없는 Base).
 """
 import numpy as np
-from flask import render_template, request
+from flask import request
 from flask_restx import Resource, fields
 
 import candidate_unlearning as cu
 import cnn
 import history
+import improve
+
+SELF_BASE = "self"  # model_id 자리에 이 값이면: 후보 학습 작업 안에서 Base 를 직접 학습 (S3 커스텀)
 
 
 def register(A):
@@ -61,16 +68,14 @@ def register(A):
     with A.app.app_context():
         db.create_all()
 
-    def candidates_page():
-        return render_template("candidates.html")
-
-    A.app.add_url_rule("/candidates", "candidates_page", candidates_page)
-
     ns = api.namespace("candidate-runs", description="제안 기능: 삭제 후보를 맨 뒤에 몰아 학습 · 후보 삭제 · 가중치 빼기")
     ns_del = api.namespace("candidate-deletions", description="제안 기능: 삭제 요청 결과 (고른 방법과 이유)")
 
     def run_dir(run_id):
         return A.ARTIFACTS_DIR / "candidate_runs" / run_id
+
+    def base_path(run_id, model_id):
+        return run_dir(run_id) / "base.pt" if model_id == SELF_BASE else A.model_dir(model_id) / "base.pt"
 
     # ------------------------------------------------------------ 모델(스키마)
     options_model = api.model("CandidateOptions", {
@@ -85,11 +90,12 @@ def register(A):
     run_input = api.model("CandidateRunInput", {
         "split_id": fields.String(required=True, example="split_20835ba5092846d1"),
         "deletion_request_id": fields.String(
-            required=True, description="후보는 이 삭제 요청(S1/S2)의 Episode 에서 고릅니다 (Base 모델이 본 적 없는 사진)",
-            example="cifar10_seed21_S1"),
-        "model_id": fields.String(description="Base 모델 (그 삭제 요청으로 학습한 M0). 비우면 먼저 학습합니다"),
-        "candidate_class": fields.Integer(min=0, max=9, description="이 클래스의 Episode 만 후보로 (비우면 전체)"),
-        "candidate_count": fields.Integer(min=1, description="후보 수 (비우면 고른 Episode 전부)", example=500),
+            description="주면 후보를 이 삭제 요청(S1/S2)의 Episode 에서 고릅니다. 비우면 S3 커스텀: Train 전체에서 고르고 "
+                        "Base 도 후보를 뺀 Train 으로 새로 학습합니다", example="cifar10_seed21_S1"),
+        "model_id": fields.String(description="(삭제 요청이 있을 때) Base 모델 M0. 비우면 먼저 학습합니다"),
+        "candidate_class": fields.Integer(min=0, max=9, description="이 클래스에서만 후보를 고름 (비우면 전체)"),
+        "candidate_count": fields.Integer(min=1, description="후보 수 (S3 는 필수, S1/S2 는 비우면 Episode 전부)",
+                                          example=500),
         "run_mode": fields.String(enum=["mock", "research"], example="research"),
         "config": fields.Raw(description="학습 설정 (GET /options 의 config 키)", example={"slice_size": 50}),
     })
@@ -188,18 +194,32 @@ def register(A):
 
     def run_work(run_id, v):
         def work(report):
-            m = db.session.get(A.TrainedModel, v["model_id"])
-            if A.job_status(m.job_id) != "succeeded":
-                raise RuntimeError(f"Base 모델 {v['model_id']} 학습이 끝나지 않았습니다 ({A.job_status(m.job_id)})")
+            cfg = v["config"]
+            out = run_dir(run_id)
+            out.mkdir(parents=True, exist_ok=True)
             report("loading_data", 0.02, "이미지 읽는 중")
             store, label_of, (test_x, test_y) = load_train(v)
-            ep = set(A.episode_ids(A.PROJECT_ROOT / v["data_dir"], v["deletion_request_id"]))
-            base_ids = [s for s in label_of if s not in ep]
-            cfg = v["config"]
+            if v["model_id"] == SELF_BASE:  # S3 커스텀: 후보를 뺀 Train 으로 Base 학습
+                hidden = set(v["candidate_ids"])
+                base_ids = [s for s in label_of if s not in hidden]
+                data_dir = A.PROJECT_ROOT / v["data_dir"]
+                val_ids, val_y = A.split_samples(data_dir, v["dataset_id"], "validation")
+                bx, by = store.images[[store.index[s] for s in base_ids]], np.array([label_of[s] for s in base_ids])
+                base_cfg = {**A.DEFAULT_TRAIN_CONFIG, "seed": cfg["seed"], **({"epochs": 1} if v["mock"] else {})}
+                improve.train_model(bx, by, A.load_images(val_ids), val_y, test_x, test_y, base_cfg,
+                                    save_path=out / "base.pt",
+                                    report=lambda f, msg: report("base_training", 0.05 + 0.45 * f, f"Base {msg}"))
+                start = 0.5
+            else:
+                m = db.session.get(A.TrainedModel, v["model_id"])
+                if A.job_status(m.job_id) != "succeeded":
+                    raise RuntimeError(f"Base 모델 {v['model_id']} 학습이 끝나지 않았습니다 ({A.job_status(m.job_id)})")
+                ep = set(A.episode_ids(A.PROJECT_ROOT / v["data_dir"], v["deletion_request_id"]))
+                base_ids = [s for s in label_of if s not in ep]
+                start = 0.05
             steps = cu.make_schedule(base_ids, v["candidate_ids"], cfg["seed"], cfg)
-            out = run_dir(run_id)
-            model, cost = cu.train_run(A.model_dir(v["model_id"]) / "base.pt", steps, store, cfg, cfg["seed"], out,
-                                       lambda f, msg: report("training", 0.05 + 0.9 * f, msg))
+            model, cost = cu.train_run(base_path(run_id, v["model_id"]), steps, store, cfg, cfg["seed"], out,
+                                       lambda f, msg: report("training", start + (0.95 - start) * f, msg))
             n_core = sum(1 for s in steps if s["stage"] == "core")
             return {
                 "run_id": run_id,
@@ -207,6 +227,8 @@ def register(A):
                              "slices": len({s["slice"] for s in steps if s["stage"] == "candidate"}),
                              "trained_count": len({sid for s in steps for sid in s["ids"]})},
                 "storage": {"checkpoint_bytes": cost["checkpoint_bytes"], "update_bytes": cost["update_bytes"],
+                            "update_steps": cost["update_steps"], "update_scope": cfg["update_scope"],
+                            "update_bytes_if_all_float32": cost["update_bytes_if_all_float32"],
                             "num_checkpoints": len(cost["checkpoint_steps"]), "num_weights": cost["num_weights"],
                             "update_dtype": cfg["update_dtype"]},
                 "checkpoint_steps": cost["checkpoint_steps"],
@@ -250,7 +272,7 @@ def register(A):
             metrics = {"accuracy": {"before": acc(before), "after": acc(after)}}
             if compute_reference:
                 report("reference", 0.55, "Reference (처음부터 그 사진 없이) 학습")
-                ref_model, ref_cost = cu.reference_retrain(A.model_dir(v["model_id"]) / "base.pt", steps, deleted,
+                ref_model, ref_cost = cu.reference_retrain(base_path(v["run_id"], v["model_id"]), steps, deleted,
                                                            store, cfg, cfg["seed"])
                 ref = probs(ref_model)
                 metrics["accuracy"]["reference"] = acc(ref)
@@ -293,8 +315,6 @@ def register(A):
             """삭제 후보를 정하고, Base 배치 → 후보 배치(맨 뒤) 순서로 학습합니다. Step 마다 가중치 변화를 저장합니다"""
             p = api.payload
             split, req = A.check_split_and_deletion(ns, p)
-            if req is None:
-                ns.abort(400, "deletion_request_id 가 필요합니다 (후보는 그 Episode 에서 고릅니다)")
             run_mode = p.get("run_mode", "research")
             try:
                 cfg = cu.make_config({"seed": split.seed, **(p.get("config") or {})}, run_mode)
@@ -302,30 +322,35 @@ def register(A):
                 ns.abort(400, str(e))
             data_dir = A.PROJECT_ROOT / split.data_dir
             label_of = {r["sample_id"]: int(r["label"]) for r in A.train_rows(data_dir, split.dataset_id)}
-            ep = A.episode_ids(data_dir, req.deletion_request_id)
+            ep = A.episode_ids(data_dir, req.deletion_request_id) if req else sorted(label_of)
             cls = p.get("candidate_class")
             pool = [s for s in ep if cls is None or label_of[s] == cls]
             if not pool:
-                ns.abort(400, f"클래스 {cls} 의 Episode 사진이 없습니다")
+                ns.abort(400, f"클래스 {cls} 의 사진이 없습니다")
+            if req is None and not p.get("candidate_count"):
+                ns.abort(400, "S3 커스텀은 후보 수(candidate_count)를 넣으십시오")
             count = p.get("candidate_count") or len(pool)
             if count > len(pool):
                 ns.abort(400, f"고를 수 있는 후보는 {len(pool)}장입니다")
             rng = np.random.default_rng(cfg["seed"])
             cands = sorted(rng.choice(pool, count, replace=False).tolist())
 
-            if p.get("model_id"):
+            if req is None:
+                model_id = SELF_BASE
+            elif p.get("model_id"):
                 model_id = A.check_base_model(ns, p["model_id"], req).model_id
             else:
                 model_id = A.start_base_for_experiment(split, req, run_mode)
+            source = req.deletion_request_id if req else "S3"
             r = CandidateRun(run_id=A.new_id("crun"), job_id=A.new_id("job"), split_id=split.split_id,
-                             deletion_request_id=req.deletion_request_id, model_id=model_id,
-                             candidate_source={"from": req.deletion_request_id, "class": cls, "count": count},
+                             deletion_request_id=source, model_id=model_id,
+                             candidate_source={"from": source, "class": cls, "count": count},
                              candidate_ids=cands, run_mode=run_mode, config=cfg)
             db.session.add(r)
             db.session.add(A.Job(job_id=r.job_id, operation="candidate_run", target_id=r.run_id))
             db.session.commit()
             v = {"model_id": model_id, "data_dir": split.data_dir, "dataset_id": split.dataset_id,
-                 "deletion_request_id": req.deletion_request_id, "candidate_ids": cands, "config": cfg}
+                 "deletion_request_id": source, "candidate_ids": cands, "config": cfg, "mock": run_mode == "mock"}
             A.start_job(r.job_id, run_work(r.run_id, v))
             return run_view(r), 202, {"Location": f"/api/candidate-runs/{r.run_id}"}
 
