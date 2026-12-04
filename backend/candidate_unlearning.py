@@ -50,14 +50,16 @@ DEFAULT_CONFIG = {
 }
 MOCK_OVERRIDES = {"core_batches": 20, "core_ckpt_every": 20, "candidate_repeat": 2}
 
-# 가중치 빼기 vs rollback + 재학습 판단 기준.
-# !! 지금 값은 임시(placeholder)입니다. 후보·가중치 빼기 실험 결과가 나오면 바꾸십시오. !!
-# 세 조건을 모두 만족하면 가중치 빼기, 하나라도 넘으면 rollback + 재학습.
+# 가중치 빼기 vs rollback + 재학습 판단 기준. 세 조건을 모두 만족하면 가중치 빼기, 하나라도 넘으면 rollback + 재학습.
+# 근거 (2026-12-04 보조 실험, CIFAR-10, Adam, 시드 21/42): 섞어서 학습한 모델에서 삭제 사진이 든 배치의
+# 가중치 변화를 빼면 1장 삭제 + 학습 10,000장(빼는 Step 0.5%)일 때만 Gap 이 줄고 정확도가 유지됐습니다.
+# 1장이라도 학습 5,000장(0.02%) 이하면 Gap 이 오히려 커졌고, 50장(빼는 Step 23% 이상)부터는 Test 정확도가 무너졌습니다.
 SUBTRACT_RULE = {
-    "max_count": 50,         # 지울 사진 수 ≤ 50장
-    "max_ratio": 0.01,       # 지울 사진 수 / 이 학습에 쓴 사진 수 ≤ 1%
-    "max_step_ratio": 0.25,  # 빼야 하는 Step 수 / 전체 Step 수 ≤ 25% (많이 빼면 다른 사진 기여도 많이 사라짐)
+    "max_count": 1,           # 지울 사진 수 ≤ 1장
+    "max_ratio": 0.0001,      # 지울 사진 수 / 이 학습에 쓴 사진 수 ≤ 0.01% (1 / 10,000)
+    "max_step_ratio": 0.005,  # 빼야 하는 Step 수 / 전체 Step 수 ≤ 0.5%
 }
+RULE_SOURCE = "보조 실험 (CIFAR-10, 시드 21/42): 1장 / 10,000장, 빼는 Step 0.5% 에서만 Gap 감소"
 METHODS = ("auto", "subtract", "rollback")
 MODES = ("candidate", "general")
 
@@ -282,13 +284,14 @@ def rollback_point(steps, deleted, config):
     return max(c for c in checkpoint_steps(steps, config) if c <= first), first
 
 
-def decide(steps, deleted, mode, method, rule, config):
+def decide(steps, deleted, mode, method, rule, config, total_count=None):
     """어떤 방법으로 지울지 정하고 그 이유를 돌려줍니다.
 
     후보 삭제·일반 삭제 모두 method=auto 이면 SUBTRACT_RULE 로 고릅니다.
     지울 사진이 든 Step 의 가중치 변화를 저장하지 않았으면(update_scope=candidates 인데 core 사진) rollback 만 됩니다.
     """
-    trained = len({sid for s in steps for sid in s["ids"]})
+    # 전체 데이터 = 모델이 지금까지 배운 사진 수 (Base 학습 + 후보). 주지 않으면 추가 학습에 쓴 사진 수
+    trained = total_count or len({sid for s in steps for sid in s["ids"]})
     aff = affected_steps(steps, deleted)
     stored = set(stored_update_steps(steps, config))
     can_subtract = all(i in stored for i in aff)
@@ -327,17 +330,17 @@ def decide(steps, deleted, mode, method, rule, config):
                   f"Step {restore} 로 되돌려 {stats['replay_steps']} Step 을 다시 학습합니다")
     elif all(checks.values()):
         chosen = "subtract"
-        reason = picked + (f"지울 사진 {len(deleted)}장(≤ {rule['max_count']}), 전체의 {stats['delete_ratio']:.2%}"
-                  f"(≤ {rule['max_ratio']:.2%}), 빼야 할 Step {stats['affected_step_ratio']:.1%}"
-                  f"(≤ {rule['max_step_ratio']:.0%}) 로 모두 기준 이하라 가중치 변화만 뺍니다 (재학습 없음)")
+        reason = picked + (f"지울 사진 {len(deleted)}장(≤ {rule['max_count']}), 전체의 {stats['delete_ratio']:.3%}"
+                  f"(≤ {rule['max_ratio']:.3%}), 빼야 할 Step {stats['affected_step_ratio']:.2%}"
+                  f"(≤ {rule['max_step_ratio']:.2%}) 로 모두 기준 이하라 가중치 변화만 뺍니다 (재학습 없음)")
     else:
         failed = []
         if not checks["count_ok"]:
             failed.append(f"사진 수 {len(deleted)} > {rule['max_count']}")
         if not checks["ratio_ok"]:
-            failed.append(f"비율 {stats['delete_ratio']:.2%} > {rule['max_ratio']:.2%}")
+            failed.append(f"비율 {stats['delete_ratio']:.3%} > {rule['max_ratio']:.3%}")
         if not checks["step_ratio_ok"]:
-            failed.append(f"빼야 할 Step 비율 {stats['affected_step_ratio']:.1%} > {rule['max_step_ratio']:.0%}")
+            failed.append(f"빼야 할 Step 비율 {stats['affected_step_ratio']:.2%} > {rule['max_step_ratio']:.2%}")
         chosen = "rollback"
         reason = picked + (f"{', '.join(failed)} 라서 가중치 빼기로는 근사가 크다고 보고 Step {restore} 로 되돌려 "
                   f"{stats['replay_steps']} Step 을 다시 학습합니다")

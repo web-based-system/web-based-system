@@ -14,7 +14,18 @@ app.py 의 기존 코드를 고치지 않으려고 따로 둔 파일입니다 (s
   GET  /api/candidate-runs/{run_id}/deletions          이 학습의 삭제 요청 목록 (방법·비용 비교)
   GET  /api/candidate-deletions/{deletion_id}          삭제 요청 하나 (고른 방법, 이유, 결과)
 
-화면은 / (Step 1) 의 ③ 삭제 요청 칸에서 시나리오 "S3 · 커스텀" 을 고르면 나옵니다.
+  POST /api/candidate-sets/                            ① 데이터셋을 고르고 삭제 후보 지정 (클래스·개수·시드)
+  GET  /api/candidate-sets/                            지정한 후보 목록 (?dataset_id=)
+  GET  /api/candidate-sets/{candidate_set_id}          후보 지정 하나
+  POST /api/deletion-requests/candidate                ③ 후보 삭제 요청: 기존 삭제 요청과 같고, Episode 만 후보 사진
+                                                       (deletion_request.is_candidate = True, scenario "C")
+
+화면: / (Step 1) 의 ① 에서 삭제 후보 지정, ③ 의 "후보 삭제 요청" 버튼.
+후보 삭제 요청을 불러오면 ③ 아래에 후보 학습(맨 뒤에 몰아 학습) · 후보 삭제 칸이 나옵니다.
+
+후보 삭제 요청의 Episode 목록은 forget_requests.csv 가 아니라 DB(candidate_request 테이블)에 있습니다.
+app.py 의 episode_ids() 를 아래 register() 에서 감싸서, 후보 삭제 요청이면 DB 의 목록을 돌려주게 합니다
+(M0 학습, Memory Bank, 실험 등 기존 흐름을 그대로 쓸 수 있음).
 
 S3 커스텀: 삭제 요청(S1/S2) 없이 분할의 Train 에서 후보(클래스·개수)를 직접 고릅니다.
   Base 모델은 후보를 뺀 Train 으로 이 작업 안에서 먼저 학습합니다 (후보를 본 적 없는 Base).
@@ -65,8 +76,43 @@ def register(A):
         decision = db.Column(db.JSON, nullable=False)
         created_at = db.Column(db.DateTime(timezone=True), default=A.utc_now)
 
+    class CandidateSet(db.Model):
+        """① 에서 지정한 삭제 후보 규칙. 실제 sample_id 는 분할의 Train 에서 고릅니다 (후보 삭제 요청을 만들 때)."""
+
+        __tablename__ = "candidate_set"
+        candidate_set_id = db.Column(db.String(40), primary_key=True)  # cset_ + UUID
+        dataset_id = db.Column(db.String(20), nullable=False)
+        candidate_class = db.Column(db.Integer)  # 없으면 모든 클래스
+        count = db.Column(db.Integer, nullable=False)
+        seed = db.Column(db.Integer, nullable=False)
+        created_at = db.Column(db.DateTime(timezone=True), default=A.utc_now)
+
+    class CandidateRequest(db.Model):
+        """후보 삭제 요청의 Episode(= 후보 사진) 목록."""
+
+        __tablename__ = "candidate_request"
+        deletion_request_id = db.Column(db.String(40), primary_key=True)
+        candidate_set_id = db.Column(db.String(40), nullable=False)
+        sample_ids = db.Column(db.JSON, nullable=False)
+
     with A.app.app_context():
         db.create_all()
+        # 이미 있던 DB 에는 deletion_request.is_candidate 칸이 없으므로 추가합니다 (기존 요청은 False)
+        cols = {c["name"] for c in db.inspect(db.engine).get_columns("deletion_request")}
+        if "is_candidate" not in cols:
+            with db.engine.begin() as conn:
+                conn.execute(db.text(
+                    "ALTER TABLE deletion_request ADD COLUMN is_candidate BOOLEAN NOT NULL DEFAULT 0"))
+
+    A.SCENARIOS.setdefault("C", "Candidate (삭제 후보)")
+    original_episode_ids = A.episode_ids
+
+    def episode_ids(data_dir, request_id):
+        """후보 삭제 요청이면 DB 의 후보 목록, 아니면 원래대로 forget_requests.csv."""
+        row = db.session.get(CandidateRequest, request_id)
+        return sorted(row.sample_ids) if row else original_episode_ids(data_dir, request_id)
+
+    A.episode_ids = episode_ids
 
     ns = api.namespace("candidate-runs", description="제안 기능: 삭제 후보를 맨 뒤에 몰아 학습 · 후보 삭제 · 가중치 빼기")
     ns_del = api.namespace("candidate-deletions", description="제안 기능: 삭제 요청 결과 (고른 방법과 이유)")
@@ -82,8 +128,9 @@ def register(A):
         "schema_version": fields.String(example=V),
         "config": fields.Raw(description="학습 설정 기본값", example=cu.DEFAULT_CONFIG),
         "mock_overrides": fields.Raw(description="run_mode=mock 일 때 바뀌는 값", example=cu.MOCK_OVERRIDES),
-        "subtract_rule": fields.Raw(description="가중치 빼기 판단 기준 (임시값)", example=cu.SUBTRACT_RULE),
-        "rule_is_placeholder": fields.Boolean(example=True),
+        "subtract_rule": fields.Raw(description="가중치 빼기 판단 기준", example=cu.SUBTRACT_RULE),
+        "rule_is_placeholder": fields.Boolean(example=False),
+        "rule_source": fields.String(description="기준의 근거"),
         "modes": fields.List(fields.String, example=list(cu.MODES)),
         "methods": fields.List(fields.String, example=list(cu.METHODS)),
     })
@@ -288,6 +335,136 @@ def register(A):
                     "eval_sets": {k: int(len(subsets[k][1])) for k in subsets}}
         return work
 
+    # ------------------------------------------------------------ ① 삭제 후보 지정 / ③ 후보 삭제 요청
+    ns_sets = api.namespace("candidate-sets", description="① 데이터셋을 고르고 삭제 후보 지정")
+    set_input = api.model("CandidateSetInput", {
+        "dataset_id": fields.String(required=True, example="cifar10"),
+        "candidate_class": fields.Integer(min=0, max=9, description="이 클래스에서만 후보를 고름 (비우면 모든 클래스)"),
+        "count": fields.Integer(required=True, min=1, description="후보 사진 수", example=500),
+        "seed": fields.Integer(description="후보를 고르는 시드 (기본 21)", example=21),
+    })
+    set_model = api.model("CandidateSet", {
+        "schema_version": fields.String(example=V),
+        "candidate_set_id": fields.String(example="cset_3f2a..."),
+        "dataset_id": fields.String(example="cifar10"),
+        "candidate_class": fields.Integer(description="null 이면 모든 클래스"),
+        "count": fields.Integer(example=500),
+        "seed": fields.Integer(example=21),
+        "created_at": fields.DateTime(),
+    })
+    cand_request_input = api.model("CandidateDeletionRequestInput", {
+        "split_id": fields.String(required=True, example="split_20835ba5092846d1"),
+        "candidate_set_id": fields.String(required=True, description="① 에서 지정한 삭제 후보", example="cset_3f2a..."),
+    })
+
+    def set_view(c):
+        return {"schema_version": V, "candidate_set_id": c.candidate_set_id, "dataset_id": c.dataset_id,
+                "candidate_class": c.candidate_class, "count": c.count, "seed": c.seed, "created_at": c.created_at}
+
+    @ns_sets.route("/")
+    class CandidateSetList(Resource):
+        @ns_sets.doc("삭제 후보 목록")
+        @ns_sets.param("dataset_id", "이 데이터셋의 후보 지정만", _in="query")
+        @ns_sets.marshal_list_with(set_model)
+        def get(self):
+            """지정한 삭제 후보 목록 (최근 것부터)"""
+            q = CandidateSet.query
+            if request.args.get("dataset_id"):
+                q = q.filter_by(dataset_id=request.args["dataset_id"])
+            return [set_view(c) for c in q.order_by(CandidateSet.created_at.desc())]
+
+        @ns_sets.doc("삭제 후보 지정")
+        @ns_sets.expect(set_input, validate=True)
+        @ns_sets.response(400, "데이터셋이 없거나 개수가 너무 많습니다")
+        @ns_sets.marshal_with(set_model, code=201)
+        def post(self):
+            """데이터셋을 고르고 삭제 후보(클래스·개수·시드)를 지정합니다. 사진은 분할의 Train 에서 고릅니다"""
+            p = api.payload
+            if p["dataset_id"] not in A.DATASETS:
+                ns_sets.abort(400, f"{p['dataset_id']} 데이터셋이 없습니다")
+            per_class = A.SPLIT_SIZES_PER_CLASS["train"]
+            limit = per_class if p.get("candidate_class") is not None else per_class * 10
+            if p["count"] > limit:
+                ns_sets.abort(400, f"후보는 {limit}장까지 지정할 수 있습니다 (분할 Train 의 크기)")
+            c = CandidateSet(candidate_set_id=A.new_id("cset"), dataset_id=p["dataset_id"],
+                             candidate_class=p.get("candidate_class"), count=p["count"], seed=p.get("seed", 21))
+            db.session.add(c)
+            db.session.commit()
+            return set_view(c), 201
+
+    @ns_sets.route("/<string:candidate_set_id>")
+    @ns_sets.response(404, "그 ID 의 후보 지정이 없습니다")
+    class CandidateSetItem(Resource):
+        @ns_sets.doc("삭제 후보 보기")
+        @ns_sets.marshal_with(set_model)
+        def get(self, candidate_set_id):
+            """후보 지정 하나"""
+            c = db.session.get(CandidateSet, candidate_set_id)
+            if c is None:
+                ns_sets.abort(404, f"{candidate_set_id} 후보 지정이 없습니다")
+            return set_view(c)
+
+    ns_dels = A.ns_deletions
+
+    @ns_dels.route("/candidate")
+    class CandidateDeletionRequestCreate(Resource):
+        @ns_dels.doc("후보 삭제 요청 만들기")
+        @ns_dels.expect(cand_request_input, validate=True)
+        @ns_dels.response(200, "같은 후보 삭제 요청이 이미 있어 그것을 돌려줍니다", A.deletion_model)
+        @ns_dels.response(400, "분할이나 후보 지정이 없습니다")
+        @ns_dels.marshal_with(A.deletion_model, code=201)
+        def post(self):
+            """기존 삭제 요청과 같지만, 삭제할 사진(Episode)이 ① 에서 지정한 후보 사진입니다 (is_candidate = True)"""
+            p = api.payload
+            split = db.session.get(A.Split, p["split_id"])
+            if split is None:
+                ns_dels.abort(400, f"{p['split_id']} 분할이 없습니다. 먼저 분할을 만드십시오")
+            c = db.session.get(CandidateSet, p["candidate_set_id"])
+            if c is None:
+                ns_dels.abort(400, f"{p['candidate_set_id']} 후보 지정이 없습니다. ① 에서 먼저 지정하십시오")
+            if c.dataset_id != split.dataset_id:
+                ns_dels.abort(400, f"후보는 {c.dataset_id}, 분할은 {split.dataset_id} 입니다")
+            request_id = f"{split.dataset_id}_seed{split.seed}_C_{c.candidate_set_id[5:13]}"
+            old = db.session.get(A.DeletionRequest, request_id)
+            if old is not None:
+                return A.deletion_view(old), 200
+
+            data_dir = A.PROJECT_ROOT / split.data_dir
+            try:
+                label_of = {r["sample_id"]: int(r["label"]) for r in A.train_rows(data_dir, split.dataset_id)}
+            except A.PipelineError as e:
+                A.abort_pipeline(ns_dels, e)
+
+            def pick():
+                pool = sorted(s for s, y in label_of.items() if c.candidate_class is None or y == c.candidate_class)
+                if c.count > len(pool):
+                    ns_dels.abort(400, f"이 분할의 Train 에서 고를 수 있는 후보는 {len(pool)}장입니다")
+                return sorted(np.random.default_rng(c.seed).choice(pool, c.count, replace=False).tolist())
+
+            episode = pick()
+            ep_set = set(episode)
+            base = [s for s in label_of if s not in ep_set]
+            n = A.DATASETS[split.dataset_id]["num_classes"]
+            config = {"dataset_id": split.dataset_id, "split_id": split.split_id, "scenario": "C",
+                      "candidate_set_id": c.candidate_set_id, "candidate_class": c.candidate_class,
+                      "count": c.count, "seed": c.seed}
+            req = A.DeletionRequest(
+                deletion_request_id=request_id, split_id=split.split_id, scenario="C", seed=split.seed,
+                target_class=c.candidate_class,
+                request_hash=A.sha256_json({"config": config, "episode_ids": episode}),
+                forget_requests_sha256=A.sha256_json(episode),  # CSV 가 아니라 DB 에 있으므로 목록의 해시
+                base_count=len(base), episode_count=len(episode),
+                base_class_counts=[sum(1 for s in base if label_of[s] == k) for k in range(n)],
+                episode_class_counts=[sum(1 for s in episode if label_of[s] == k) for k in range(n)],
+                checks={"overlap_ids": 0, "union_equals_train": len(base) + len(episode) == len(label_of),
+                        "episode_count_ok": len(episode) == c.count, "reproduced": pick() == episode},
+                is_candidate=True)
+            db.session.add(req)
+            db.session.add(CandidateRequest(deletion_request_id=request_id, candidate_set_id=c.candidate_set_id,
+                                            sample_ids=episode))
+            db.session.commit()
+            return A.deletion_view(req), 201, {"Location": f"/api/deletion-requests/{request_id}"}
+
     # ------------------------------------------------------------ Resource
     @ns.route("/options")
     class CandidateOptions(Resource):
@@ -296,7 +473,8 @@ def register(A):
         def get(self):
             """후보 학습 설정 기본값과 가중치 빼기 판단 기준 (지금은 임시값)"""
             return {"schema_version": V, "config": cu.DEFAULT_CONFIG, "mock_overrides": cu.MOCK_OVERRIDES,
-                    "subtract_rule": cu.SUBTRACT_RULE, "rule_is_placeholder": True,
+                    "subtract_rule": cu.SUBTRACT_RULE, "rule_is_placeholder": False,
+                    "rule_source": cu.RULE_SOURCE,
                     "modes": list(cu.MODES), "methods": list(cu.METHODS)}
 
     @ns.route("/")
@@ -445,7 +623,9 @@ def register(A):
                         raise ValueError("삭제 사진 개수(count)를 넣으십시오")
                     deleted = (cu.pick_candidates(steps, count) if mode == "candidate"
                                else cu.pick_general(steps, count, r.config["seed"] + count))
-                decision = cu.decide(steps, deleted, mode, method, rule, r.config)
+                split = db.session.get(A.Split, r.split_id)
+                total = len(A.train_rows(A.PROJECT_ROOT / split.data_dir, split.dataset_id))
+                decision = cu.decide(steps, deleted, mode, method, rule, r.config, total_count=total)
             except ValueError as e:
                 ns.abort(400, str(e))
             d = CandidateDeletion(deletion_id=A.new_id("cdel"), job_id=A.new_id("job"), run_id=run_id, mode=mode,

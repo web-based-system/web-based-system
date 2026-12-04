@@ -258,7 +258,7 @@
         color: var(--text);
         font-weight: 500;
       }
-      /* S3 커스텀: 삭제 후보 · 후보 삭제 */
+      /* 후보 삭제 요청: 후보 학습 · 후보 삭제 */
       .s3-note {
         background: #f1f5fd;
         border-radius: 8px;
@@ -343,6 +343,27 @@
           <button id="btn-summary">요약 보기</button>
         </div>
         <div id="dataset-info" class="msg"></div>
+        <!-- 삭제 후보 지정: 나중에 지워 달라고 할 수도 있는 사진. ③ 의 "후보 삭제 요청" 에서 씁니다 -->
+        <div class="row" style="margin-top: 12px">
+          <label
+            >삭제 후보 클래스
+            <select id="cand-class">
+              <option value="">전체</option>
+            </select></label
+          >
+          <label
+            >삭제 후보 개수 <input id="cand-count" type="number" min="1" value="500"
+          /></label>
+          <label
+            >후보 시드 <input id="cand-seed" type="number" value="21"
+          /></label>
+          <button id="btn-cand">삭제 후보 지정</button>
+          <label
+            >지정한 후보
+            <select id="cand-set"></select
+          ></label>
+        </div>
+        <div id="msg-cand" class="msg"></div>
         <div id="summary" class="hidden">
           <div class="cards" id="summary-cards"></div>
           <div class="two">
@@ -400,6 +421,12 @@
       <section>
         <h2><span class="step">3</span>삭제 요청 (Base / Episode)</h2>
         <div class="row">
+          <button id="btn-del-cand">후보 삭제 요청</button>
+          <span id="cand-info" class="msg" style="margin: 0 0 8px"
+            >① 에서 지정한 삭제 후보를 Episode(삭제할 사진)로 하는 삭제 요청을 만듭니다.</span
+          >
+        </div>
+        <div class="row">
           <label
             >시나리오
             <select id="scenario">
@@ -407,48 +434,76 @@
               <option value="S2">
                 S2 · Class-Concentrated (한 클래스에서 500장)
               </option>
-              <option value="S3">S3 · 커스텀 (삭제 후보 지정 · 후보 삭제)</option>
             </select>
           </label>
-          <label class="s12"
+          <label
             >삭제 시드 <input id="del-seed" type="number" value="21"
           /></label>
           <label id="target-wrap" class="hidden"
             >대상 클래스
             <select id="target-class"></select
           ></label>
-          <button class="s12" id="btn-del">삭제 요청 저장</button>
-          <label class="s12"
+          <button id="btn-del">삭제 요청 저장</button>
+          <label
             >삭제 요청 ID
             <input
               id="del-id"
               type="text"
               placeholder="예: del_b82078ff561eaf12"
           /></label>
-          <button class="ghost s12" id="btn-del-get">ID로 불러오기</button>
+          <button class="ghost" id="btn-del-get">ID로 불러오기</button>
         </div>
         <div id="msg-del" class="msg"></div>
 
-        <!-- S3 커스텀: 삭제 후보 지정 → 후보를 맨 뒤에 몰아 학습 → 후보 삭제 -->
-        <div id="s3" class="hidden">
-          <div class="s3-note">
-            <b>삭제 후보 지정</b>: 지워 달라고 할 수도 있는 사진(후보)을 고릅니다. Base 는 후보를 뺀 Train 으로 학습하고,
-            추가 학습의 <b>맨 뒤</b>에 후보를 조각 단위로 몰아서 학습합니다. 조각이 시작할 때마다 Checkpoint 를,
-            후보가 든 Step 마다 가중치 변화(float16)를 저장합니다.<br />
-            <b>후보 삭제</b>: 삭제 데이터 개수만큼 <b>맨 뒤 조각의 후보부터</b> 자동으로 지웁니다. 처리 방법이 자동이면
-            지울 사진이 적을 때(개수·비율·빼야 할 Step 비율이 모두 기준 이하) <b>가중치 빼기</b>, 아니면 가장 앞 후보 조각
-            직전 Checkpoint 로 <b>rollback 후 재학습</b>합니다.
+        <div id="deletion" class="hidden">
+          <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
+          <div class="cards" id="del-cards"></div>
+
+          <!-- Stacked Bar Chart: 클래스별 Base/Episode 구성 -->
+          <h3 style="font-size: 13px; margin: 16px 0 8px">
+            클래스별 Base / Episode 구성
+          </h3>
+          <div class="bars" id="bars-deletion"></div>
+          <div class="legend">
+            <span><i style="background: var(--base)"></i>Base (남길 것)</span>
+            <span
+              ><i style="background: var(--episode)"></i>Episode (삭제
+              대상)</span
+            >
           </div>
-          <div class="row">
+
+          <!-- Image Grid: 삭제 대상 이미지 -->
+          <h3 style="font-size: 13px; margin: 20px 0 0">
+            삭제 대상 이미지
+            <span
+              id="grid-count"
+              style="color: var(--muted); font-weight: 400"
+            ></span>
+          </h3>
+          <div class="row" style="margin-top: 8px">
             <label
-              >후보 클래스
-              <select id="s3-class">
+              >클래스로 거르기
+              <select id="grid-filter">
                 <option value="">전체</option>
               </select></label
             >
-            <label
-              >후보 개수 <input id="s3-count" type="number" min="1" value="500"
-            /></label>
+          </div>
+          <div class="grid" id="grid"></div>
+          <div style="text-align: center; margin-top: 12px">
+            <button class="ghost hidden" id="btn-more">더 보기</button>
+          </div>
+        </div>
+        <!-- 후보 삭제 요청일 때만: 후보를 맨 뒤에 몰아 학습 → 후보 삭제 -->
+        <div id="s3" class="hidden">
+          <h3 style="font-size: 13px; margin: 16px 0 0">후보 학습 · 후보 삭제</h3>
+          <div class="s3-note">
+            <b>후보 학습</b>: Base(후보를 뺀 Train)로 학습한 M0 에서 이어서, 추가 학습의 <b>맨 뒤</b>에 후보를 조각 단위로
+            몰아서 학습합니다. 조각이 시작할 때마다 Checkpoint 를, 후보가 든 Step 마다 가중치 변화(float16)를 저장합니다.<br />
+            <b>후보 삭제</b>: 삭제 데이터 개수만큼 <b>맨 뒤 조각의 후보부터</b> 자동으로 지웁니다. 처리 방법이 자동이면
+            기준(사진 수·전체 대비 비율·빼야 할 Step 비율)을 모두 만족할 때만 <b>가중치 빼기</b>, 아니면 가장 앞 후보 조각
+            직전 Checkpoint 로 <b>rollback 후 재학습</b>합니다.
+          </div>
+          <div class="row">
             <label
               >실행 모드
               <select id="s3-mode">
@@ -456,7 +511,11 @@
                 <option value="mock">mock (빠른 확인)</option>
               </select></label
             >
-            <button id="btn-s3-run">삭제 후보 지정</button>
+            <label
+              >Base 모델 ID (선택)
+              <input id="s3-model" type="text" placeholder="비우면 M0 를 먼저 학습"
+            /></label>
+            <button id="btn-s3-run">후보 학습 시작</button>
             <label
               >후보 학습 ID
               <input id="s3-run-id" type="text" placeholder="crun_..."
@@ -522,44 +581,6 @@
           </div>
         </div>
 
-        <div id="deletion" class="hidden">
-          <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
-          <div class="cards" id="del-cards"></div>
-
-          <!-- Stacked Bar Chart: 클래스별 Base/Episode 구성 -->
-          <h3 style="font-size: 13px; margin: 16px 0 8px">
-            클래스별 Base / Episode 구성
-          </h3>
-          <div class="bars" id="bars-deletion"></div>
-          <div class="legend">
-            <span><i style="background: var(--base)"></i>Base (남길 것)</span>
-            <span
-              ><i style="background: var(--episode)"></i>Episode (삭제
-              대상)</span
-            >
-          </div>
-
-          <!-- Image Grid: 삭제 대상 이미지 -->
-          <h3 style="font-size: 13px; margin: 20px 0 0">
-            삭제 대상 이미지
-            <span
-              id="grid-count"
-              style="color: var(--muted); font-weight: 400"
-            ></span>
-          </h3>
-          <div class="row" style="margin-top: 8px">
-            <label
-              >클래스로 거르기
-              <select id="grid-filter">
-                <option value="">전체</option>
-              </select></label
-            >
-          </div>
-          <div class="grid" id="grid"></div>
-          <div style="text-align: center; margin-top: 12px">
-            <button class="ghost hidden" id="btn-more">더 보기</button>
-          </div>
-        </div>
       </section>
     </main>
 
@@ -661,7 +682,7 @@
               `<option value="${i}" ${i === 3 ? "selected" : ""}>${i} · ${c}</option>`,
           )
           .join("");
-        $("s3-class").innerHTML =
+        $("cand-class").innerHTML =
           `<option value="">전체</option>` +
           d.class_names
             .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
@@ -791,6 +812,9 @@
       async function getDeletion(id, note = "불러왔습니다.") {
         const { data } = await api("GET", `/api/deletion-requests/${id}`);
         $("del-id").value = data.deletion_request_id;
+        currentDeletion = data;
+        $("s3").classList.toggle("hidden", !data.is_candidate);
+        $("s3-run").classList.add("hidden");
         if ($("dataset").value !== data.dataset_id) {
           $("dataset").value = data.dataset_id;
           showDatasetInfo();
@@ -804,6 +828,7 @@
           card("삭제 수 (Episode)", fmt(data.episode_count), "bad") +
           card("남는 수 (Base)", fmt(data.base_count)) +
           card("시나리오", `${data.scenario} · ${data.scenario_name}`) +
+          card("요청 종류", data.is_candidate ? "후보 삭제 요청" : "일반 삭제 요청") +
           card("시드", data.seed) +
           (data.target_class !== null
             ? card(
@@ -838,7 +863,7 @@
         setMsg(
           "msg-del",
           `삭제 요청 ${data.deletion_request_id} · 분할 ${data.split_id} · ${note} ` +
-            `(중복 ${c.overlap_ids} · 합집합=Train ${c.union_equals_train ? "예" : "아니오"} · 500장 ${c.episode_count_ok ? "예" : "아니오"})`,
+            `(중복 ${c.overlap_ids} · 합집합=Train ${c.union_equals_train ? "예" : "아니오"} · 삭제 수 ${fmt(data.episode_count)}장 ${c.episode_count_ok ? "예" : "아니오"})`,
         );
       }
 
@@ -862,7 +887,7 @@
           .join("");
       }
 
-      // ------------------------------------------------------------------ 3. S3 커스텀 (후보 삭제)
+      // ------------------------------------------------------------------ 3. 후보 학습 · 후보 삭제 (후보 삭제 요청일 때)
       let s3RunId = null;
       let s3Offset = 0;
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -871,18 +896,57 @@
       const METHOD = { subtract: "가중치 빼기", rollback: "rollback + 재학습" };
 
       async function s3Start() {
-        if (!currentSplit)
-          throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
         const body = {
-          split_id: currentSplit.split_id,
-          candidate_count: Number($("s3-count").value),
+          split_id: currentSplit ? currentSplit.split_id : currentDeletion.split_id,
+          deletion_request_id: currentDeletion.deletion_request_id,
           run_mode: $("s3-mode").value,
         };
-        if ($("s3-class").value !== "")
-          body.candidate_class = Number($("s3-class").value);
+        if ($("s3-model").value.trim()) body.model_id = $("s3-model").value.trim();
         const { data } = await api("POST", "/api/candidate-runs/", body);
         $("s3-run-id").value = data.run_id;
         await s3Load(data.run_id);
+      }
+
+      // ------------------------------------------------------------------ ① 삭제 후보 지정 · ③ 후보 삭제 요청
+      let currentDeletion = null;
+
+      function candLabel(c) {
+        const cls = c.candidate_class == null ? "모든 클래스" : `클래스 ${c.candidate_class} · ${className(c.candidate_class)}`;
+        return `${cls} · ${fmt(c.count)}장 · 시드 ${c.seed}`;
+      }
+
+      async function loadCandSets(selectId) {
+        const { data } = await api("GET", `/api/candidate-sets/?dataset_id=${$("dataset").value}`);
+        $("cand-set").innerHTML = data.length
+          ? data.map((c) => `<option value="${c.candidate_set_id}">${candLabel(c)}</option>`).join("")
+          : `<option value="">(아직 없음)</option>`;
+        if (selectId) $("cand-set").value = selectId;
+      }
+
+      async function createCandSet() {
+        const body = {
+          dataset_id: $("dataset").value,
+          count: Number($("cand-count").value),
+          seed: Number($("cand-seed").value),
+        };
+        if ($("cand-class").value !== "") body.candidate_class = Number($("cand-class").value);
+        const { data } = await api("POST", "/api/candidate-sets/", body);
+        await loadCandSets(data.candidate_set_id);
+        setMsg("msg-cand", `삭제 후보를 지정했습니다: ${candLabel(data)} (${data.candidate_set_id}). 사진은 ② 분할의 Train 에서 고르고, ③ 의 "후보 삭제 요청" 에서 씁니다.`);
+      }
+
+      async function createCandDeletion() {
+        if (!currentSplit) throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
+        if (!$("cand-set").value) throw new Error("먼저 1단계에서 삭제 후보를 지정하십시오.");
+        setMsg("msg-del", "후보 삭제 요청을 만드는 중…");
+        const { status, data } = await api("POST", "/api/deletion-requests/candidate", {
+          split_id: currentSplit.split_id,
+          candidate_set_id: $("cand-set").value,
+        });
+        await getDeletion(
+          data.deletion_request_id,
+          status === 201 ? "후보 삭제 요청을 새로 만들었습니다." : "같은 후보 삭제 요청이 이미 있어 그것을 불러왔습니다.",
+        );
       }
 
       async function s3Load(id) {
@@ -902,7 +966,7 @@
         const src = r.candidate_source;
         $("s3-cards").innerHTML =
           card("삭제 후보", `${fmt(r.candidate_count)}장`) +
-          card("후보 클래스", src.class == null ? "전체" : `${src.class} · ${className(src.class)}`) +
+          card("후보 삭제 요청", src.from) +
           card("Step (Base + 후보)", `${s.core_steps} + ${s.candidate_steps}`) +
           card("후보 조각", s.slices) +
           card("Checkpoint", `${st.num_checkpoints}개 · ${mb(st.checkpoint_bytes)}`) +
@@ -926,8 +990,8 @@
         const { data: opt } = await api("GET", "/api/candidate-runs/options");
         const rule = opt.subtract_rule;
         $("s3-rule").textContent =
-          `자동 기준: 지울 사진 ≤ ${rule.max_count}장, 학습 사진의 ${pct(rule.max_ratio)} 이하, ` +
-          `빼야 할 Step ≤ ${pct(rule.max_step_ratio)} 이면 가중치 빼기${opt.rule_is_placeholder ? " (임시값)" : ""}`;
+          `자동 기준: 지울 사진 ≤ ${rule.max_count}장, 전체 데이터의 ${(rule.max_ratio * 100).toFixed(2)}% 이하, ` +
+          `빼야 할 Step ≤ ${pct(rule.max_step_ratio)} 이면 가중치 빼기, 아니면 rollback + 재학습. 근거: ${opt.rule_source}`;
         $("s3-run").classList.remove("hidden");
         await s3History();
       }
@@ -971,8 +1035,8 @@
         $("s3-decision").innerHTML =
           `<div class="decision ${dec.method}"><span class="tag ${dec.method}">${METHOD[dec.method]}</span> ` +
           `후보 ${d.count}장 삭제<br>${dec.reason}<br><span style="font-size:12px">` +
-          `사진 수 ${st.delete_count}/${r.max_count} ${mark(c.count_ok)} · 비율 ${pct(st.delete_ratio)}/${pct(r.max_ratio)} ${mark(c.ratio_ok)} · ` +
-          `빼야 할 Step ${st.affected_steps}/${st.total_steps} (${pct(st.affected_step_ratio)})/${pct(r.max_step_ratio)} ${mark(c.step_ratio_ok)}</span></div>`;
+          `사진 수 ${st.delete_count}/${r.max_count} ${mark(c.count_ok)} · 비율 ${(st.delete_ratio * 100).toFixed(3)}%/${(r.max_ratio * 100).toFixed(3)}% ${mark(c.ratio_ok)} · ` +
+          `빼야 할 Step ${st.affected_steps}/${st.total_steps} (${(st.affected_step_ratio * 100).toFixed(2)}%)/${(r.max_step_ratio * 100).toFixed(2)}% ${mark(c.step_ratio_ok)}</span></div>`;
         $("s3-result").innerHTML = "";
         while (d.status !== "succeeded" && d.status !== "failed") {
           const p = d.progress || {};
@@ -1044,15 +1108,19 @@
       $("btn-del-get").addEventListener("click", (e) =>
         run(e.target, "msg-del", () => getDeletion($("del-id").value)),
       );
-      $("scenario").addEventListener("change", () => {
-        const sc = $("scenario").value;
-        $("target-wrap").classList.toggle("hidden", sc !== "S2");
-        document
-          .querySelectorAll(".s12")
-          .forEach((el) => el.classList.toggle("hidden", sc === "S3"));
-        $("s3").classList.toggle("hidden", sc !== "S3");
-        if (sc === "S3") $("deletion").classList.add("hidden");
-      });
+      $("scenario").addEventListener("change", () =>
+        $("target-wrap").classList.toggle(
+          "hidden",
+          $("scenario").value !== "S2",
+        ),
+      );
+      $("dataset").addEventListener("change", () => loadCandSets());
+      $("btn-cand").addEventListener("click", (e) =>
+        run(e.target, "msg-cand", createCandSet),
+      );
+      $("btn-del-cand").addEventListener("click", (e) =>
+        run(e.target, "msg-del", createCandDeletion),
+      );
       $("btn-s3-run").addEventListener("click", (e) =>
         run(e.target, "msg-s3", s3Start),
       );
@@ -1074,7 +1142,9 @@
         drawGrid();
       });
 
-      loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+      loadDatasets()
+        .then(() => loadCandSets())
+        .catch((e) => setMsg("msg-summary", e.message, true));
     </script>
   </body>
 </html>

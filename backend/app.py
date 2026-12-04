@@ -496,6 +496,8 @@ class DeletionRequest(db.Model):
     base_class_counts = db.Column(db.JSON, nullable=False)
     episode_class_counts = db.Column(db.JSON, nullable=False)
     checks = db.Column(db.JSON, nullable=False)
+    # 후보 삭제 요청이면 True (Episode = ① 에서 지정한 삭제 후보). 만드는 API 는 suggestion_api.py
+    is_candidate = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now)
 
 
@@ -878,6 +880,7 @@ deletion_model = api.model(
         "dataset_version": fields.String(description="데이터 버전", example="v1"),
         "scenario": fields.String(description="시나리오", example="S1"),
         "scenario_name": fields.String(description="시나리오 이름", example="Balanced Random"),
+        "is_candidate": fields.Boolean(description="후보 삭제 요청인가 (Episode = 지정한 삭제 후보)", example=False),
         "seed": fields.Integer(description="시드", example=21),
         "target_class": fields.Integer(description="S2 의 대상 클래스. S1 이면 null"),
         "base_count": fields.Integer(description="Base 이미지 수", example=9500),
@@ -913,6 +916,7 @@ def deletion_view(req):
         "dataset_version": split.dataset_version,
         "scenario": req.scenario,
         "scenario_name": SCENARIOS[req.scenario],
+        "is_candidate": bool(req.is_candidate),
         "seed": req.seed,
         "target_class": req.target_class,
         "base_count": req.base_count,

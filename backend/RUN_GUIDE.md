@@ -80,8 +80,10 @@
 | 시나리오 선택 (S1 / S2) | (API 없음) | S2를 고르면 대상 클래스 칸이 나옵니다 |
 | 삭제 시드, (S2면) 대상 클래스 + **삭제 요청 저장** | `POST /api/deletion-requests/` (#5) → `GET /api/deletion-requests/<id>` (#6) | 삭제 요청 ID(예: `cifar10_seed21_S1`), Base 9,500 / Episode 500 카드, 클래스별 Base/Episode 막대, 삭제 대상 이미지 목록 |
 | 삭제 요청 ID 입력 + **ID로 불러오기** | `GET /api/deletion-requests/<id>` (#6) | 예전에 만든 삭제 요청을 다시 보여줍니다 |
-| 시나리오 **S3 · 커스텀** → 후보 클래스·후보 개수 + **삭제 후보 지정** | `POST /api/candidate-runs/` → 끝날 때까지 `GET /api/candidate-runs/<id>` → `GET /api/candidate-runs/<id>/candidates` | 후보를 뺀 Train 으로 Base 학습 → 후보를 맨 뒤 조각에 몰아 학습. 후보 학습 ID(`crun_...`), Checkpoint·가중치 변화 저장 용량, 지우는 순서대로 후보 이미지 |
-| (S3) 삭제 데이터 개수 + 처리 방법 + **후보 삭제** | `POST /api/candidate-runs/<id>/deletions` → `GET /api/candidate-deletions/<id>` | 맨 뒤 조각의 후보부터 삭제. 자동이면 기준(사진 수·비율·빼야 할 Step 비율)에 따라 가중치 빼기 또는 rollback + 재학습. 고른 방법과 이유, 시간, Reference 와의 Gap, 삭제 기록 표 |
+| ① 삭제 후보 클래스·개수·시드 + **삭제 후보 지정** | `POST /api/candidate-sets/` → `GET /api/candidate-sets/?dataset_id=` | "지정한 후보" 목록에 추가. 사진은 ② 분할의 Train 에서 고릅니다 |
+| ③ **후보 삭제 요청** | `POST /api/deletion-requests/candidate` → `GET /api/deletion-requests/<id>` | 기존 삭제 요청과 같은 화면. Episode(삭제할 사진) = 지정한 후보, 요청 종류 "후보 삭제 요청" (DB `deletion_request.is_candidate = True`, 시나리오 `C`) |
+| (후보 삭제 요청일 때) **후보 학습 시작** | `POST /api/candidate-runs/` → `GET /api/candidate-runs/<id>` → `GET /api/candidate-runs/<id>/candidates` | M0 에서 이어서 후보를 맨 뒤 조각에 몰아 학습. Checkpoint·가중치 변화 저장 용량, 지우는 순서대로 후보 이미지 |
+| 삭제 데이터 개수 + 처리 방법 + **후보 삭제** | `POST /api/candidate-runs/<id>/deletions` → `GET /api/candidate-deletions/<id>` | 맨 뒤 조각의 후보부터 삭제. 자동이면 기준에 따라 가중치 빼기 또는 rollback + 재학습. 고른 방법과 이유, 시간, Reference 와의 Gap, 삭제 기록 표 |
 | 클래스로 거르기 | (API 없음) | 삭제 대상 이미지를 클래스별로 거릅니다 |
 | **더 보기** | 이미지마다 `GET /api/samples/<sample_id>/image` | 삭제 대상 이미지를 더 보여줍니다 |
 
