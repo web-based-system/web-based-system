@@ -2242,6 +2242,11 @@ import step4_api  # noqa: E402
 
 step4_api.register(sys.modules[__name__])
 
+# 제안 기능 (삭제 후보 · 후보 삭제 · 가중치 빼기) API 와 /candidates 화면은 suggestion_api.py 에 있습니다.
+import suggestion_api  # noqa: E402
+
+suggestion_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 

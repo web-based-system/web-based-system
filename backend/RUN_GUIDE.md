@@ -47,6 +47,7 @@
 | http://127.0.0.1:5000/ | Step 1: 데이터 및 삭제 요청 |
 | http://127.0.0.1:5000/predictions | Step 2: 개별 이미지 예측 (CNN / Memory Bank / M1) |
 | http://127.0.0.1:5000/experiments | Step 3: 학습 이력과 Unlearning 결과 비교 |
+| http://127.0.0.1:5000/candidates | 제안 기능: 삭제 후보 지정 → 후보를 맨 뒤에 몰아 학습(가중치 변화 저장) → 후보 삭제 / 일반 삭제(가중치 빼기 또는 rollback + 재학습 자동 선택) |
 | http://127.0.0.1:5000/api/docs | Swagger 문서. 모든 API를 화면 없이 직접 눌러 시험할 수 있습니다 |
 
 **순서는 `/` → `/predictions` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID, 모델 ID)를 다음 화면에 넣어 씁니다.
