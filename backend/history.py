@@ -152,7 +152,7 @@ def load_checkpoint(path, lr):
     model.load_state_dict(ckpt["model"])
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     optimizer.load_state_dict(ckpt["optimizer"])
-    torch.set_rng_state(ckpt["torch_rng"])
+    torch.set_rng_state(ckpt["torch_rng"].cpu())  # map_location=cuda 로 읽으면 GPU 로 옮겨져 있으므로 CPU 로
     np.random.set_state(ckpt["numpy_rng"])
     return model, optimizer, ckpt["step"]
 

@@ -8,12 +8,23 @@ M0 = Unlearning을 하기 전의 "기본 모델".
   - 주지 않으면: 분할의 train 10,000장 전체로 학습합니다 (Memory Bank 없음).
 나중에 M1~M4(Unlearning 방법)가 이 M0와 비교됩니다.
 """
+import os
+
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # cuBLAS 결정적 실행 (CUDA 초기화 전에 설정)
+
 import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+# GPU 결정적 모드: 같은 Checkpoint·배치·시드면 결과가 비트 단위로 같아야
+# M3 Rollback 결과가 Reference 와 일치합니다 (명세서 9장 M3, Step 3 필수 프로토콜).
+# 꺼 두면 GB10 에서 같은 200 Step 학습을 두 번 해도 확률이 최대 0.03 까지 달라졌습니다.
+torch.backends.cudnn.deterministic = True
+torch.backends.cudnn.benchmark = False
+torch.use_deterministic_algorithms(True, warn_only=True)
 FEATURE_DIM = 128  # Memory Bank 에 쓰는 특징 벡터 크기 (명세서 6.1)
 
 
