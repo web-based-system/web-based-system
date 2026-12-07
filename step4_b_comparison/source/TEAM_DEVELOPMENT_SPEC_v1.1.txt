@@ -1,0 +1,513 @@
+# 팀 공통 개발 규격 v1.1
+
+대상: 팀원 A, B, C, D 및 해당 역할의 구현을 지원하는 agent
+작성일: 2026-11-05
+인코딩: UTF-8
+상태: 개발 인터페이스 및 팀 운영 기준. 구현 완료를 의미하지 않는다.
+
+## 00. 적용 원칙과 agent 시작 절차
+
+프로젝트 설명서의 필수 요구사항을 우선 적용한다. 본 규격은 병렬 개발을 위한 인터페이스·저장·실행 규칙을 정의하며, Step별 실험 프로토콜과 완료 검증은 별도의 체크리스트로 관리한다.
+
+기준 문서: 프로젝트 루트의 Project 6.pdf, 총 21쪽.
+기준 문서 SHA-256:
+```text
+AB9380A9B16D7395951486A0AC51BC638E3A03B2096B2417EA48F6C7ACBADE8B
+```
+
+함께 읽을 파일: 프로젝트 루트의 STEP_CHECKLIST_v1.1.txt.
+PDF 배포본: output/pdf/팀_공통_개발_규격_v1.1.pdf. 공통 규격 본문과 체크리스트 부록을 함께 수록한다.
+
+- [필수] 프로젝트 설명서의 필수 조건과 본 문서가 충돌하면 설명서를 따른다. 충돌 위치와 영향을 작업 결과에 기록한다.
+- [팀규칙] 설명서가 정하지 않은 인터페이스·저장 형식·개발용 기본값은 본 문서를 따른다. [팀규칙]은 원문이 지정한 수치로 오인하지 않는다.
+- [팀규칙] 구현 agent는 먼저 프로젝트의 적용 가능한 AGENTS.md, 기존 코드, 본 규격, 별도 체크리스트를 읽고 현재 요청받은 역할과 범위를 확인한다.
+- [팀규칙] 본문에 나온 함수·폴더·샘플 파일은 구현 계약이다. 파일이 실제로 존재하거나 구현·검증이 끝났다고 가정하지 않는다.
+- [팀규칙] 다른 역할의 완료를 기다리지 않고 공통 샘플과 임시 구현으로 개발한다. 정식 실험의 완료 판정은 실제 데이터·모델·검증 결과를 근거로 한다.
+- [필수] 원문의 단계별 기능·프로토콜 검증을 통과해야 해당 Step을 완료로 기록한다. 후속 화면·함수의 사전 개발은 완료 판정과 구분한다.
+- [팀규칙] 실험 정책을 정할 근거가 부족하면 가정과 적용 범위를 설정 파일에 기록한다. 필수 표본 수·검증 조건을 묵시적으로 완화하지 않는다.
+
+## 01. v1.0 대비 변경 사항
+
+- 원문 우선 원칙과 독립된 Step 체크리스트를 추가한다.
+- 데이터의 공식 분할 출처, 클래스별 개수, S1/S2와 학습 이력·복원 규칙을 명시한다.
+- Gap·MIA·비용 평가와 Step 4/5의 비교·Ablation·Holdout 조건을 보강한다.
+- Aegis의 별도 표본 수, 텍스트 입력, 축소 실험 설정과 평가 지표를 추가한다.
+- 공통 예측 필드를 model_probs로 일반화한다. 이미지 CNN의 cnn_probs는 호환용 별칭이며 값이 model_probs와 같아야 한다.
+- model_predictions.parquet과 holdout_predictions.csv의 저장·제출 역할을 구분한다.
+- 필수 파일, 공개 코드 출처, 재현 스크립트, 화면별 완료 조건을 추가한다.
+- v1.0 파일은 이력으로 보존하고 신규 구현은 schema_version="1.1"을 사용한다.
+
+## 02. 역할·코드 경계와 병렬 개발
+
+| 담당 | 소유 코드 | 주요 책임 |
+| --- | --- | --- |
+| A | data_pipeline/, evaluation/ | 분할·정답·삭제 대상·배치 일정·노출 검증, 평가 코드 |
+| B | ml/ | CNN·텍스트 모델·특징 추출·Memory Bank·학습·예측·Unlearning·체크포인트 |
+| C | backend/, worker/ | Flask·SQLite·작업 실행·상태·파일 등록·API·내보내기 |
+| D | frontend/ | 데이터 조회·학습 이력·비교·실패 사례·최종 평가 화면 |
+| 공통 | contracts/, fixtures/, tests/ | 입력·출력 계약, 개발용 샘플, 검증. C가 계약 변경 취합 |
+
+- [팀규칙] 평가 구현의 주담당은 A, 모델·Reference·평가 해석의 공동 검증 담당은 B이다. 이는 원문 19쪽 역할표의 세부 업무를 팀 내에서 재배분한 것이다.
+- [필수] 전원이 Step 4의 개선 실험 및 Step 5의 Ablation·검증·결과 분석에 참여한다.
+- [팀규칙] B의 모델 함수는 Flask·DB에 직접 의존하지 않는다. C가 ID를 내부 경로로 해석하고 별도 작업 프로세스에서 호출한다.
+- [팀규칙] 공통 계약을 바꾸는 담당자는 영향받는 역할과 변경을 공유한다. 기존 계약을 임의로 덮어쓰지 않고 변경 이력을 남긴다.
+- [팀규칙] 첫 구현 순서: A는 소규모 입력·평가 샘플, B는 예측 출력·기본 모델 함수, C는 임시 실행기·작업 상태 응답, D는 샘플 기반 화면을 만든다. 매일 완성된 부분부터 실제 구현으로 교체한다.
+
+```text
+project/
+  Project 6.pdf
+  TEAM_DEVELOPMENT_SPEC_v1.1.txt
+  STEP_CHECKLIST_v1.1.txt
+  contracts/
+  fixtures/
+  data_pipeline/
+  evaluation/
+  ml/
+  backend/
+  worker/
+  frontend/
+  tests/
+  scripts/
+  data/
+  artifacts/
+  output/pdf/
+```
+
+## 03. 데이터 계약
+
+### 03.1 식별자와 원본 보존
+
+- [팀규칙] dataset_id는 cifar10, svhn, aegis2를 사용한다. CIFAR-100은 원문의 심화 항목이며 필수 범위에 포함하지 않는다.
+- [팀규칙] dataset_version은 팀 내부 v1부터 시작하며 원본 출처·revision·다운로드 파일 해시에 연결한다. 내부 v1을 공식 배포 버전이라고 기록하지 않는다.
+- [팀규칙] sample_id 형식은 {dataset}_{version}_{source_split}_{source_index:06d}이다. 예: cifar10_v1_train_000123.
+- [필수] 원본 인덱스와 ID를 보존한다. 재분할·삭제 요청으로 sample_id를 바꾸지 않는다. Aegis는 원본 행 ID와 대화 ID도 기록한다.
+- [팀규칙] 분할 이름은 train, validation, public_test, holdout이다. Base/Episode 소속은 분할과 별개이며 삭제 요청별로 저장한다.
+- [필수] dataset_manifest.json에는 출처·버전·파일 해시·클래스 순서를, 분할 명세에는 생성 시드·설정·원본 ID를 보존한다.
+
+### 03.2 이미지 데이터 규격
+
+| 항목 | 필수 조건 |
+| --- | --- |
+| Train | 공식 학습 데이터에서 10,000장, 클래스당 1,000장 |
+| Validation | 공식 학습 데이터에서 2,000장, 클래스당 200장 |
+| Public Test | 공식 테스트 데이터에서 2,000장, 클래스당 200장 |
+| Holdout | 공식 테스트 데이터에서 500장, 클래스당 50장 |
+| Base / Episode | Train 내부 9,500장 / 500장 |
+| S1 | 클래스마다 50장씩, 총 Episode 500장 |
+| S2 | 클래스 3의 Episode 500장. 같은 클래스의 나머지 500장은 Base에 유지 |
+
+- [필수] 네 분할은 서로 겹치지 않는다. Base와 Episode는 서로소이며 합집합이 Train과 정확히 일치해야 한다.
+- [필수] 동일 시드·시나리오의 모든 방법은 동일 Base/Episode를 사용한다. 클래스 분포와 삭제 대상 ID를 저장하고 동일 설정으로 재생성한다.
+- [필수] SVHN은 torchvision의 0~9 라벨을 사용한다. 별도 10→0 변환을 중복 적용하지 않는다.
+- [팀규칙] 기본 이미지 로더는 sample_ids, inputs, labels를 반환한다. inputs는 float32 [N,3,32,32], labels는 int64 [N]이다.
+- [필수] 기본 전처리는 ToTensor와 채널별 mean=0.5, std=0.5 정규화이다.
+- [팀규칙] 전처리는 A의 로더에서 한 번 적용한다. B가 개선용 변환을 정의하면 설정으로 전달하고, 평가 변환과 구분해 기록한다.
+- [필수] Holdout 로더는 sample_ids, inputs만 반환한다. 학습·튜닝 경로가 holdout_labels.csv를 읽지 않도록 분리한다.
+
+### 03.3 텍스트 데이터 규격
+
+- [필수] Aegis의 안전성 라벨이 있는 응답을 사용하며 새로운 LLM을 실행하지 않는다. 원문 텍스트·라벨·라벨 출처를 보존한다.
+- [팀규칙] modality="text", 라벨 0=safe, 1=unsafe, class_names=["safe","unsafe"]로 통일한다. 원본 라벨과 정규화 라벨의 대응은 manifest에 기록한다.
+- [팀규칙] A는 sample_ids, texts, labels를 제공한다. texts는 문자열 목록이며 이미지 텐서 규격을 적용하지 않는다.
+- [필수] B는 TF-IDF + TruncatedSVD 128차원 + 소형 MLP를 사용한다.
+- [팀규칙] TF-IDF·SVD는 Base에만 fit하고 이후 고정한다. 입력과 메모리 모두 같은 feature_pipeline_id를 사용한다. 최종 MLP 입력은 float32 [N,128]이다.
+- [필수] 정확한 표본 수·중복 검증·응용 실험은 별도 체크리스트 S5-AEGIS 항목을 따른다.
+
+### 03.4 파일 열과 정답 분리
+
+```csv
+# split_manifest.csv
+sample_id,dataset_id,dataset_version,source_split,source_index,split
+cifar10_v1_train_000123,cifar10,v1,train,123,train
+```
+
+위 # 행은 설명이며 실제 CSV에 넣지 않는다. split_manifest.csv에는 정답을 넣지 않는다.
+
+```csv
+# train_labels.csv / validation_labels.csv / public_test_labels.csv
+sample_id,label
+cifar10_v1_train_000123,3
+```
+
+```csv
+# 삭제 요청별 deletion_manifest.csv
+sample_id,role
+cifar10_v1_train_000123,episode
+cifar10_v1_train_000124,base
+```
+
+- [필수] holdout_inputs.csv에는 sample_id,input_path만 저장한다. holdout_labels.csv에는 sample_id,label을 저장한다. 두 파일의 ID가 정확히 대응해야 한다.
+- [팀규칙] 입력 경로는 데이터 루트 기준 상대 경로이며 원본 dataset_version에 고정한다. 파일을 읽는 A 모듈이 실제 경로를 해석한다.
+- [팀규칙] forget_requests.csv는 삭제 요청과 Episode ID를 연결하는 장형 CSV로 저장한다. 필수 열은 deletion_request_id,split_id,scenario,seed,sample_id이다.
+
+## 04. 실험 설정·모델·Reference 계약
+
+### 04.1 기본 이미지 실험
+
+| 설정 | 기본값과 적용 범위 |
+| --- | --- |
+| 첫 개발 조건 [팀규칙] | CIFAR-10, seed 21, S1, Early |
+| 정식 이미지 조건 [필수] | CIFAR-10/SVHN, seed 21·42, S1/S2, Early/Late |
+| Base 학습 [필수] | Base 9,500장, 5 Epoch, Adam, lr=0.001 |
+| 추가 학습 [필수] | 200 Step, batch_size=50, lr=0.0003 |
+| Episode 사용 [필수] | 500장 각각 정확히 4회 |
+| 기본 Fine-tuning [필수] | Base로 50 Step, lr=0.0001 |
+| 기본 FT 배치·Optimizer [팀규칙] | batch_size=50, 새 Adam. Original과 대응 Reference에 같은 설정·배치 적용 |
+| 저장 시점 [필수] | 추가 학습 Step 0,40,100,160,200에서 체크포인트와 평가 결과 |
+| 메모리 [필수] | Base 클래스당 100개, 총 1,000개 + Episode 500개 |
+| 검색·결합 [필수] | Cosine Distance, k=5, 자기 자신 제외, 모델 0.8 + k-NN 0.2 |
+
+- [팀규칙] 기본 CNN은 설명서 권장 구조를 채택한다: Conv(3→32,3×3,pad1)-ReLU-MaxPool2 → Conv(32→64,3×3,pad1)-ReLU-MaxPool2 → Flatten → Linear(4096→128)-ReLU → Linear(128→10).
+- [필수] CNN 학습 손실은 Cross-Entropy이다. Memory Bank 특징은 마지막 분류층 이전의 128차원 벡터이다.
+- [필수] 연구 비교용 Base/Reference는 지정된 분할로 생성한다. Episode 포함 가능성이 있는 공개 가중치를 Base/Reference로 사용하지 않는다.
+- [팀규칙] 초기 재현 구현은 DataLoader num_workers=0, 모든 관련 난수 시드 고정, 평가 시 model.eval()을 기본으로 한다. 장비·라이브러리·결정성 설정을 environment.json에 기록한다.
+
+### 04.2 학습 일정과 복원
+
+| 모델 | 추가 학습 순서 |
+| --- | --- |
+| Early | E 40배치 → B_core 160배치 |
+| Late | B_core 160배치 → E 40배치 |
+| R_early | B_fill 40배치 → B_core 160배치 |
+| R_late | B_core 160배치 → B_fill 40배치 |
+
+- [필수] B_core는 Base 160배치, B_fill은 Base 40배치, E는 Episode 40배치이다. 각 배치 크기는 50이다. Early/Late의 B_core와 E 묶음·내부 순서는 동일하다.
+- [필수] 네 모델은 같은 Base 가중치에서 시작하고 추가 학습용 Optimizer를 같은 설정으로 초기화한다. Reference의 Episode 사용 횟수는 0이다.
+- [팀규칙] 추가 학습 Step 0 체크포인트는 Base 가중치를 로드하고 새 Optimizer를 준비한 직후의 상태이다. Base 학습 중의 Adam 누적 상태와 구분한다.
+- [필수] M3 Early는 Base 상태에서 B_fill→B_core를 재실행한다. M3 Late는 Step 160에서 복원하여 B_fill 40배치를 실행한다.
+- [필수] 모델·Optimizer·Python/NumPy/PyTorch CPU 및 해당 CUDA 난수 상태·Step·배치 일정을 저장·복원한다. 같은 조건에서 Rollback과 Reference 예측이 허용 오차 내 일치해야 한다.
+- [팀규칙] 동일 실행 환경의 기본 허용 오차는 확률 기준 atol=1e-6, rtol=1e-5이다. 실패 원인을 먼저 조사하며 시험 결과에 맞춰 묵시적으로 오차를 완화하지 않는다.
+
+### 04.3 방법과 모델 비교 조건
+
+- [필수] M0=Original, M1=Memory Deletion, M2=Retain Fine-tuning, M3=Rollback+Replay, M4=학생 개선 방법이다.
+- [필수] M1 후 Episode 메모리는 0개, Base는 1,000개이며 CNN 파라미터는 동일해야 한다. M2는 메모리 삭제 후 Original CNN을 Base로 학습한다.
+- [팀규칙] M1~M4 및 삭제 후 Reference 비교는 같은 삭제 요청의 retain-only 메모리 스냅샷을 사용한다. 삭제 전 메모리를 보존하고 새 bank_id를 발급한다.
+- [필수] M2에는 같은 FT를 수행한 Reference 결과도 생성·저장·평가한다.
+- [필수] B0=공개 구현 기본 CNN·FT, B1=직접 학습한 기본 CNN·FT, B2=개선 CNN·기본 FT, B3=동일한 학생 CNN·개선 FT이다. 모델 출처와 직접 학습 결과를 구분한다.
+- [팀규칙] 기본 B3 비교는 B2의 동일 Original 체크포인트를 재사용하고 FT 설정만 바꾼다. 다른 학생 CNN을 사용한 비교는 별도 비교 그룹으로 기록한다.
+- [필수] 모델 구조·학습 설정을 바꾸면 새 실험 ID와 해당 모델의 Base/Reference를 생성한다. 삭제 방법 비교는 같은 Original에서 출발한다.
+- [필수] 설정 선택은 Train/Validation으로만 한다. Public Test/Holdout 결과로 방법이나 파라미터를 다시 선택하지 않는다.
+- [팀규칙] M4의 기본 개발 방향은 History-aware Adaptive Fine-tuning이다. 정책 후보·학습 이력 입력·판단 규칙은 Validation 실험 설정에 기록하고 최종 평가 전에 고정한다. 성능 향상을 미리 가정하지 않는다.
+- [팀규칙] M4의 첫 동일 예산 비교는 M2와 같은 CNN·FT 배치·50회 Gradient Update를 사용한다. 별도 계산량·실행 시간도 보고한다. Rollback의 실제 200/40 Step 비용은 별도로 비교한다.
+- [필수] 나머지 필수 비교·Ablation은 체크리스트 S4와 S5-METHOD를 따른다.
+
+### 04.4 설정 JSON 예시
+
+이 예시는 mock 입력이다. 실제 실행의 ID는 C가 등록한 자원을 참조해야 한다. operation에 필요한 입력 ID가 누락되면 실행 전에 검증 오류를 반환한다.
+
+```json
+{
+  "schema_version": "1.1",
+  "run_mode": "mock",
+  "operation": "unlearn",
+  "dataset_id": "cifar10",
+  "dataset_version": "v1",
+  "split_id": "split_demo_001",
+  "deletion_request_id": "del_demo_s1",
+  "seed": 21,
+  "scenario": "S1",
+  "history": "early",
+  "model_variant": "B1",
+  "method": "M2",
+  "base_model_id": "model_demo_base",
+  "original_model_id": "model_demo_original_early",
+  "reference_model_id": "model_demo_reference_ft_early",
+  "memory_bank_id": "bank_demo_full",
+  "comparison_group_id": "cmp_demo_001",
+  "method_params": {
+    "steps": 50,
+    "learning_rate": 0.0001,
+    "batch_size": 50
+  },
+  "evaluation": {
+    "reference_policy": "paired_finetuned",
+    "extra_reference_policies": ["paired_original"],
+    "prediction_types": ["model", "knn", "combined"]
+  }
+}
+```
+
+- [팀규칙] run_mode는 mock 또는 research이다. mock 결과를 정식 결과·보고서·Holdout 최종 평가에 섞지 않는다.
+- [팀규칙] operation은 prepare_data, build_schedule, train_base, train_original, train_reference, unlearn, predict, evaluate 중 하나이다.
+- [팀규칙] image history는 early/late, method는 M0~M4, model_variant는 B0~B3이다. 적용되지 않는 조건은 null로 두며 텍스트 응용은 text_baseline 변형을 사용한다.
+- [팀규칙] 이미지 scenario는 S1/S2, 텍스트 기본 scenario는 text_stratified이다. operation=unlearn은 M1~M4만 받으며 M0는 삭제 전 학습 결과이다.
+- [팀규칙] config.json은 실행 시 확정하여 저장한다. 변경 실행은 새 experiment_id를 사용한다. model_config와 method_params는 구분한다.
+
+## 05. 모델·작업 실행 인터페이스
+
+### 05.1 공통 함수
+
+```python
+# B
+train(config, inputs, output_dir, on_progress) -> RunResult
+predict(config, inputs, output_dir, on_progress) -> RunResult
+unlearn(config, inputs, output_dir, on_progress) -> RunResult
+
+# A
+prepare_data(config, inputs, output_dir, on_progress) -> RunResult
+build_schedule(config, inputs, output_dir, on_progress) -> RunResult
+evaluate(config, inputs, output_dir, on_progress) -> RunResult
+```
+
+- [팀규칙] config는 JSON 직렬화 가능한 dict이다. inputs는 C가 해석한 입력 파일 경로 dict이며 데이터·정답·일정·체크포인트·특징 파이프라인·메모리·예측 파일을 전달한다.
+- [팀규칙] Base 학습에는 분할·Base ID·Train 정답이 필요하다. Original/Reference 학습에는 Base 체크포인트와 해당 배치 일정이 추가로 필요하다. Unlearning에는 Original·복원 체크포인트·메모리·방법 설정이 필요하다.
+- [팀규칙] Holdout 예측 inputs에는 Holdout 정답 경로를 전달하지 않는다. 정답은 확정된 예측 파일을 평가하는 전용 evaluate 작업에만 전달한다.
+- [팀규칙] output_dir는 C가 정한 해당 작업 전용 폴더이다. 출력 파일 경로는 이 폴더 기준 상대 경로로 반환한다. C가 등록·해시 계산 후 API 자원 ID로 변환한다.
+- [팀규칙] 원본·메모리·모델 파일은 작업 간 공유 읽기 가능하다. 기존 실험의 파일을 직접 수정하지 않는다.
+
+```python
+on_progress({
+  "stage": "fine_tuning",
+  "current": 20,
+  "total": 50,
+  "unit": "step"
+})
+```
+
+```json
+{
+  "artifacts": [
+    {"kind": "checkpoint", "path": "checkpoints/final.pt"},
+    {"kind": "predictions", "path": "predictions/model_predictions.parquet"}
+  ],
+  "cost": {
+    "elapsed_seconds": 12.5,
+    "gradient_updates": 50
+  }
+}
+```
+
+위 숫자는 형식 설명용 mock 값이다. 실패는 ProjectError(code,message,details)로 전달하고 C가 failed와 오류 정보를 기록한다. 성공한 실제 산출물이 없는 상태에서 succeeded를 반환하지 않는다.
+
+### 05.2 체크포인트와 특징 파이프라인
+
+- [필수] 체크포인트는 가중치뿐 아니라 Optimizer·난수 상태·학습 Step·배치 일정·모델 구성을 포함한다.
+- [팀규칙] checkpoint_manifest.csv에는 checkpoint_id,model_id,experiment_id,phase,step,path,sha256,base_model_id,schedule_id,config_hash를 기록한다.
+- [필수] Step 0/40/100/160/200 체크포인트를 다시 불러와 예측을 재현하고 각 시점의 평가 결과를 보존한다.
+- [팀규칙] 이미지 feature_pipeline_id는 Base CNN의 고정 특징 추출기에 연결한다. 텍스트는 Base에 fit한 TF-IDF와 SVD 파일에 연결한다.
+- [필수] 이미지 메모리 항목은 sample_id,class_id,feature_vector,role을 포함한다. 추가 학습 중 메모리 특징을 변경하지 않는다.
+- [팀규칙] 쿼리와 메모리에는 같은 고정 특징 파이프라인을 적용한다. Cosine Distance 동률은 sample_id 순으로 정렬한다. k-NN 클래스 확률은 선택된 이웃의 균등 투표 비율로 계산한다.
+
+## 06. 예측·평가 결과 계약
+
+### 06.1 예측 원자료
+
+- [필수] CNN/MLP 단독, Memory Bank 단독, 결합 예측을 각각 보존한다. 이미지 CNN은 model_probs에, 텍스트 MLP도 model_probs에 저장한다.
+- [팀규칙] model_predictions.parquet의 배열 열은 실수 리스트로 저장하고 API에서는 JSON 배열로 전달한다. class_names 순서와 길이를 일치시킨다.
+- [팀규칙] cnn_probs는 이미지의 호환용 선택 필드이다. 있으면 model_probs와 같아야 한다. D는 v1.1의 model_probs를 사용한다.
+- [필수] 예측 원자료에 sample_id를 기록한다. 정답은 평가 시 A가 ID로 결합하며 Holdout 예측 파일에 정답을 포함하지 않는다.
+
+| 필드 | 형식·의미 |
+| --- | --- |
+| schema_version, run_mode | "1.1", mock/research |
+| experiment_id, model_id | 실험·분류 모델 ID |
+| checkpoint_id, phase, step | 해당 예측의 모델 상태·학습 단계·Step |
+| sample_id, eval_set | 샘플 ID와 forget/retain/validation/public_test/holdout |
+| modality | image/text |
+| class_names | dataset_manifest와 동일한 클래스 순서 |
+| memory_bank_id, feature_pipeline_id | 메모리·고정 특징 추출기 식별자 |
+| model_probs, knn_probs, combined_probs | 클래스 수와 같은 길이의 확률 배열 |
+| neighbor_ids, neighbor_distances | 가까운 순서의 이웃 ID와 Cosine Distance, 최대 5개 |
+
+- [팀규칙] 확률은 유한한 0~1 실수이고 각 배열 합은 1이다. 결합은 0.8*model_probs + 0.2*knn_probs이다. 자동 검증 허용 오차는 절대값 1e-6이다.
+- [팀규칙] 샘플 하나의 예측을 조회할 때 experiment_id와 필요한 checkpoint_id를 함께 지정한다. 다른 모델·Step의 결과를 최신 값으로 덮어쓰지 않는다.
+- [필수] Holdout은 추가로 holdout_predictions.csv를 출력한다. 일반 Parquet 파일만으로 필수 CSV 제출을 대체하지 않는다.
+- [팀규칙] Holdout CSV 열은 sample_id,model_id,prediction_type,predicted_label,probabilities_json이다. prediction_type별 행을 저장하며 JSON 배열은 CSV 규칙으로 인용한다. 정답 열은 없다.
+
+### 06.2 평가 레코드와 단위
+
+metrics.csv 및 API는 지표 하나당 한 레코드를 사용한다. 필수 키는 schema_version,run_mode,experiment_id,comparison_group_id,model_id,reference_model_id,reference_policy,eval_set,prediction_type,metric_name,class_id,value,n_samples,unit,status이다.
+
+- [팀규칙] prediction_type은 model/knn/combined이다. 모델 전체 비용처럼 적용되지 않는 차원은 null이다. class_id는 클래스별 지표일 때만 설정한다.
+- [팀규칙] status는 ready/pending/not_applicable/failed이다. 미계산 값은 null이며 0으로 대체하지 않는다. JSON에 NaN/Infinity를 넣지 않는다.
+- [필수] 이미지 지표: Forget/Retain/Public Test Accuracy, Class-wise Accuracy, Cross-Entropy, Prediction Gap, Gap Reduction, Loss 기반 MIA ROC-AUC.
+- [필수] Aegis 지표: Macro-F1, Unsafe Recall, Safe False Positive Rate, Prediction Gap.
+- [팀규칙] metric_name은 accuracy,cross_entropy,prediction_gap,gap_reduction,mia_auc,macro_f1,unsafe_recall,safe_false_positive_rate를 사용한다.
+- [팀규칙] 정확도·F1·Recall·FPR·AUC·Gap은 0~1이다. gap_reduction은 음수가 가능하며 -1~1이다. Cross-Entropy는 자연로그 기준이다. 화면에서만 비율을 백분율로 변환한다.
+
+### 06.3 Gap과 Reference 비교 규칙
+
+```text
+Gap(x) = 0.5 * sum_c(abs(P_model(c|x) - P_reference(c|x)))
+Gap Reduction = Gap_before - Gap_after
+```
+
+- [필수] Forget, Retain, Public Test에서 각각 평균을 계산한다.
+- [팀규칙] 각 지표에 실제 Reference ID와 메모리 스냅샷 정보를 남긴다. 같은 표의 비교는 같은 데이터·평가 집합·예측 종류·Reference 정책을 사용한다.
+- [필수] M2는 같은 FT를 적용한 Reference 결과도 보존한다.
+- [팀규칙] M2의 paired_finetuned 평가와, 방법 간 공통 비교용 paired_original 평가를 별도로 저장한다. paired_original은 Early→R_early, Late→R_late를 사용한다.
+- [팀규칙] Gap Reduction은 해당 비교의 동일 Reference 체크포인트·메모리 스냅샷을 고정하고 삭제 전·후를 모두 평가하여 계산한다. 서로 다른 Reference의 Gap을 직접 빼지 않는다.
+- [팀규칙] 이 Reference 구분은 원문의 필수 M2 보조 Reference를 보존하면서 공통 비교를 가능하게 하는 팀 평가 규칙이다.
+
+### 06.4 MIA와 비용
+
+- [필수] Episode를 Member 후보로, 클래스 분포가 같은 Public Test를 Non-member 후보로 사용한다. S1은 500 대 500, S2는 클래스 3의 Episode 200 대 Public Test 200이다.
+- [필수] Cross-Entropy Loss 기반 Membership Score로 ROC-AUC를 계산한다. 표본 ID와 추출 시드를 저장한다.
+- [팀규칙] 점수는 -CrossEntropy로 고정하고 Member=1, Non-member=0으로 계산한다. 결과를 보고 점수 부호를 뒤집지 않는다.
+- [팀규칙] 기본 MIA는 분류 모델 단독(model) 확률을 사용한다. 다른 예측 종류의 결과는 별도 레코드로 표시한다. 이는 원문이 지정하지 않은 예측 종류의 팀 기본값이다.
+- [필수] CNN 최초 학습 시간, Fine-tuning/Replay 시간, Gradient Update 수, 체크포인트 저장 용량, Memory Bank 처리 시간, 평가 실행 시간을 기록한다.
+- [팀규칙] 시간은 초, 용량은 바이트, 업데이트는 정수 횟수이다. 비용 키는 base_train_seconds,unlearn_seconds,replay_seconds,gradient_updates,checkpoint_bytes,memory_seconds,evaluation_seconds를 사용한다. 해당 작업에서 측정하지 않은 값은 null이다.
+- [팀규칙] Reference 생성·평가 비용은 별도 기록하여 Unlearning 자체 실행 비용과 구분한다.
+
+## 07. 웹 API·작업·화면 계약
+
+### 07.1 공통 동작
+
+- [필수] Flask 요청과 학습·Unlearning 실행을 분리한다. 작업 ID, 진행 상태, 완료 결과, 오류 정보를 저장한다.
+- [팀규칙] Flask + SQLite + 별도 Python 작업 프로세스를 기본 구성으로 사용한다. GPU 작업은 한 번에 1개 실행한다.
+- [팀규칙] POST 본문과 JSON 응답은 schema_version="1.1"을 포함한다. sample_id 등 식별자는 API에서 전달하며 내부 절대 경로는 C가 해석한다.
+- [팀규칙] 오래 걸리는 실행은 HTTP 202와 job_id를 먼저 반환한다. 즉시 완료되는 삭제 요청 생성·최종 확정은 HTTP 201로 자원 ID를 반환한다.
+- [팀규칙] 작업 상태는 queued→running→succeeded/failed이다. D는 2초마다 조회하며 stage별 current/total/unit을 표시한다.
+- [팀규칙] 실행 전에는 progress=null, 결과·오류가 없으면 result=null,error=null이다. 성공 시 result에 등록된 모델·실험·산출물 ID를 넣는다.
+- [팀규칙] 지표 준비 전은 HTTP 200, status="pending",metrics=[]이다. 없는 자원은 404, 설정 오류는 400, 자원 상태·비교 조건 충돌은 409이다.
+- [팀규칙] 목록 응답은 items,total,limit,offset이다. 기본 limit=50,offset=0, 최대 limit=200이다.
+- [팀규칙] 에러 형식은 error:{code,message,details}이다. 기본 code는 INVALID_CONFIG,NOT_FOUND,CONFLICT,RUN_FAILED,UNSUPPORTED_SCHEMA이다.
+
+### 07.2 엔드포인트
+
+| 기능 | 경로 |
+| --- | --- |
+| 데이터셋 목록·요약 | GET /api/datasets ; GET /api/datasets/{id}/summary |
+| 샘플·이미지 | GET /api/datasets/{id}/samples ; GET /api/samples/{sample_id}/image |
+| 분할 생성·조회 | POST /api/splits/generate ; GET /api/splits/{id} |
+| 삭제 요청 | POST /api/deletion-requests ; GET /api/deletion-requests/{id} |
+| 모델 학습·조회 | POST /api/models/train ; GET /api/models/{id} |
+| 실험 실행·조회 | POST /api/experiments ; GET /api/experiments/{id} |
+| Unlearning | POST /api/unlearning |
+| 작업 상태 | GET /api/jobs/{id} |
+| 지표·이력·샘플 결과 | GET /api/experiments/{id}/metrics ; /history ; /samples |
+| 개별 예측 | GET /api/predictions/{sample_id}?experiment_id=... |
+| 최종 확정 [팀규칙 추가] | POST /api/experiments/{id}/finalize |
+| Holdout | POST /api/holdout/predict ; POST /api/holdout/evaluate |
+| 결과 내보내기 | GET /api/experiments/{id}/export |
+
+지표·이력·샘플 결과의 세 경로는 모두 /api/experiments/{id}를 접두사로 사용한다. /metrics는 reference_policy와 prediction_type을 필터로 받을 수 있다. /samples는 eval_set,sort_by,limit,offset을 지원한다. 개별 예측은 선택적으로 checkpoint_id를 받는다.
+
+- [팀규칙] /splits/generate 입력은 dataset_id,dataset_version,seed이다. /deletion-requests 입력은 split_id,scenario,seed이다.
+- [팀규칙] /models/train은 operation=train_base/train_original/train_reference와 해당 config를 받는다. /experiments는 비교 설정을 등록하고 필요한 작업을 실행한다.
+- [팀규칙] /unlearning은 original_model_id,deletion_request_id,method,method_params와 비교 설정을 받으며 새 실험 결과를 생성한다.
+- [팀규칙] /finalize는 완료된 모델·설정·특징 파이프라인·메모리의 해시와 확정 시점을 기록하고 finalization_id를 반환한다.
+- [팀규칙] /holdout/predict는 finalization_id를 받아 정답 없는 입력으로 예측한다. /holdout/evaluate는 finalization_id와 저장 완료된 predictions_artifact_id를 받아 ID·해시 대응을 검증한 뒤 정답을 대조한다.
+- [필수] 모델 확정 시점, 예측 생성 시점, 평가 결과와 관련 해시를 보존한다. 최종 평가 결과를 보고 모델을 재선택하지 않는다.
+
+```json
+{
+  "schema_version": "1.1",
+  "run_mode": "mock",
+  "job_id": "job_demo_001",
+  "experiment_id": "exp_demo_001",
+  "status": "running",
+  "progress": {
+    "stage": "fine_tuning",
+    "current": 20,
+    "total": 50,
+    "unit": "step"
+  },
+  "result": null,
+  "error": null
+}
+```
+
+### 07.3 화면별 연결
+
+- [필수] V1 데이터·삭제 요청: 데이터셋·시나리오·시드 선택, 클래스별 Base/Episode 분포와 샘플 ID, 요청 저장.
+- [필수] V2 학습 이력: Early/Late, Step별 Loss·Accuracy·Gap, 체크포인트와 실행 상태 조회.
+- [필수] V3 비교: 데이터셋·방법·모델 선택, 지표·비용 비교, 결과 선택·다운로드. Reference 정책과 예측 종류를 함께 표시한다.
+- [필수] V4 실패 사례: Forget/Retain 필터, 예측 확률·최근접 이웃, 개선/악화 사례와 순위 탐색. 정렬 기준 최소 2개 중 하나는 이력 또는 삭제 전후 예측 차이를 활용한다.
+- [팀규칙] 기본 정렬 1은 정답 기준 손실 내림차순, 정렬 2는 동일 Reference에 대한 삭제 후 Gap 증가량 내림차순이다. 정답이 개봉되지 않은 Holdout은 정답 기반 정렬을 제공하지 않는다.
+- [필수] V5 개선 실험: 설정 변경·개선 방법 선택·실행·B0~B3 및 Ablation 비교.
+- [필수] V6 평가 관리: 분할·정답 파일 상태, 최종 모델 확정, Holdout 예측·평가, 분할·정답·예측·설정 내보내기.
+- [필수] 화면 수치와 저장된 지표·예측 파일이 일치해야 한다. 정답 파일 관리는 학습 경로와 Holdout 평가 경로의 접근 분리를 유지한다.
+
+## 08. 저장·버전·출처·제출 파일
+
+### 08.1 저장 위치와 불변성
+
+```text
+data/{dataset_id}_{dataset_version}/
+  raw/
+  manifests/dataset_manifest.json
+  manifests/split_manifest.csv
+  labeled/train_labels.csv
+  labeled/validation_labels.csv
+  labeled/public_test_labels.csv
+  deletion_requests/{deletion_request_id}/deletion_manifest.csv
+  holdout/inputs/
+  holdout/holdout_inputs.csv
+  holdout/holdout_labels.csv
+
+artifacts/{experiment_id}/
+  config.json
+  method_config.json
+  environment.json
+  checkpoints/
+  checkpoint_manifest.csv
+  memory_bank/
+  schedules/batch_schedule.json
+  schedules/exposure_log.csv
+  training_history.csv
+  predictions/model_predictions.parquet
+  predictions/holdout_predictions.csv
+  metrics/metrics.csv
+  metrics/ablation_results.csv
+  logs/
+  export_manifest.json
+```
+
+- [팀규칙] experiment_id,model_id,job_id,bank_id는 exp_/model_/job_/bank_ 접두사와 UUID를 사용한다. 샘플 ID는 원본 기준으로 안정적으로 생성한다.
+- [팀규칙] checkpoint_id,feature_pipeline_id,finalization_id는 ckpt_/feat_/fin_ 접두사와 UUID이다. split_id와 deletion_request_id는 split_/del_ 접두사와 해당 설정·ID 목록 해시의 앞 16자이다. comparison_group_id는 cmp_ 접두사와 UUID이며 공정 비교 조건의 해시를 별도로 보존한다.
+- [팀규칙] 분할·삭제 요청은 정규화한 설정과 샘플 ID 목록의 SHA-256으로 동일성을 검증한다. 짧은 ID를 쓰더라도 전체 해시를 보존한다.
+- [필수] 파일·모델 설정·분할의 해시를 기록한다. [팀규칙] 해시 알고리즘은 SHA-256이다.
+- [팀규칙] config_hash는 실험 조건과 입력 파일 해시를 정렬된 JSON으로 정규화해 계산한다. 작업 ID·실행 시각·장비별 절대 경로는 동일성 비교용 설정 해시에서 제외한다.
+- [팀규칙] 실행 시각은 UTC ISO 8601로 저장하고 UI는 한국 시간으로 표시한다. 실행 환경·라이브러리 버전·장비·공개 코드 commit·프로젝트 commit을 보존한다.
+- [팀규칙] 소스·명세·작은 합성 fixture는 Git으로 관리한다. 대용량 원본 데이터·모델·결과는 별도 파일과 해시 명세로 관리한다.
+
+### 08.2 필수 제출 파일과 담당
+
+| 파일 | 담당·필수 내용 |
+| --- | --- |
+| dataset_manifest.json | A: 원본 출처·버전·해시·클래스·라벨 매핑 |
+| split_manifest.csv | A: 모든 분할의 원본 ID·인덱스 |
+| train_labels.csv | A: Train ID·정답 |
+| validation_labels.csv | A: Validation ID·정답 |
+| public_test_labels.csv | A: Public Test ID·정답 |
+| holdout_inputs.csv | A: sample_id,input_path |
+| holdout_labels.csv | A: sample_id,label, 최종 평가 전용 |
+| holdout_predictions.csv | B 생성·C 저장: 확정 모델의 정답 없는 예측 |
+| forget_requests.csv | A 생성·C 관리: 요청·시나리오·시드·Episode ID |
+| batch_schedule.json | A: 역할별 배치와 Step별 순서 |
+| exposure_log.csv | B 발생·A 검증: 실제 Step·batch_position·sample_id·role |
+| checkpoint_manifest.csv | B 생성·C 관리: 체크포인트·Step·경로·해시·모델 설정 |
+| training_history.csv | B 발생·A 평가: Step별 손실·평가 결과 참조 |
+| model_predictions.parquet | B: 모델·Step·샘플별 세 종류 예측 확률 |
+| metrics.csv | A: 지표·참조 모델·평가 집합·단위 |
+| method_config.json | B 설정·C 저장: 방법·이력 입력·판단 규칙·계산 예산 |
+| ablation_results.csv | A+B: 구성 요소 유무·대조 조건·같은 예산·지표 |
+| environment.json | C 취합: 실행 환경·버전·장비·결정성·코드 출처 |
+
+- [팀규칙] 내부 폴더는 위 구조를 사용하고, 최종 내보내기는 데이터셋·시드·시나리오·실험별 하위 폴더를 둔다. 동일 파일명이 충돌하지 않게 export_manifest.json에 상대 경로·해시·실험 ID를 기록한다.
+- [필수] 코드, 모델 체크포인트, Memory Bank·특징 파일, 모든 분할·정답·예측·설정·로그, 평가 스크립트를 함께 제출한다.
+- [필수] README, 설치·실행 설명서, API·DB 설명서, 데이터·평가 프로토콜, 모델·Unlearning 설명, 결과 분석, 재생성 절차, 역할별 기여 내역을 작성한다.
+- [필수] 공개 저장소 URL·commit, 원본/수정 코드, 변경 파일·내용, 라이선스·인용, 공개 가중치의 학습 데이터 출처를 기록한다.
+- [팀규칙] 재현 진입점은 scripts/reproduce.py로 통일한다. 다운로드→분할→삭제 요청·일정→학습·삭제→지표→Holdout 예측·대조→보고서 표 출력을 지원한다. 데이터·모델이 이미 있으면 해시를 검증하고 재사용 여부를 명시한다.
+
+## 09. 개발용 샘플과 계약 검증
+
+- [팀규칙] fixture는 run_mode="mock"과 demo ID를 사용한다. 개발용 축소 입력은 정식 이미지·텍스트 표본 수 검증을 통과한 연구 데이터로 취급하지 않는다.
+- [팀규칙] 이미지 fixture는 클래스당 2개, 총 20개를 기본으로 한다. 텍스트 fixture는 safe/unsafe 각 2개와 modality="text"를 포함한다.
+- [팀규칙] fixtures/datasets.json, samples.json은 A가 작성한다. 원본 다운로드 없이 인터페이스를 검증할 수 있는 합성 입력 또는 명시된 예제 입력을 사용한다.
+- [팀규칙] experiment_config.json은 B+C, predictions_before.json과 predictions_after_m1.json은 B, metrics.json은 A, history.json은 A+B가 작성한다.
+- [팀규칙] M1 fixture는 CNN 확률을 유지하면서 메모리 검색 결과와 결합 확률의 변화를 표현한다. metrics.json은 같은 fixture의 예측·정답으로 실제 계산하여 임의 숫자와 불일치하지 않게 한다.
+- [팀규칙] C는 job_queued.json,job_running.json,job_succeeded.json,job_failed.json,metrics_pending.json을 만든다. D는 모든 상태와 이미지·텍스트 입력을 화면에서 확인한다.
+- [팀규칙] A/B/C는 공통 contract 검증으로 필수 키·자료형·배열 길이·확률 합·ID 대응을 확인한다. D는 fixture와 실제 API가 같은 형태인지 확인한다.
+- [필수] 정식 기능·실험 검증은 STEP_CHECKLIST_v1.1.txt의 실제 증거로 수행한다. 테스트 함수가 존재한다는 이유만으로 통과 처리하지 않는다.
+
+## 10. 단계 완료·변경 관리
+
+- [팀규칙] 체크리스트의 항목 ID는 유지한다. 실행 결과는 verification_results.csv에 check_id,step,status,owner,experiment_id,evidence_path,checked_at_utc,notes로 기록한다.
+- [팀규칙] status는 NOT_RUN/PASS/FAIL/BLOCKED이다. 완료 체크는 실제 결과가 PASS이고 증거 경로가 유효할 때만 한다. mock 검증과 research 검증은 증거에 구분한다.
+- [필수] Step 완료는 이전 단계의 기능·필수 프로토콜을 포함한다. 인터페이스 선행 개발과 정식 실험 완료를 구분한다.
+- [팀규칙] 이 문서 변경 시 버전·변경 이유·원문 근거·영향받는 함수/API/파일을 기록하고 본문과 체크리스트를 함께 갱신한다.
+- [팀규칙] 이후 PDF를 재생성할 때 두 텍스트 파일을 입력으로 사용하고 내용 누락·한글·표·코드 배치를 검증한다. PDF는 팀 배포본, 텍스트는 agent가 읽는 편집 가능한 기준 문서이다.
+- [팀규칙] 이 배포본의 PDF 생성 스크립트는 scripts/render_team_spec_pdf.py이다. reportlab과 pypdf가 있는 Python으로 실행한다. 두 텍스트 파일을 읽어 PDF를 생성하며, 인터페이스나 학습 코드를 구현하는 스크립트는 아니다.
