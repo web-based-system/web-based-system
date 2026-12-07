@@ -1,0 +1,116 @@
+{
+  "run_mode": "research",
+  "pairs": {
+    "wide_decay": {
+      "name": "채널 확대 + 가중치 감쇠",
+      "parents": [
+        "wide",
+        "weight_decay"
+      ],
+      "changes": {
+        "architecture": "WideBaseCNN",
+        "weight_decay": 0.0001
+      },
+      "settings": "채널 32→64를 64→128로 확대, Adam weight decay 0→0.0001",
+      "reason": "대표 조건에서 채널 확대의 Train−Val 차이는 21.12%p, 가중치 감쇠 단독은 16.47%p였다. 더 넓은 CNN에 감쇠를 적용해 일반화 변화를 확인한다."
+    },
+    "wide_aug": {
+      "name": "채널 확대 + 데이터 증강",
+      "parents": [
+        "wide",
+        "augmentation"
+      ],
+      "changes": {
+        "architecture": "WideBaseCNN",
+        "augmentation": "reflect_crop4_dataset_flip"
+      },
+      "settings": "채널 32→64를 64→128로 확대, 패딩 4px 후 자르기, CIFAR-10만 50% 좌우 반전",
+      "reason": "대표 조건에서 증강 단독의 Val Loss는 1.179, B1은 1.208이었다. 채널 확대에 같은 학습 전용 증강을 적용해 일반화 변화를 확인한다."
+    }
+  },
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "selection_profile": "cifar10_seed21_S1",
+  "original_protocol_sha256": "6cdcac3569e25150121721aecf67de4aed1b5bb9284f4e926df6d50326177301",
+  "single_validation_sha256": "907cfd3a94ae2684066f7f46431a80b132286e8fb8d97a68584356993b5eea3b",
+  "source_sha256": "9f710689158357d8a004307c2ce67e30634a832ae10cb13241dde341742c119f",
+  "runner_sha256": "fe731035416875ec368b1d4a550ed73549adb7652fe9b6b3f513d7b603e39460",
+  "original_runner_sha256": "a569dc89af748a4066f7f16c4cd43b2eed9d2bf123affe3698d84c43f1c88f5c",
+  "selection_inputs": [
+    "base_validation_accuracy",
+    "base_validation_cross_entropy"
+  ],
+  "hypothesis_inputs": [
+    "single_factor_pilot_validation",
+    "single_factor_pilot_train_validation_gap"
+  ],
+  "selection_rule": "Highest pilot Base validation accuracy, then lowest validation cross-entropy, then candidate order; retain the previous single on an exact tie.",
+  "candidate_order": [
+    "wide",
+    "lr",
+    "weight_decay",
+    "augmentation",
+    "stopping",
+    "wide_decay",
+    "wide_aug"
+  ],
+  "reuse_controls": [
+    "baseline",
+    "wide",
+    "lr",
+    "weight_decay",
+    "augmentation",
+    "stopping"
+  ],
+  "fine_tuning": {
+    "optimizer": "Adam",
+    "learning_rate": 0.0001,
+    "updates": 50,
+    "batch_size": 50
+  },
+  "histories": [
+    "early",
+    "late",
+    "r_early",
+    "r_late"
+  ],
+  "methods": [
+    "M0",
+    "M1",
+    "M2",
+    "M3"
+  ],
+  "augmentation": {
+    "training_only": true,
+    "reflect_padding": 4,
+    "uniform_random_crop_size": 32,
+    "cifar10_flip_probability": 0.5,
+    "svhn_flip_probability": 0
+  },
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "cpu_threadpool_limit": 1
+}

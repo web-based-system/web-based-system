@@ -1,0 +1,86 @@
+{
+  "run_mode": "research",
+  "base": "wide_decay",
+  "base_selection_sha256": "f379ac87038a30873e221363efd42a64b7a8f3951dece4d29a3a98dc3dc976d3",
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "pilot": "cifar10_seed21_S1",
+  "baseline": {
+    "learning_rate": 0.0001,
+    "steps": 50,
+    "stopping": "fixed",
+    "layers": "all",
+    "retain": "random"
+  },
+  "changes": {
+    "lr": {
+      "learning_rate": 0.0002
+    },
+    "steps": {
+      "steps": 100
+    },
+    "stop": {
+      "stopping": "val_ce_every10_patience2_restore_best"
+    },
+    "layers": {
+      "layers": "classifier_only"
+    },
+    "balanced": {
+      "retain": "five_per_class_per_batch"
+    }
+  },
+  "optimizer": "fresh Adam",
+  "history": [
+    "early",
+    "late"
+  ],
+  "batch_size": 50,
+  "early_stopping": {
+    "monitor": "Validation CNN cross-entropy",
+    "interval": 10,
+    "patience": 2,
+    "max": 50,
+    "eligible_after": 10,
+    "min_delta": 0,
+    "restore_best": true,
+    "reference": "replay actual Original prefix and restore its selected count"
+  },
+  "steps_schedule": "original 50 batches, then 2500 additional random unique Retain IDs from remaining pool",
+  "balanced_schedule": "per seed, 250 unique Retain IDs per class; 5 per class per 50-image batch",
+  "selection": {
+    "scope": "pilot, both histories, Validation-only CNN vs paired_original",
+    "rule": "existing select_candidate: nondecreasing accuracy in both histories; minimum mean validation gap then accuracy/loss; if none eligible, highest mean validation accuracy; report baseline preference separately"
+  },
+  "reference": [
+    "paired_original",
+    "paired_finetuned"
+  ],
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "implementation_sha256": "9f710689158357d8a004307c2ce67e30634a832ae10cb13241dde341742c119f",
+  "ft_sha256": "0d463dd949979ea8e16cad3ce42fe1356303d457829f6528e955d769939a0e3f",
+  "runner_sha256": "3964fe88e4e4171a5af0362eec36843fb3dc92290b4b826be1bfe42309555725"
+}

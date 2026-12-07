@@ -1,0 +1,105 @@
+{
+  "run_mode": "research",
+  "control": "weight_decay",
+  "existing_pair": "wide_decay",
+  "new_pairs": {
+    "decay_lr": {
+      "name": "가중치 감쇠 + 학습률 조정",
+      "changes": {
+        "weight_decay": 0.0001,
+        "learning_rate": 0.0005
+      },
+      "settings": "가중치 감쇠 0.0001, Base Adam 학습률 0.001 → 0.0005",
+      "reason": "가중치 감쇠를 고정하고 Base 학습률을 절반으로 줄일 때의 효과를 비교한다."
+    },
+    "decay_aug": {
+      "name": "가중치 감쇠 + 데이터 증강",
+      "changes": {
+        "weight_decay": 0.0001,
+        "augmentation": "reflect_crop4_dataset_flip"
+      },
+      "settings": "가중치 감쇠 0.0001, 반사 패딩 4px·무작위 자르기, CIFAR-10만 좌우 반전 50%",
+      "reason": "가중치 감쇠를 고정하고 기존 학습 전용 이미지 증강을 추가할 때의 효과를 비교한다."
+    },
+    "decay_stop": {
+      "name": "가중치 감쇠 + 학습 중단",
+      "changes": {
+        "weight_decay": 0.0001,
+        "stopping": "validation_loss_patience1_restore_best"
+      },
+      "settings": "가중치 감쇠 0.0001, 최대 5에포크, 검증 손실 1회 비개선 시 중단·최저 손실 가중치 복원",
+      "reason": "가중치 감쇠를 고정하고 검증 손실 기준 중단·복원에 따른 성능과 계산 비용을 비교한다."
+    }
+  },
+  "existing_pair_config": {
+    "name": "채널 확대 + 가중치 감쇠",
+    "parents": [
+      "wide",
+      "weight_decay"
+    ],
+    "changes": {
+      "architecture": "WideBaseCNN",
+      "weight_decay": 0.0001
+    },
+    "settings": "채널 32→64를 64→128로 확대, Adam weight decay 0→0.0001",
+    "reason": "대표 조건에서 채널 확대의 Train−Val 차이는 21.12%p, 가중치 감쇠 단독은 16.47%p였다. 더 넓은 CNN에 감쇠를 적용해 일반화 변화를 확인한다."
+  },
+  "selection_profile": "cifar10_seed21_S1",
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "cpu_threadpool_limit": 1,
+  "fixed_base_weight_decay": 0.0001,
+  "fine_tuning": {
+    "optimizer": "Adam",
+    "learning_rate": 0.0001,
+    "updates": 50,
+    "batch_size": 50
+  },
+  "methods": [
+    "M0",
+    "M1",
+    "M2",
+    "M3"
+  ],
+  "histories": [
+    "early",
+    "late",
+    "r_early",
+    "r_late"
+  ],
+  "reference_policies": [
+    "paired_original",
+    "paired_finetuned"
+  ],
+  "selection_rule": "Rank the four pairs by pilot Base validation accuracy, then loss; ties keep the existing pair first. Supplementary comparison.",
+  "formal_primary": "M2, CNN, paired_original; unweighted mean across eight profiles and Early/Late. Reference for deltas is decay alone.",
+  "source_sha256": "9f710689158357d8a004307c2ce67e30634a832ae10cb13241dde341742c119f",
+  "runner_sha256": "41778e383030e3c7a8cdba74fa5dc09a70cd735b1dab7e9b30275f84ec18d4b0",
+  "previous_protocol_sha256": "07f5c3c9bfc7ada0d87684148ee029c4d686e03c2cb3bb7a58b43cd4c4b57ef1",
+  "previous_selection_sha256": "f379ac87038a30873e221363efd42a64b7a8f3951dece4d29a3a98dc3dc976d3"
+}

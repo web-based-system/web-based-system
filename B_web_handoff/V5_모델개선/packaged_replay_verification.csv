@@ -1,0 +1,17 @@
+﻿case_id,executed_steps,selected_step,identical_weights,score_images,max_abs_difference_vs_research_array,max_abs_difference_vs_v4_parquet
+cifar10_seed21_S1_early,20,20,True,1000,0.0,0.0
+cifar10_seed21_S1_late,100,100,True,1000,0.0,0.0
+cifar10_seed21_S2_early,20,20,True,1000,0.0,0.0
+cifar10_seed21_S2_late,100,100,True,1000,0.0,0.0
+cifar10_seed42_S1_early,20,20,True,1000,0.0,0.0
+cifar10_seed42_S1_late,100,100,True,1000,0.0,0.0
+cifar10_seed42_S2_early,20,10,True,1000,0.0,0.0
+cifar10_seed42_S2_late,100,100,True,1000,0.0,0.0
+svhn_seed21_S1_early,20,10,True,1000,0.0,0.0
+svhn_seed21_S1_late,100,100,True,1000,0.0,0.0
+svhn_seed21_S2_early,20,10,True,1000,0.0,0.0
+svhn_seed21_S2_late,100,100,True,1000,0.0,0.0
+svhn_seed42_S1_early,20,20,True,1000,0.0,0.0
+svhn_seed42_S1_late,100,100,True,1000,0.0,0.0
+svhn_seed42_S2_early,20,20,True,1000,0.0,0.0
+svhn_seed42_S2_late,100,100,True,1000,0.0,0.0

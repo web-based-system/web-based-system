@@ -1,0 +1,7 @@
+{
+  "profile": "cifar10_seed42_S2",
+  "verifier_sha256": "88ece21de4fd3b9c92f027183dae7efc4ea834834871efe9c8cac4878d243d94",
+  "unaltered_evidence_passed": true,
+  "wrong_checkpoint_step_rejected": true,
+  "wrong_update_count_rejected": true
+}

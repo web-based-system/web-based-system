@@ -1,0 +1,88 @@
+{
+  "design": "exploratory 2x2 follow-up after viewing single-factor results",
+  "base": "wide_decay",
+  "run_mode": "research",
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "histories": [
+    "early",
+    "late"
+  ],
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "cells": {
+    "default": {
+      "learning_rate": 0.0001,
+      "steps": 50,
+      "stopping": "fixed",
+      "layers": "all",
+      "retain": "random"
+    },
+    "lr": {
+      "learning_rate": 0.0002,
+      "steps": 50,
+      "stopping": "fixed",
+      "layers": "all",
+      "retain": "random"
+    },
+    "steps": {
+      "learning_rate": 0.0001,
+      "steps": 100,
+      "stopping": "fixed",
+      "layers": "all",
+      "retain": "random"
+    },
+    "lr_steps": {
+      "learning_rate": 0.0002,
+      "steps": 100,
+      "stopping": "fixed",
+      "layers": "all",
+      "retain": "random"
+    }
+  },
+  "new_cell": "lr_steps",
+  "baseline": "default",
+  "existing_single_factor_B3": "steps",
+  "batch_size": 50,
+  "optimizer": "fresh Adam",
+  "reference": [
+    "paired_original",
+    "paired_finetuned"
+  ],
+  "primary": "paired_original/CNN, equally weighted 16 paired cases",
+  "comparisons": [
+    "combination minus B2 default",
+    "combination minus lr only",
+    "combination minus steps only"
+  ],
+  "pilot": "cifar10_seed21_S1",
+  "pilot_review": "existing accuracy floor and mean Validation Gap; exploratory four-cell comparison",
+  "prior_protocol_sha256": "2ad54b44e9f4fd90b470945ece84024ed998fc0c2cbed83b4d2a0f52c490aa98",
+  "prior_selection_sha256": "742f9bf63ca6148cc498cbf9ef4768371e483ffd338cc1429f2bb266ff1e6f16",
+  "previous_report_sha256": "ea1ce425c2ebe8f18ed0ac1b26b361d009ce13bbc5266e49acf26626df077809",
+  "prior_completion_sha256": "a0a84bd6db9ff93086800cf41456da0b4f8eb23ada9bc81ad2c53595bedbe07a",
+  "source_sha256": "45cacb96e8f34d03e9b8cd02bcbc1c2220b80861ff805d64f7533cfb7b74fb8b"
+}

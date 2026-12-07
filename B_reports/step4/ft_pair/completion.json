@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "protocol_sha256": "6da3dc78b9faad4e3fdd6b9419e3aff6d6ae423217b8e6e14293fb7c34ced20f",
+  "selection_sha256": "a6cb5353bd383a1adf1bd519fab67d89fca862c804b03dbc43167e25614e400f",
+  "cases": [
+    {
+      "profile": "cifar10_seed21_S1",
+      "candidate": "lr_steps",
+      "group": "cmp_c7324ca4-6d68-4771-bb0b-f048a8912230"
+    },
+    {
+      "profile": "cifar10_seed21_S2",
+      "candidate": "lr_steps",
+      "group": "cmp_5ecaf30e-74a6-4ab7-b5fd-844eadccf226"
+    },
+    {
+      "profile": "cifar10_seed42_S1",
+      "candidate": "lr_steps",
+      "group": "cmp_5672e785-e661-4220-8e65-18c9b197447c"
+    },
+    {
+      "profile": "cifar10_seed42_S2",
+      "candidate": "lr_steps",
+      "group": "cmp_f923affa-787a-45b0-b4aa-5602a199bc0f"
+    },
+    {
+      "profile": "svhn_seed21_S1",
+      "candidate": "lr_steps",
+      "group": "cmp_c974ddcf-1b49-4939-ad21-6e3ad4b60b6c"
+    },
+    {
+      "profile": "svhn_seed21_S2",
+      "candidate": "lr_steps",
+      "group": "cmp_e201255d-a3c5-4187-a9a5-561f752fe5ce"
+    },
+    {
+      "profile": "svhn_seed42_S1",
+      "candidate": "lr_steps",
+      "group": "cmp_9da812e1-2384-425e-bff6-48810f1ceb04"
+    },
+    {
+      "profile": "svhn_seed42_S2",
+      "candidate": "lr_steps",
+      "group": "cmp_b7ebcb51-ab0d-4bcb-88ea-19998ea33960"
+    }
+  ]
+}

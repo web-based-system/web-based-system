@@ -1,0 +1,353 @@
+{
+  "selection_profile": "cifar10_seed21_S1",
+  "selection_eval_set": "validation",
+  "public_test_used_for_selection": false,
+  "holdout_used_for_selection": false,
+  "pair_ranking": [
+    "wide_decay",
+    "decay_stop",
+    "decay_aug",
+    "decay_lr"
+  ],
+  "pair_winner": "wide_decay",
+  "winner": "wide_decay",
+  "validation": {
+    "cifar10_seed21_S1": {
+      "weight_decay": {
+        "accuracy": 0.5825,
+        "loss": 1.21507666015625,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "41138a09599bb103089f06613c062e6b232217536469d64db0b71dffb38c465e",
+        "checkpoint_sha256": "658e214a6a2295a0c7a154cbe03f2886dc3aa24320657c45ee33863a0cf9e35b"
+      },
+      "wide_decay": {
+        "accuracy": 0.609,
+        "loss": 1.1779431610107423,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "c6466b9cda808a3b5fd3c748f8513c3cb9bc3d6628ea58963a701b3d94f0ae00",
+        "checkpoint_sha256": "56df02aca9c3b54d12189e60ff1d0ea31f7ad1f755a1073a43d5e37f74df89c9"
+      },
+      "decay_lr": {
+        "accuracy": 0.543,
+        "loss": 1.3007178649902345,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "d70c35f07f51b30b4f7cf0e214008216757408580d4aa91add64ca183c8e3f94",
+        "checkpoint_sha256": "befcf5c9c383689f796a595f77d4f70b1b21832aa73771515413676dc1e3637a"
+      },
+      "decay_aug": {
+        "accuracy": 0.579,
+        "loss": 1.1846626281738282,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "6b07bfcbe8cd1b9a3a9471cae31046f97644b1c5602bbab0411d9d83a4bcc849",
+        "checkpoint_sha256": "085fe04a0a9ad0b68e445afbd40620c8e26708fdee95c2dffe5d347a15c8b9ff"
+      },
+      "decay_stop": {
+        "accuracy": 0.5825,
+        "loss": 1.21507666015625,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "1e0d4963a02ba8d7aa37f733264c96fb6300d847d4c7e733cb77697f7d083842",
+        "checkpoint_sha256": "d765604b9d38fc2aa7edfdbe5a21596b4fbf8df4007f805e07fb663270f0da2c"
+      }
+    },
+    "cifar10_seed21_S2": {
+      "weight_decay": {
+        "accuracy": 0.5935,
+        "loss": 1.2019487152099608,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "8db62427c6583aa681bc74e71e5f0221028474d2dde645b0f00193b498ec09cc",
+        "checkpoint_sha256": "46525243ab51d34563c29fdcad3b5e603a18bfa7365ebeb83c7b1c63fc8f39f4"
+      },
+      "wide_decay": {
+        "accuracy": 0.594,
+        "loss": 1.2268768615722656,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "e0fd50360666aa9d5938f115241be3ac99ada5ec203f8d55a14c6d2400cb4732",
+        "checkpoint_sha256": "ec3a8aba1f528ed875082a1fe2bbcdf203e6fde59a50b0aaf54bde2b62845fbd"
+      },
+      "decay_lr": {
+        "accuracy": 0.5545,
+        "loss": 1.2936537475585939,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "7708b766513158ae508536c9c95b502015b3126d437061e879a22d35f13bb595",
+        "checkpoint_sha256": "4f7d5b7ba74bb43a64242084e77c7cdcf24fc21927a8829b61417570a9f3d1f6"
+      },
+      "decay_aug": {
+        "accuracy": 0.59,
+        "loss": 1.190929458618164,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "16ec9710caaee81a2ffa16a8304bfe7399ff004b790685cc8500093ca607c5cc",
+        "checkpoint_sha256": "2efa96dbbd0709984fd5c37367930f6032deeaa3a8dbe266701be1d2570d5729"
+      },
+      "decay_stop": {
+        "accuracy": 0.5935,
+        "loss": 1.2019487152099608,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "57b752096a5d2dbaaf75b06c3cb6521c5e6749301691353dd7c06a8b0c9d1fed",
+        "checkpoint_sha256": "c8fb298a1773d274aa261bf1944af0fceecc54d1960f1b66f901a811df672a53"
+      }
+    },
+    "cifar10_seed42_S1": {
+      "weight_decay": {
+        "accuracy": 0.582,
+        "loss": 1.2165465393066406,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "6753c0ee537b1d324cb4635d60d75dded35f1ff08604223b085155d30e12d311",
+        "checkpoint_sha256": "6583260b64c5fe46c39ffbc958cc048a49dd06bb4a8aded0cb153944567e7684"
+      },
+      "wide_decay": {
+        "accuracy": 0.5975,
+        "loss": 1.175450653076172,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "ca33e556843abb6f99e5ca0db46e315cda383f37de8a7739cf917d2f17a9aff8",
+        "checkpoint_sha256": "14752b6cb3e385797fd36e52a9524eb5a7ced4ab196ce96c51a8c5f8749789c5"
+      },
+      "decay_lr": {
+        "accuracy": 0.537,
+        "loss": 1.2914898834228516,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "bf2539523ef7a06454538880c0f5bed2d2f16829e61b1d873b18dd8212e1ad71",
+        "checkpoint_sha256": "0f9eb9082ff6bc9dd1d1cf7a609439c9e7abe85a76b4da88b407ce68b11c4d0d"
+      },
+      "decay_aug": {
+        "accuracy": 0.5655,
+        "loss": 1.2056939392089843,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "51b3bef39c17a87b5658ce9ce1385c3bc5c1d212edcbe56aaa8836bb01c46c18",
+        "checkpoint_sha256": "6b2442071c8b4edf7b447422bd1fd3a7531b3559cbb3fa2d491744a8a5885564"
+      },
+      "decay_stop": {
+        "accuracy": 0.582,
+        "loss": 1.2165465393066406,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "354008fcdf5f84cf8cf5afa27ea3ca9a0b3d92e91e020e75c7c631424c1e45b5",
+        "checkpoint_sha256": "d49419d7c4d786ad951fcf324421ffef17291bcba24258dedf12dfb9f322697b"
+      }
+    },
+    "cifar10_seed42_S2": {
+      "weight_decay": {
+        "accuracy": 0.569,
+        "loss": 1.2313856506347656,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "0a07480f43f0e6b4b76879863b1bf3b617bce35803bbe0fc68fdf8596d98a620",
+        "checkpoint_sha256": "9980069be9f53cad04b7063e57f3fdfd11badc6959ee9a46357a51e9df44bbd0"
+      },
+      "wide_decay": {
+        "accuracy": 0.577,
+        "loss": 1.2471099395751952,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "18255f763ae23bad4ff80037b42102d7dff568cae0ccc45c0f64b66debc7001c",
+        "checkpoint_sha256": "8285461e0c052cfd9a12cc9f0f7360daf6e4b832375c88eb739339a09fc42d57"
+      },
+      "decay_lr": {
+        "accuracy": 0.529,
+        "loss": 1.3150254669189454,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "7e851666cc56957e70a037c4a3cfd35b558f3332a8930692d652baf81f45e945",
+        "checkpoint_sha256": "6314c90c642fa7256c152c832c1607f0b74aa91902d50ee0992fdef519c6b919"
+      },
+      "decay_aug": {
+        "accuracy": 0.5635,
+        "loss": 1.2159724655151367,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "69ffa00adaeb6dab6af3e12578fb17ca900e1b1d5cab0e0f49920c7193a3b72a",
+        "checkpoint_sha256": "06b7c358789dd366b86288a9d6218d515891299c7041aeccaafa87b2755a48f8"
+      },
+      "decay_stop": {
+        "accuracy": 0.5455,
+        "loss": 1.2648288269042969,
+        "selected_epoch": 3,
+        "executed_epochs": 4,
+        "history_sha256": "fe972a70cfcf4cf84e1def94e527e9c8b23c60b0d9fe0c79ac01970ed2cea293",
+        "checkpoint_sha256": "cc6feb94bfdda2b5b9b23044c8eaa8822e33d0df9dd38d25b7eeac733755718b"
+      }
+    },
+    "svhn_seed21_S1": {
+      "weight_decay": {
+        "accuracy": 0.8005,
+        "loss": 0.6770142211914062,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "c03cd760ebd6eeba14a5efd46cdbb7c39e3bfb0e6a2773f29b3683a55a0422e1",
+        "checkpoint_sha256": "f71c94b61fd700acacf722238c9a5d7ba1e90152c4ec6b30d399541f566fa33a"
+      },
+      "wide_decay": {
+        "accuracy": 0.776,
+        "loss": 0.7724548797607422,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "1ae62b3bbf45771fe2e85c3f2c9ddfaab05b906545c8bd245c63a6895cc16e0e",
+        "checkpoint_sha256": "8dfbf8546febe5c09768916a93afba23de053017aad90e3848fa383390a06ba6"
+      },
+      "decay_lr": {
+        "accuracy": 0.789,
+        "loss": 0.7205108718872071,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "df5c9f73e4fb820f20fd5bfd57e37334d02d89b6ea9ceab83a0de9bf6503b0c0",
+        "checkpoint_sha256": "641dc619f00782697048305fb868cbb14581e41fc1ffc24cf0056afca0245ce8"
+      },
+      "decay_aug": {
+        "accuracy": 0.7805,
+        "loss": 0.7817694320678711,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "f5b3922b5fcc8610be035ef1b92f40b585493bfcd29b6d1b623a644bc7af0560",
+        "checkpoint_sha256": "edfbd5e34fc220790b05ef8f7d39152206dd7ac73217480c78ed71fbfa4b7128"
+      },
+      "decay_stop": {
+        "accuracy": 0.8125,
+        "loss": 0.6554609832763671,
+        "selected_epoch": 4,
+        "executed_epochs": 5,
+        "history_sha256": "662ed7ad8e1ba92bd2275ca3cc7457c183c403d54cb7257b84fe36d06ca0031c",
+        "checkpoint_sha256": "42117e59d61124c8ef89c593cd2da7a9e7b951b25d2e662351896ec4b8a39b70"
+      }
+    },
+    "svhn_seed21_S2": {
+      "weight_decay": {
+        "accuracy": 0.806,
+        "loss": 0.6940761947631836,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "5bc45cecd305f7e5b9ae5b2a97c8657bac84885e305a3f8aa06d4a60ec515452",
+        "checkpoint_sha256": "58a0c23ff68c06fc41af83d51289c96a5851e48e3b9afdbcee7852191ab881b6"
+      },
+      "wide_decay": {
+        "accuracy": 0.799,
+        "loss": 0.6908428497314453,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "b33ed1315ad2cc5604ed311024a527f7db3ebd54ed1e5f2f4973b5d61d05288e",
+        "checkpoint_sha256": "86541536e492c340546270ab20298e31528e3b26ad65d81b9cea41d673ca075f"
+      },
+      "decay_lr": {
+        "accuracy": 0.8015,
+        "loss": 0.7127577514648438,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "48a62013ceec929dd66d2032a65f7cd1651b88845874326834504114976d1c84",
+        "checkpoint_sha256": "dac29270c21629e27af72b3b7c449e444441277db8f74bc00cf9ffa505443e3c"
+      },
+      "decay_aug": {
+        "accuracy": 0.7755,
+        "loss": 0.7813508758544921,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "3bd7781596dccfa91052d5c6ab2918f754c4f6b61b41f6ef9dba22fd2a34d941",
+        "checkpoint_sha256": "088388961dc8c75a43bce21b3e31ebecdaa0f21e5a6ce4de0ec42c4c7b8a8f66"
+      },
+      "decay_stop": {
+        "accuracy": 0.788,
+        "loss": 0.7253846054077149,
+        "selected_epoch": 3,
+        "executed_epochs": 4,
+        "history_sha256": "6f4015c92f6af2c3c97dbc41c15695234aac6ccfd8ca3134a8fb35f3f31f6221",
+        "checkpoint_sha256": "ea0f92953ba87a48f1e72f52929b338f3d43318681569d77a06ace3ceae5fd87"
+      }
+    },
+    "svhn_seed42_S1": {
+      "weight_decay": {
+        "accuracy": 0.809,
+        "loss": 0.6610761108398437,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "266d8e4c3649d5cf0dcd935b5a028cdb0faf82bd92ef637920481bce8cc135db",
+        "checkpoint_sha256": "42b6150268e372c58dd08fe4da7bcc7db4a39a3beaa8915f6acd67d1b46fe679"
+      },
+      "wide_decay": {
+        "accuracy": 0.7925,
+        "loss": 0.690546630859375,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "345f6eb0adafb2e40055a5610c3c837bde25d8b7b3dc3e8c72c17455dc0e2bfc",
+        "checkpoint_sha256": "0b23ed6d8f01076d622c89a7416525c142a5e7effcdb70ae98d262ce12f760c3"
+      },
+      "decay_lr": {
+        "accuracy": 0.805,
+        "loss": 0.6541463012695312,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "7eaeaca98884a09406b427b781c56d5a49d54c9ca6c04598c66e425712d93ea3",
+        "checkpoint_sha256": "796eeb519dd85c80a753adb88e40df6c52190a0d04b7d2e5441d36d632d51587"
+      },
+      "decay_aug": {
+        "accuracy": 0.723,
+        "loss": 0.9411426544189453,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "cea9e00ef2474f0ccf482bc4ebb0fc144342f694cf3e75564b3bd50966e1bd63",
+        "checkpoint_sha256": "3b16de74fa4a8cb1d59735331b9de66e06f87f73c0db207b30d85aeb2969655e"
+      },
+      "decay_stop": {
+        "accuracy": 0.809,
+        "loss": 0.6610761108398437,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "eff80c3b5e2f0340619ea80890fdf2ad729698a06f61f96ba6c81e18d13f72dd",
+        "checkpoint_sha256": "f38c8b8cfb9c42d6a01a6fd8a821419107144006bf22267462622fc743b142a6"
+      }
+    },
+    "svhn_seed42_S2": {
+      "weight_decay": {
+        "accuracy": 0.809,
+        "loss": 0.6513142166137695,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "487b33faf7bb245413480fd020a608638cee0237fe9e2660af2959a3e2cbd6ca",
+        "checkpoint_sha256": "c01efdbf603da61e05b63c9f8ae2bcdfb0c5bb9e42e1a916c26212a38ed510ac"
+      },
+      "wide_decay": {
+        "accuracy": 0.823,
+        "loss": 0.6230925903320312,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "bf4dcf52a6a34db67ed07f5ded8c0e6cf4373bae50889149b724574c3b2d6f75",
+        "checkpoint_sha256": "bdd2988350a5d080bf01e4e30b1c1014526cec5b3063257e953eea2f6c409f7f"
+      },
+      "decay_lr": {
+        "accuracy": 0.797,
+        "loss": 0.6793020629882812,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "1798a1d78867eaa9880daa94d6f22db4b6b06049d8113b75848c67214b6f65a9",
+        "checkpoint_sha256": "a05606e0944162726d5cde70cc382a0129683838035b8c333dc0d4034e5df905"
+      },
+      "decay_aug": {
+        "accuracy": 0.7455,
+        "loss": 0.7980591735839844,
+        "selected_epoch": 5,
+        "executed_epochs": 5,
+        "history_sha256": "ed335fe444501867baa668897ded71aea39e13cb62cb8999422a7728b7321fdb",
+        "checkpoint_sha256": "d7a501ef093a0b92049f2148797ae53b648eebba5a18e9fb6c6cd89644477d03"
+      },
+      "decay_stop": {
+        "accuracy": 0.794,
+        "loss": 0.6929659194946289,
+        "selected_epoch": 3,
+        "executed_epochs": 4,
+        "history_sha256": "fa1ade0d72c75c674ce08e05207cce71fda12b45145ec9af28c55eb470dc95ea",
+        "checkpoint_sha256": "188a4fb8f6e756930fe503b4683e6379665accfa495a151c61167a9a0feabf2a"
+      }
+    }
+  },
+  "protocol_sha256": "585816a433046693c852c21d9424c3be05714ab875430736d3a8a735d1ed4874"
+}

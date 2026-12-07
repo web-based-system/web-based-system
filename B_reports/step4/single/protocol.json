@@ -1,0 +1,102 @@
+{
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "selection_profile": "cifar10_seed21_S1",
+  "run_mode": "research",
+  "selection_rule": "Among five candidates, maximize selected-checkpoint Base validation accuracy on the pilot, then minimize validation cross entropy, then use listed candidate order.",
+  "baseline": "B1",
+  "candidate_order": [
+    "wide",
+    "lr",
+    "weight_decay",
+    "augmentation",
+    "stopping"
+  ],
+  "weight_decay": {
+    "weight_decay": 0.0001,
+    "source": "original STEP4 B2"
+  },
+  "candidates": {
+    "wide": {
+      "architecture": "WideBaseCNN"
+    },
+    "lr": {
+      "learning_rate": 0.0005
+    },
+    "augmentation": {
+      "augmentation": "reflect_crop4_dataset_flip"
+    },
+    "stopping": {
+      "stopping": "validation_loss_patience1_restore_best"
+    }
+  },
+  "augmentation": {
+    "training_only": true,
+    "reflect_padding": 4,
+    "uniform_random_crop_size": 32,
+    "cifar10_flip_probability": 0.5,
+    "svhn_flip_probability": 0
+  },
+  "early_stopping": {
+    "max_epochs": 5,
+    "monitor": "validation_loss",
+    "min_delta": 0,
+    "patience": 1,
+    "restore_best": true
+  },
+  "selection_data": [
+    "validation"
+  ],
+  "formal_metrics_data": [
+    "forget",
+    "retain",
+    "validation",
+    "public_test"
+  ],
+  "histories": [
+    "early",
+    "late",
+    "r_early",
+    "r_late"
+  ],
+  "methods": [
+    "M0",
+    "M1",
+    "M2",
+    "M3"
+  ],
+  "fine_tuning": {
+    "optimizer": "Adam",
+    "learning_rate": 0.0001,
+    "updates": 50,
+    "batch_size": 50
+  },
+  "runtime": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "cpu_threadpool_limit": 1,
+  "source_sha256": "9f710689158357d8a004307c2ce67e30634a832ae10cb13241dde341742c119f",
+  "runner_sha256": "a569dc89af748a4066f7f16c4cd43b2eed9d2bf123affe3698d84c43f1c88f5c"
+}

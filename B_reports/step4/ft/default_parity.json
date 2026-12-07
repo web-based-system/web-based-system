@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "profile": "cifar10_seed21_S1",
+  "history": "early",
+  "parameter_max_difference": 0,
+  "baseline_checkpoint_sha256": "641a477f4a719df3587c6b47a993606b2956f0628bc75a2e92fa9398bbf77ab8",
+  "replay_checkpoint_sha256": "35db81d236ce6d51d978289054b1a9f6bda2901f04a3e314a67332e3054da033"
+}

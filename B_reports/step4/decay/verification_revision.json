@@ -1,0 +1,8 @@
+{
+  "scope": "Verification only, all eight decay_stop conditions. Both initial and revised reports retained.",
+  "change": "S3-01 and S3-12 select the existing early-stopping checks from the recorded Base stopping policy instead of a single candidate name.",
+  "original_sha256": "f1398b47d23c96ad6b72174c3b89e37ef9d370dd915e442bf38e51f25b37f790",
+  "revised_sha256": "88ece21de4fd3b9c92f027183dae7efc4ea834834871efe9c8cac4878d243d94",
+  "checks": 12,
+  "additional_evidence": "History, cost, optimizer step, saved weights, scheduled batches and both step-0 validation predictions."
+}
