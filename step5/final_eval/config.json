@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "source": {
+    "dataset": "nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
+    "revision": "d86bb8bedff51d25ac834ab7838f1cc61acb7a2c",
+    "license": "CC-BY-4.0",
+    "sha256": {
+      "train": "154fba82c71d9fa73abd2ca5588a198e693ddc816c83444df180a22f613e02f6",
+      "validation": "a97200e226ad4f6ba6a639982f817f675909bc74513859df3e8fc9a92951dfcd",
+      "test": "b0a6d602260524866053cb34105194f074f2c2906e3691b68d43b9e6e9318f35"
+    }
+  },
+  "sampling": {
+    "seeds": [21, 42],
+    "labels": ["safe", "unsafe"],
+    "split_seed": 21,
+    "split_counts": {"train": 3200, "validation": 400, "public_test": 400, "holdout": 100},
+    "episode": 160,
+    "selection": "Source proportions per split rounded to nearest integer. Sort by salted SHA256 of ID. Keep evaluation samples fixed across both training seeds. Discard all repeats of row ID, normalized prompt or normalized response globally.",
+    "conversation_id": "sha256 of NFKC, casefolded, whitespace-collapsed first prompt, a proxy because no thread ID is supplied"
+  },
+  "text": {
+    "variant": "text_baseline",
+    "scenario": "text_stratified",
+    "tfidf": {"lowercase": true, "ngram_range": [1, 2], "min_df": 2, "max_features": 20000, "sublinear_tf": true},
+    "svd": 128,
+    "feature_norm": "l2",
+    "mlp": [128, 64, 2],
+    "optimizer": "Adam",
+    "loss": "cross_entropy",
+    "batch_size": 32,
+    "base_epochs": 5,
+    "base_lr": 0.001,
+    "history_lr": 0.0003,
+    "history_steps": 100,
+    "save_steps": [0, 20, 50, 80, 100],
+    "episode_repeats": 4,
+    "ft_steps": 25,
+    "ft_lr": 0.0001,
+    "memory": {"full": 3200, "retain": 3040, "k": 5, "mix_model": 0.8},
+    "classification": "argmax with ties going to the first class, safe. All checkpoints selected by fixed run length.",
+    "history_batches": "E uses four permutations of the Episode. B_core and B_fill cover all 3040 Base IDs plus 160 repeats. For FT use 800 distinct Base IDs. The same batches are shared by both histories and References."
+  },
+  "holdout": {
+    "images": "All 16 frozen M4 checkpoints from STEP5, with their paired_original reference for measuring gap.",
+    "text": "All 4 fixed M2 checkpoints, with paired_original and paired_finetuned references. No selection on evaluation performance.",
+    "procedure": "Freeze checkpoints, preprocessing, memory, code, masked inputs and settings. Save predictions for every model, then score by ID in a separate process. No training, fitting or choice of parameters during prediction or scoring."
+  }
+}

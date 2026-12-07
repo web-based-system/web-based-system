@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "scope": "Post-evaluation exploratory comparison on the existing image validation splits only. Do not change the original STEP5 release or open official test data, public test predictions, final_eval or holdout labels.",
+  "fit_seed": 21,
+  "check_seed": 42,
+  "split": "Use 100/200 images per class for scoring, excluding the other seed's training and validation IDs. Within class use ascending SHA256 of v1/ + ID. Monitor on the remaining 100 per class. Same subset for every scenario and history.",
+  "lr_rules": {
+    "M2": [0.0001,0.0001],
+    "fixed": [0.0002,0.0002],
+    "M4": [0.000025,0.0003]
+  },
+  "caps": [20,50,80,100],
+  "stop": ["off","on"],
+  "patience": 2,
+  "interval": 10,
+  "min_delta": 0,
+  "stop_rule": "For on, start after 10 updates. Monitor classifier-only CE at multiples of 10. Stop after two consecutive checks without a new minimum, or at cap. Use the earliest minimum. Off always uses the last step.",
+  "timing": "Older / recent is inferred from actual last exposure at or before, or after additional step 100. Assign independent cap and stop mode to the two bins. Reuse each deterministic 100-step training trajectory across candidates. Live-run the selected rules with genuine stopping.",
+  "weight_updates": "Same B2 wide_decay original at step 200. Reset Adam without weight decay. All layers. Same prefix of 100 unique retain batches, size 50. Existing original references and unchanged retain-only memory.",
+  "metric": "Classifier predictions only. Gap is mean total variation from paired_original. Lower Gap is better. This is validation agreement, not Forget Gap.",
+  "selection": "Select on seed 21 only, macro-average across 8 histories. Require at least the previous M4 accuracy on each dataset (4 histories per dataset). Among eligible candidates minimize mean validation Gap, then maximize accuracy, minimize CE, updates actually executed, monitor count, maximum cap, total caps, lexical policy ID. If none is eligible in a subgroup, show its least maximum deficit first as ineligible. Never learn a per-dataset or per-scenario policy.",
+  "report": "Select best history-dependent rule with max cap <=50 and <=100, best history-free rule, best choice using stopping in at least one bin, and best history-dependent rule using equal planned total cap 100 without stopping (20+80, 50+50, 80+20). Compare old M4, M2 and fixed 0.0002 controls. Freeze the selected policies before running seed 42 and never re-rank on 42 or change the original release."
+}
