@@ -1,0 +1,3 @@
+# Preserve the bytes used in experiment hashes, including on Windows.
+* -text
+*.xlsx -text -diff -merge
