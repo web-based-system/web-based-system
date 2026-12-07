@@ -1,0 +1,14 @@
+﻿check_id,owner,status,evidence
+S5-AEGIS-01,A,local_pass,data/aegis2/dataset_manifest.json
+S5-AEGIS-02,A,local_pass_proxy_only,data/aegis2/split_manifest.csv
+S5-AEGIS-03,B,local_pass,text/{seed}/metadata.json
+S5-AEGIS-04,B,local_pass,text/{seed}/exposure_log.csv
+S5-AEGIS-05,A,local_pass,evaluation/metrics.csv
+S5-AEGIS-06,A+B,local_pass,../config.json
+S5-AEGIS-07,C+D,excluded,
+S5-HOLDOUT-01,A+B,local_pass,finalization/manifest.json
+S5-HOLDOUT-02,B+C,local_pass,predictions/prediction_log.csv
+S5-HOLDOUT-03,B+C,local_pass,predictions/{case_id}/holdout_predictions.csv
+S5-HOLDOUT-04,A,local_pass,evaluation/evaluation_log.json
+S5-HOLDOUT-05,A+B+C,stored_locally_submission_excluded,evaluation/receipt.json
+S5-HOLDOUT-06,all,student_managed_masked_evaluation,audit/verification.json

@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "scope": "STEP5 S5-METHOD-01~06, local B checks",
+  "checked_at_utc": "2026-12-03T12:27:19.316695+00:00",
+  "protocol_sha256": "6b8dbb6cf126b3077f3bb4753ff054acffbd358abedfe8048a174895722d092a",
+  "selection_sha256": "a316021f50b700fc2aea51a38afba76b342dc6b4fb65bec20f66003f04ddbe49",
+  "completion_sha256": "310ebb32a75d44741a149f33ead8a375e6222ec6588b4ef4bda9b37747ccde33",
+  "validation_fits": 48,
+  "validation_pair_rules": 36,
+  "formal_fits": 80,
+  "formal_updates": 5120,
+  "new_prediction_rows": 1120000,
+  "archived_comparisons": 48,
+  "archived_m2_b3_auxiliary_refs": 32,
+  "new_ready_metrics": 12440,
+  "all_ready_metrics": 24688,
+  "max_metric_error": 1.7763568394002505e-15,
+  "m2_replay_exact": 16,
+  "m3_reference_exact": 16,
+  "val_formal_matches": 32,
+  "holdout_accessed": false,
+  "aegis_executed": false,
+  "hashes": {
+    "condition_results.json": "dc6d275e78fa7819c2a3a9a01f12bddec9dae5f63d86b95114ba09a2fc631b8b",
+    "ablation_results.csv": "b5b0e8736aab8c82e805f468aa8cbe9fbaed319768a098c36be5a8b8f412a502",
+    "checkpoint_manifest.csv": "ea7e81d72cf512f9455861a4b5c1d253a883f5746bdd06234b5bedafbdf5bc12",
+    "verification_results.csv": "ccd40a0e393abb0908166474086380c77fbfefa88d7715e6e7a87ef8aac610d9"
+  }
+}

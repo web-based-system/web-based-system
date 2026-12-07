@@ -1,0 +1,2158 @@
+{
+  "started": "2026-12-03T13:46:07.159572+00:00",
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "torch": "2.8.0+cu128",
+  "cuda": "12.8",
+  "cases": [
+    {
+      "id": "cifar10_seed21_S1_early",
+      "dataset": "cifar10",
+      "seed": 21,
+      "scenario": "S1",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_f9a23c37-ae62-4d1b-ad69-d3f32d061d9d/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_f9a23c37-ae62-4d1b-ad69-d3f32d061d9d/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_2eba45bc-102d-4b65-a71c-13fb3f077750/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_03d47544-eb5a-4ba4-b7e7-54b28970bfb8/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_253b3634-ece6-4361-a3e2-3ed74a496afe/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_f11a4da9-f5ef-4aa3-81ea-b8509c46d8f8",
+      "memory_bank_id": "bank_3553b60c-0521-4037-8cf3-0c71618111dc"
+    },
+    {
+      "id": "cifar10_seed21_S1_late",
+      "dataset": "cifar10",
+      "seed": 21,
+      "scenario": "S1",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_72bf77c8-8ead-4fec-8ec8-1771f291dbc6/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_72bf77c8-8ead-4fec-8ec8-1771f291dbc6/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_1b396c9e-2d11-4f45-857c-c875127684d5/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_de47d2b0-10b4-4fef-9373-7c00a3fcb663/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_00049336-7c02-4364-b8e0-830be312f075/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_f11a4da9-f5ef-4aa3-81ea-b8509c46d8f8",
+      "memory_bank_id": "bank_3553b60c-0521-4037-8cf3-0c71618111dc"
+    },
+    {
+      "id": "cifar10_seed21_S2_early",
+      "dataset": "cifar10",
+      "seed": 21,
+      "scenario": "S2",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_0d4028f2-86de-49d7-a1c2-fbdb43f78a02/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_0d4028f2-86de-49d7-a1c2-fbdb43f78a02/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_9f953bdb-02e2-4263-acc4-b6974c2b4b2e/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_95488312-d6e4-4d5d-ac00-2285e357e512/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_fe2fdcfd-2728-480b-9597-bb6681839a8f/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_7bb85d81-c0d1-48fa-8a5e-6c9fdd77675e",
+      "memory_bank_id": "bank_3ee5f2f1-f6d9-4c56-bc31-621a00519fec"
+    },
+    {
+      "id": "cifar10_seed21_S2_late",
+      "dataset": "cifar10",
+      "seed": 21,
+      "scenario": "S2",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_47ed2990-2cf0-46d3-9e6e-f270332ec927/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_47ed2990-2cf0-46d3-9e6e-f270332ec927/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_1c06d8bd-195f-45d7-a1fc-41a0593711e7/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_3003b53d-fca8-4dce-bc44-c6a36c6574f0/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_f06d0aff-0cee-4d4a-ae9f-bbfe284458e8/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_7bb85d81-c0d1-48fa-8a5e-6c9fdd77675e",
+      "memory_bank_id": "bank_3ee5f2f1-f6d9-4c56-bc31-621a00519fec"
+    },
+    {
+      "id": "cifar10_seed42_S1_early",
+      "dataset": "cifar10",
+      "seed": 42,
+      "scenario": "S1",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_0bf1f96f-92d0-4007-ad37-ec673d7390f0/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_0bf1f96f-92d0-4007-ad37-ec673d7390f0/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_6db5b6b7-17e5-412a-b6ae-5876a27791c2/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_5d80afe9-ab69-48d0-a7ca-592d499e9f8b/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_a0f1fb51-6e15-4870-b2e6-c89a27b21631/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_f467f794-bce1-4a8a-b88c-b85383bc5af1",
+      "memory_bank_id": "bank_81e7ab47-8243-429f-9bfc-c35babe2200d"
+    },
+    {
+      "id": "cifar10_seed42_S1_late",
+      "dataset": "cifar10",
+      "seed": 42,
+      "scenario": "S1",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_46b226e6-d62f-4ace-816a-e84c357c7e16/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_46b226e6-d62f-4ace-816a-e84c357c7e16/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_5ab2a281-e36c-4e87-94fe-8fba4265e80a/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_9842e7f5-3d38-4083-ad8c-265976361d91/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_e4683337-bedd-4c19-bd64-f64d6bca9a22/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_f467f794-bce1-4a8a-b88c-b85383bc5af1",
+      "memory_bank_id": "bank_81e7ab47-8243-429f-9bfc-c35babe2200d"
+    },
+    {
+      "id": "cifar10_seed42_S2_early",
+      "dataset": "cifar10",
+      "seed": 42,
+      "scenario": "S2",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_4b51b6f6-2c0d-4a40-913e-ef6825d2bffe/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_4b51b6f6-2c0d-4a40-913e-ef6825d2bffe/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_9e8a6208-3845-4400-b6f9-9319a3bec35d/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_37b2bca9-098a-4dae-bcbf-70db791c561f/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_ecb81c8e-f64d-4325-bffd-fb94f65aba25/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_6770708d-b6c6-4406-8c2f-aafa03bbe328",
+      "memory_bank_id": "bank_02410776-cf21-40e8-9b8b-f7f5a0f4086d"
+    },
+    {
+      "id": "cifar10_seed42_S2_late",
+      "dataset": "cifar10",
+      "seed": 42,
+      "scenario": "S2",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_86593f1e-33db-47d1-b12b-a005a5d5fc7f/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_86593f1e-33db-47d1-b12b-a005a5d5fc7f/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_b3a5f33c-8232-4579-9965-9f7ae0fb9079/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_85f066aa-7a67-458f-a14f-634a7dc39a39/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_9bd18a0c-87da-46e4-b199-f15253a2e060/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_6770708d-b6c6-4406-8c2f-aafa03bbe328",
+      "memory_bank_id": "bank_02410776-cf21-40e8-9b8b-f7f5a0f4086d"
+    },
+    {
+      "id": "svhn_seed21_S1_early",
+      "dataset": "svhn",
+      "seed": 21,
+      "scenario": "S1",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_b43324b9-0353-4cc3-be5e-2e5397f5741b/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_b43324b9-0353-4cc3-be5e-2e5397f5741b/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_7483e0aa-8823-45de-9e10-f4c928ce9360/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_01dc8958-ee9b-460c-bc66-49287e0570a0/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_10e2e9d9-803c-4dd6-8793-7fb7a956276b/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_ad1e601d-e598-44df-bf1e-835810c2f8d0",
+      "memory_bank_id": "bank_ed5ba72e-3ca8-44f8-ad5d-8838665e2f06"
+    },
+    {
+      "id": "svhn_seed21_S1_late",
+      "dataset": "svhn",
+      "seed": 21,
+      "scenario": "S1",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_fb0e7b4f-f669-4fa6-ade1-abcf60a1ab1b/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_fb0e7b4f-f669-4fa6-ade1-abcf60a1ab1b/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_a9754518-d9b1-4ff3-a167-d0c8ce21b6f6/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_7d364923-eb4d-4fb7-9ee0-f45e852630dd/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_68f70ae1-9626-44ba-bacc-6010f1243e11/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_ad1e601d-e598-44df-bf1e-835810c2f8d0",
+      "memory_bank_id": "bank_ed5ba72e-3ca8-44f8-ad5d-8838665e2f06"
+    },
+    {
+      "id": "svhn_seed21_S2_early",
+      "dataset": "svhn",
+      "seed": 21,
+      "scenario": "S2",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_8ef986e9-2555-4d7b-a67f-c31b404cf86e/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_8ef986e9-2555-4d7b-a67f-c31b404cf86e/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_df1db896-061f-45a4-87c0-467e9e11a8f1/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_edd0724c-ab0a-4b3f-863d-de6f4715d7a0/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_21501438-2412-4bc6-af5c-a214063be261/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_fdb064ec-74f3-46cc-9df1-d637cd1bc827",
+      "memory_bank_id": "bank_6925c118-22b1-48ed-9bc6-dae24ba1aa8b"
+    },
+    {
+      "id": "svhn_seed21_S2_late",
+      "dataset": "svhn",
+      "seed": 21,
+      "scenario": "S2",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_ed8ef82b-b94b-433a-8302-ecbca84e8e0c/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_ed8ef82b-b94b-433a-8302-ecbca84e8e0c/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_0f9eecee-769d-40a9-9c3a-13c70f2dd6c4/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_f7569ec4-026d-4017-a446-5a302e8bd267/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_aab2168d-129d-4f9c-93f6-0267397bde53/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_fdb064ec-74f3-46cc-9df1-d637cd1bc827",
+      "memory_bank_id": "bank_6925c118-22b1-48ed-9bc6-dae24ba1aa8b"
+    },
+    {
+      "id": "svhn_seed42_S1_early",
+      "dataset": "svhn",
+      "seed": 42,
+      "scenario": "S1",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_e092f792-9cef-43f0-a53b-fbd7d583e6d8/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_e092f792-9cef-43f0-a53b-fbd7d583e6d8/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_a50c2e0f-07c0-4503-958f-5d76d3ed686f/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_d77361f7-13d6-468c-bda3-a3271da572e1/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_ee398111-ff92-49a8-9c48-94f3a48c4536/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_91f8b0b3-e360-4251-a955-097524c8cf12",
+      "memory_bank_id": "bank_d849d9ab-a6e4-4a74-8e75-7809a6318e35"
+    },
+    {
+      "id": "svhn_seed42_S1_late",
+      "dataset": "svhn",
+      "seed": 42,
+      "scenario": "S1",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_80a9914f-7243-497d-b2f9-91fd6530f8f8/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_80a9914f-7243-497d-b2f9-91fd6530f8f8/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_1ba50a69-39a2-4624-8c9f-64eeb82b3181/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_a3a9da13-512b-4068-8da3-4189a068a195/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_142cbeb3-c0c4-4296-89ba-8a0427a71e04/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_91f8b0b3-e360-4251-a955-097524c8cf12",
+      "memory_bank_id": "bank_d849d9ab-a6e4-4a74-8e75-7809a6318e35"
+    },
+    {
+      "id": "svhn_seed42_S2_early",
+      "dataset": "svhn",
+      "seed": 42,
+      "scenario": "S2",
+      "history": "early",
+      "files": {
+        "M4": "step5/results/formal/exp_7cf8b023-82d4-4a9c-a367-1b727b56e296/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_7cf8b023-82d4-4a9c-a367-1b727b56e296/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_3e175ebb-1446-4c8e-a940-44cdfbb74b0a/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_ed52412b-b160-4eba-a692-6e6a42e03ce4/checkpoints/early_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_d8dd3c5c-4d65-4ee5-b407-4ec52753c928/checkpoints/r_early_step200.pt"
+      },
+      "base_model_id": "model_7a1c2c48-06aa-40d9-ac15-a9e9af3afbe2",
+      "memory_bank_id": "bank_d6fc76c6-cdfd-4409-af2d-116e602e1af9"
+    },
+    {
+      "id": "svhn_seed42_S2_late",
+      "dataset": "svhn",
+      "seed": 42,
+      "scenario": "S2",
+      "history": "late",
+      "files": {
+        "M4": "step5/results/formal/exp_4b0dae7a-6289-4560-829e-8b7b158609cc/checkpoints/final.pt",
+        "retain_bank": "step5/results/formal/exp_4b0dae7a-6289-4560-829e-8b7b158609cc/memory_bank/retain_bank.json",
+        "M2": "step4_b_comparison/results/formal/wide_decay/exp_b13b39da-296c-4cd6-8e1e-f5edc895c2fd/checkpoints/final.pt",
+        "original": "step4_b_comparison/results/formal/wide_decay/exp_be7606e1-4bb3-4813-bcf4-7c25f5700f8b/checkpoints/late_step200.pt",
+        "reference": "step4_b_comparison/results/formal/wide_decay/exp_5fa0f09e-2c82-4090-811e-d89182f9d4d3/checkpoints/r_late_step200.pt"
+      },
+      "base_model_id": "model_7a1c2c48-06aa-40d9-ac15-a9e9af3afbe2",
+      "memory_bank_id": "bank_d6fc76c6-cdfd-4409-af2d-116e602e1af9"
+    }
+  ],
+  "hashes": {
+    "step5/results/validation_selection.json": "a316021f50b700fc2aea51a38afba76b342dc6b4fb65bec20f66003f04ddbe49",
+    "step5/results/report/checkpoint_manifest.csv": "ea7e81d72cf512f9455861a4b5c1d253a883f5746bdd06234b5bedafbdf5bc12",
+    "step4_b_comparison/results/formal/wide_decay/indexes/cifar10_seed21_S1.json": "e0f3ac84c604e896e69800498290ae458c4bc7272c211e16c3dffe192eac96f5",
+    "step5/results/formal/exp_f9a23c37-ae62-4d1b-ad69-d3f32d061d9d/checkpoints/final.pt": "e51f6c49b172dd78d76d4972790e3cee6b30390852e58d4c2d0827791048bace",
+    "step5/results/formal/exp_f9a23c37-ae62-4d1b-ad69-d3f32d061d9d/memory_bank/retain_bank.json": "ec0d414d137a824f0cc398348ab4ba4dee25ed0a20cb1f141ae362a891386aa5",
+    "B_Step2/artifacts/prepared/cifar10_seed21_S1/data_preparation.json": "e86252fa7e03c909cdea87a68a0329c45d6a895582abec55cd294b91d36d5176",
+    "B_Step2/artifacts/prepared/cifar10_seed21_S1/eval_sets.json": "23793f7aaf1e6459645252bd25f943d2371c58366e98547bc2e09138d45c6772",
+    "step4_b_comparison/results/formal/wide_decay/exp_2eba45bc-102d-4b65-a71c-13fb3f077750/checkpoints/final.pt": "641a477f4a719df3587c6b47a993606b2956f0628bc75a2e92fa9398bbf77ab8",
+    "step4_b_comparison/results/formal/wide_decay/exp_03d47544-eb5a-4ba4-b7e7-54b28970bfb8/checkpoints/early_step200.pt": "b349292aa942aab3056164269b994653abc72f46f65f49f174b91f173c15e625",
+    "step4_b_comparison/results/formal/wide_decay/exp_253b3634-ece6-4361-a3e2-3ed74a496afe/checkpoints/r_early_step200.pt": "4be627a9e2a2f8f3caef0efc628402397ced4577f44d130d43f4d95859b739e6",
+    "step5/results/formal/exp_72bf77c8-8ead-4fec-8ec8-1771f291dbc6/checkpoints/final.pt": "8b1b5bc66686339c6b662ec789c3c4dc75173ce0e5e67993ce9a2e5c256b10b6",
+    "step5/results/formal/exp_72bf77c8-8ead-4fec-8ec8-1771f291dbc6/memory_bank/retain_bank.json": "ec0d414d137a824f0cc398348ab4ba4dee25ed0a20cb1f141ae362a891386aa5",
+    "step4_b_comparison/results/formal/wide_decay/exp_1b396c9e-2d11-4f45-857c-c875127684d5/checkpoints/final.pt": "87785be62568a5e56a28ea30b938f3242d13dbcb66a27d3f54ba534757b50bf8",
+    "step4_b_comparison/results/formal/wide_decay/exp_de47d2b0-10b4-4fef-9373-7c00a3fcb663/checkpoints/late_step200.pt": "a327f96f34ec428e14ccb933a2472de491edf9081c414fc2c9b8682f3a12e333",
+    "step4_b_comparison/results/formal/wide_decay/exp_00049336-7c02-4364-b8e0-830be312f075/checkpoints/r_late_step200.pt": "8b28c87b34b5df4659cbf863400e61f4bef1b90148fe98da3d0c3eb668ad724f",
+    "step4_b_comparison/results/formal/wide_decay/indexes/cifar10_seed21_S2.json": "f0cdb8fbb678438d6dcfbf57995d28a82407c67e6fa99180e57190ed76f57c30",
+    "step5/results/formal/exp_0d4028f2-86de-49d7-a1c2-fbdb43f78a02/checkpoints/final.pt": "091a9b56903e74d5faed9d05241d3ef51785465ed2e480ba918c4c8486f2bf47",
+    "step5/results/formal/exp_0d4028f2-86de-49d7-a1c2-fbdb43f78a02/memory_bank/retain_bank.json": "274eaf60a94ed5997b0437c4b091ea6b939704eaecc587cb27348236d8895bde",
+    "B_Step2/artifacts/prepared/cifar10_seed21_S2/data_preparation.json": "4e47c915a66a31567aab769fd994fa11b41eb296eb98e00e850f71cc6547b6cd",
+    "B_Step2/artifacts/prepared/cifar10_seed21_S2/eval_sets.json": "4dbdb5c93ed3d33f7393978fea78220e15fadbcd9977aa9105c95d0f0793806d",
+    "step4_b_comparison/results/formal/wide_decay/exp_9f953bdb-02e2-4263-acc4-b6974c2b4b2e/checkpoints/final.pt": "6390304573c3f772a36cebc9baf99687bb489adeda0fe67a9684fb18e0cfa665",
+    "step4_b_comparison/results/formal/wide_decay/exp_95488312-d6e4-4d5d-ac00-2285e357e512/checkpoints/early_step200.pt": "2349deffb17292b23654b25557e8eb8b83cf6290ea1548a83036dd2c1df2bbf6",
+    "step4_b_comparison/results/formal/wide_decay/exp_fe2fdcfd-2728-480b-9597-bb6681839a8f/checkpoints/r_early_step200.pt": "708a6d778e7d38b73cffd9321bf849c9dac792482203f5416313392c5935eff2",
+    "step5/results/formal/exp_47ed2990-2cf0-46d3-9e6e-f270332ec927/checkpoints/final.pt": "50720009aaf0247a2e7feb4c22d91e59bbc715d1a4cb71d61b7cf0ac395f480f",
+    "step5/results/formal/exp_47ed2990-2cf0-46d3-9e6e-f270332ec927/memory_bank/retain_bank.json": "274eaf60a94ed5997b0437c4b091ea6b939704eaecc587cb27348236d8895bde",
+    "step4_b_comparison/results/formal/wide_decay/exp_1c06d8bd-195f-45d7-a1fc-41a0593711e7/checkpoints/final.pt": "1d7f71b3d6682ed0f1b082b1707a20a3686cc6e293d2071a10fdce71f65f2f79",
+    "step4_b_comparison/results/formal/wide_decay/exp_3003b53d-fca8-4dce-bc44-c6a36c6574f0/checkpoints/late_step200.pt": "41157948ca98b5337cf59ab5c8c6cd325012f96086ebdfb4ac65f646b7df420a",
+    "step4_b_comparison/results/formal/wide_decay/exp_f06d0aff-0cee-4d4a-ae9f-bbfe284458e8/checkpoints/r_late_step200.pt": "0bb40c82ff8615d4d4b1c5cc4f5737ee473ca4eaa49c8fa75b1d41f015e02ea3",
+    "step4_b_comparison/results/formal/wide_decay/indexes/cifar10_seed42_S1.json": "cb492145973e1e3d597e2ecdbe34f544e6a9269a5de6b8886d51615686910edc",
+    "step5/results/formal/exp_0bf1f96f-92d0-4007-ad37-ec673d7390f0/checkpoints/final.pt": "1e0b8f68c1f0695acb8148750a528670ca020c4644ddcf943826c261df57a1f3",
+    "step5/results/formal/exp_0bf1f96f-92d0-4007-ad37-ec673d7390f0/memory_bank/retain_bank.json": "9b1c75a2595c0d535f24081f9fcbee7708cfa52afccbb9f87fbc8ce29031cc3f",
+    "B_Step2/artifacts/prepared/cifar10_seed42_S1/data_preparation.json": "fa7bfab308af7f62558e50fc8a5199e06b757ae3f8dedd0ea49d31d6bf867fa2",
+    "B_Step2/artifacts/prepared/cifar10_seed42_S1/eval_sets.json": "c69da308f12bc18d6242e891a752408d375e494664879312373aab9ccd055a1c",
+    "step4_b_comparison/results/formal/wide_decay/exp_6db5b6b7-17e5-412a-b6ae-5876a27791c2/checkpoints/final.pt": "93d8d42b87fc451109b7066ce23b82dabb652d046090cf434d2c86fa63fa1262",
+    "step4_b_comparison/results/formal/wide_decay/exp_5d80afe9-ab69-48d0-a7ca-592d499e9f8b/checkpoints/early_step200.pt": "d3177c1477cacd9e96f50b6f5357477d03b2400df630853e582cc15405810084",
+    "step4_b_comparison/results/formal/wide_decay/exp_a0f1fb51-6e15-4870-b2e6-c89a27b21631/checkpoints/r_early_step200.pt": "36650f560510d4d16c1354e1d2c6bd13b9fab281c28c4df2162639c560672fe9",
+    "step5/results/formal/exp_46b226e6-d62f-4ace-816a-e84c357c7e16/checkpoints/final.pt": "1e46caad84619258f7d739a55e90e35af7f59c9b4d6feba401ca194f341c91e3",
+    "step5/results/formal/exp_46b226e6-d62f-4ace-816a-e84c357c7e16/memory_bank/retain_bank.json": "9b1c75a2595c0d535f24081f9fcbee7708cfa52afccbb9f87fbc8ce29031cc3f",
+    "step4_b_comparison/results/formal/wide_decay/exp_5ab2a281-e36c-4e87-94fe-8fba4265e80a/checkpoints/final.pt": "b2a6c318fa4da48fffe89286339a0d7ecafbed0a3bd714d17881426620b83af2",
+    "step4_b_comparison/results/formal/wide_decay/exp_9842e7f5-3d38-4083-ad8c-265976361d91/checkpoints/late_step200.pt": "6dac13de2d71ec61c1cb4a10964049caaad60eaeb8f85c869f6994e1d2ae2cf8",
+    "step4_b_comparison/results/formal/wide_decay/exp_e4683337-bedd-4c19-bd64-f64d6bca9a22/checkpoints/r_late_step200.pt": "670357a7d18883993998d26bba5195d61374d3dfb539695a00cce68003b9d6b2",
+    "step4_b_comparison/results/formal/wide_decay/indexes/cifar10_seed42_S2.json": "de5e772081b6340d3de18b7c030629f874ac4d6d12689dab50d83fb3cfa3a147",
+    "step5/results/formal/exp_4b51b6f6-2c0d-4a40-913e-ef6825d2bffe/checkpoints/final.pt": "14b333cb5387bebb439a3c215f0e1896127aa5e9c4070323d6f3e4539205cfb6",
+    "step5/results/formal/exp_4b51b6f6-2c0d-4a40-913e-ef6825d2bffe/memory_bank/retain_bank.json": "acf77276d118be0d981709f5e2d052293da6970ff13909a3bbd3de6a10d2ae9f",
+    "B_Step2/artifacts/prepared/cifar10_seed42_S2/data_preparation.json": "c08f464f395823fbeb2c4b91355b98d4f59b614c1702cc645f11b68ce90b6999",
+    "B_Step2/artifacts/prepared/cifar10_seed42_S2/eval_sets.json": "8e5b31a55d2fdc2630e47f51bdf2071b44d0d1ccce2ad72fd635d661f1cfd4b3",
+    "step4_b_comparison/results/formal/wide_decay/exp_9e8a6208-3845-4400-b6f9-9319a3bec35d/checkpoints/final.pt": "efd7848a092ab5c597d842fa608004bd7e974fb4c6e4111578c26afad474ecc4",
+    "step4_b_comparison/results/formal/wide_decay/exp_37b2bca9-098a-4dae-bcbf-70db791c561f/checkpoints/early_step200.pt": "05ea8cf90063823c4b4aff98e5ce86ad82b28283e64a7a7390c972ac1ead6ff0",
+    "step4_b_comparison/results/formal/wide_decay/exp_ecb81c8e-f64d-4325-bffd-fb94f65aba25/checkpoints/r_early_step200.pt": "1ec60d19bab0ed26129e692662a75c6da1f787233be1a8b8cd10af47cd662f0c",
+    "step5/results/formal/exp_86593f1e-33db-47d1-b12b-a005a5d5fc7f/checkpoints/final.pt": "3dc9c093c37345bd2b3aa2fa6dbb438aa48926fa6efee64a5a14989fb81d8f0d",
+    "step5/results/formal/exp_86593f1e-33db-47d1-b12b-a005a5d5fc7f/memory_bank/retain_bank.json": "acf77276d118be0d981709f5e2d052293da6970ff13909a3bbd3de6a10d2ae9f",
+    "step4_b_comparison/results/formal/wide_decay/exp_b3a5f33c-8232-4579-9965-9f7ae0fb9079/checkpoints/final.pt": "a0dc8b44fe126626c54d16594a5f8368c639446c1296a42ea75479223b7fac8d",
+    "step4_b_comparison/results/formal/wide_decay/exp_85f066aa-7a67-458f-a14f-634a7dc39a39/checkpoints/late_step200.pt": "7512186840991789e39a8a6b562cb955c9e8630fbf66af17d84208bd50c0e027",
+    "step4_b_comparison/results/formal/wide_decay/exp_9bd18a0c-87da-46e4-b199-f15253a2e060/checkpoints/r_late_step200.pt": "50bf983e3e83c4fd9d4460c59a235697a92a625d9e811d62dc40cc302475c45d",
+    "step4_b_comparison/results/formal/wide_decay/indexes/svhn_seed21_S1.json": "3bd9c5ebbce6577f600fe04b9b979d97840ff41cd7ca713d23010be48b632669",
+    "step5/results/formal/exp_b43324b9-0353-4cc3-be5e-2e5397f5741b/checkpoints/final.pt": "3e4dc3171dc0a763fa19b3aa7b19488f3e785a67fa3bbbee4f251edf78445818",
+    "step5/results/formal/exp_b43324b9-0353-4cc3-be5e-2e5397f5741b/memory_bank/retain_bank.json": "9cb5bab7cfa087a99cd9a1cabb06c441f98f8e9174f05266396242da3ba2cf3d",
+    "B_Step2/artifacts/prepared/svhn_seed21_S1/data_preparation.json": "52f0c8276d18897ba946a11e901961c558963b89772ad5d47748f9fdf6d21917",
+    "B_Step2/artifacts/prepared/svhn_seed21_S1/eval_sets.json": "fb0584d66fc37267c80c06b0eafa643b2e4728cddf94cfd3b258c8835aa375f8",
+    "step4_b_comparison/results/formal/wide_decay/exp_7483e0aa-8823-45de-9e10-f4c928ce9360/checkpoints/final.pt": "009f00775fdaa8ef957a85dd13efff32743631fb27d988c3f291720450ace5bd",
+    "step4_b_comparison/results/formal/wide_decay/exp_01dc8958-ee9b-460c-bc66-49287e0570a0/checkpoints/early_step200.pt": "9f6d9909aa7e04e52db6e9c98fd27b6a7672fea0ea56f80b153c3f46fc357211",
+    "step4_b_comparison/results/formal/wide_decay/exp_10e2e9d9-803c-4dd6-8793-7fb7a956276b/checkpoints/r_early_step200.pt": "2dd5dea4cca6ba11676e8b461d04ff05dd97468a6d80f2be0ccee2e107a61be8",
+    "step5/results/formal/exp_fb0e7b4f-f669-4fa6-ade1-abcf60a1ab1b/checkpoints/final.pt": "317819bd35aaa32e5d42f5cd8860664f1a474eafd1b061a49c8565d48b6bc061",
+    "step5/results/formal/exp_fb0e7b4f-f669-4fa6-ade1-abcf60a1ab1b/memory_bank/retain_bank.json": "9cb5bab7cfa087a99cd9a1cabb06c441f98f8e9174f05266396242da3ba2cf3d",
+    "step4_b_comparison/results/formal/wide_decay/exp_a9754518-d9b1-4ff3-a167-d0c8ce21b6f6/checkpoints/final.pt": "bb3aad287505bf145c3c4354aa78f82ef71eada2da09de323164ca68462da0db",
+    "step4_b_comparison/results/formal/wide_decay/exp_7d364923-eb4d-4fb7-9ee0-f45e852630dd/checkpoints/late_step200.pt": "ed2262d60e4c12cacf0e730041e28cee9b1fd301ebb4d5b79aa454a51c6d78e6",
+    "step4_b_comparison/results/formal/wide_decay/exp_68f70ae1-9626-44ba-bacc-6010f1243e11/checkpoints/r_late_step200.pt": "98942b1920959280d38af96edf725194213e45211e4719e16737e014da5b3b22",
+    "step4_b_comparison/results/formal/wide_decay/indexes/svhn_seed21_S2.json": "e80304402c2c6b1d0bf729494d9fbcc27ebbe2a41d0dd7a57157c6ac64b1f2d7",
+    "step5/results/formal/exp_8ef986e9-2555-4d7b-a67f-c31b404cf86e/checkpoints/final.pt": "5381d4fbca5274a87e734f84ddd793eee118ef86ca7a8be5d4bdbc425a5e2d56",
+    "step5/results/formal/exp_8ef986e9-2555-4d7b-a67f-c31b404cf86e/memory_bank/retain_bank.json": "501417da44b6792ed95ad3056ff065bd990ea85cd726e6f3a8b3de8b69059d40",
+    "B_Step2/artifacts/prepared/svhn_seed21_S2/data_preparation.json": "8bb77b47cbb08ce2c59e1d746f8ace2e6f1a563f5b3ad4fece73a296fab0aeff",
+    "B_Step2/artifacts/prepared/svhn_seed21_S2/eval_sets.json": "e9e2804fc9b2b23cb6a4d9e1d528c16b78e12c01ab5be66862d38e7b5e5df39c",
+    "step4_b_comparison/results/formal/wide_decay/exp_df1db896-061f-45a4-87c0-467e9e11a8f1/checkpoints/final.pt": "f1a8622f258cb8bbcfcbd73b6a90c52614e5ed3688d5374448a3653d1ea22e8c",
+    "step4_b_comparison/results/formal/wide_decay/exp_edd0724c-ab0a-4b3f-863d-de6f4715d7a0/checkpoints/early_step200.pt": "d99ebb0d3ecf2e42a148c4d3426c9b9ee6cfd1ca12298d1190acdb76ed756515",
+    "step4_b_comparison/results/formal/wide_decay/exp_21501438-2412-4bc6-af5c-a214063be261/checkpoints/r_early_step200.pt": "69bc977b479a70a0db7d16799d10a9c01ff6d51ebb7ec09f8a800085881c1a2a",
+    "step5/results/formal/exp_ed8ef82b-b94b-433a-8302-ecbca84e8e0c/checkpoints/final.pt": "17ce61c8f9c6bfce26ba9e27f07644174b8783a0a2ade5d1e8286e0d9498e5ee",
+    "step5/results/formal/exp_ed8ef82b-b94b-433a-8302-ecbca84e8e0c/memory_bank/retain_bank.json": "501417da44b6792ed95ad3056ff065bd990ea85cd726e6f3a8b3de8b69059d40",
+    "step4_b_comparison/results/formal/wide_decay/exp_0f9eecee-769d-40a9-9c3a-13c70f2dd6c4/checkpoints/final.pt": "6429c947525a6916de8902bb13944a24004a17ce1cc7d532be4747d793400412",
+    "step4_b_comparison/results/formal/wide_decay/exp_f7569ec4-026d-4017-a446-5a302e8bd267/checkpoints/late_step200.pt": "a29726a2601db92961d427bff2befc2ebecf1a59fc1e31dcd6e09f4684750fd7",
+    "step4_b_comparison/results/formal/wide_decay/exp_aab2168d-129d-4f9c-93f6-0267397bde53/checkpoints/r_late_step200.pt": "ea730ff27872e6028e4de601d880104a4671b71647d950dede8af90ea60cd56b",
+    "step4_b_comparison/results/formal/wide_decay/indexes/svhn_seed42_S1.json": "56bbd4bb6beb9905441b47d9394a12cef450519370063cfe5c194faffcce3776",
+    "step5/results/formal/exp_e092f792-9cef-43f0-a53b-fbd7d583e6d8/checkpoints/final.pt": "530536c410c8132cba37bddf1ce63c9a69c90f9f30cdf6c651ced32a78cc66aa",
+    "step5/results/formal/exp_e092f792-9cef-43f0-a53b-fbd7d583e6d8/memory_bank/retain_bank.json": "393dd23be321fe138cc2a7e48fa7aa6456448ef6f788b28267d486bf83f3b6ad",
+    "B_Step2/artifacts/prepared/svhn_seed42_S1/data_preparation.json": "79481fd3fb2753bac4e6b81efffd66333c37044644369d17080892069932c101",
+    "B_Step2/artifacts/prepared/svhn_seed42_S1/eval_sets.json": "fb48c37feda95acf2dd2207b0b3ec80004ad9c16bb19d4df6ff3694f98347b02",
+    "step4_b_comparison/results/formal/wide_decay/exp_a50c2e0f-07c0-4503-958f-5d76d3ed686f/checkpoints/final.pt": "c530c5d3b410f04fb71138ac32f7d97baff304f6fc74aa0b8dbb35715b02386f",
+    "step4_b_comparison/results/formal/wide_decay/exp_d77361f7-13d6-468c-bda3-a3271da572e1/checkpoints/early_step200.pt": "03e61ac8a497683e1d08c4930c31820223a10e9ae0ff67eb8048f2ccc111d2c7",
+    "step4_b_comparison/results/formal/wide_decay/exp_ee398111-ff92-49a8-9c48-94f3a48c4536/checkpoints/r_early_step200.pt": "e4f2ea428273a6bb59adca96cde4422154434eb3397058d600e5ae77081712b7",
+    "step5/results/formal/exp_80a9914f-7243-497d-b2f9-91fd6530f8f8/checkpoints/final.pt": "b34552dece3335e984d4853e07df0143cb462a2e811aef8a487c0cc57275858a",
+    "step5/results/formal/exp_80a9914f-7243-497d-b2f9-91fd6530f8f8/memory_bank/retain_bank.json": "393dd23be321fe138cc2a7e48fa7aa6456448ef6f788b28267d486bf83f3b6ad",
+    "step4_b_comparison/results/formal/wide_decay/exp_1ba50a69-39a2-4624-8c9f-64eeb82b3181/checkpoints/final.pt": "f037a67d93cf593c938341b73d7fdb1c2999ccd16cc2b8efa7eeb2592f1e9671",
+    "step4_b_comparison/results/formal/wide_decay/exp_a3a9da13-512b-4068-8da3-4189a068a195/checkpoints/late_step200.pt": "41d6e0b472981fa1dc907349717df29c637bb4f27bd9c5e137fe2cfcbcb3c76a",
+    "step4_b_comparison/results/formal/wide_decay/exp_142cbeb3-c0c4-4296-89ba-8a0427a71e04/checkpoints/r_late_step200.pt": "c0210427881b8833d53805b979c5f1a8f3661a2b99aa3098b2cc47eef9dd23a3",
+    "step4_b_comparison/results/formal/wide_decay/indexes/svhn_seed42_S2.json": "db8d1ff83ebbb846c35e01f2d04479e6645ffa99f739964748e627eb6f9fd61c",
+    "step5/results/formal/exp_7cf8b023-82d4-4a9c-a367-1b727b56e296/checkpoints/final.pt": "e35f5e2d3b49d61b40b68003291710eba25ae0a4e9f4b31d774797ab9b1703c9",
+    "step5/results/formal/exp_7cf8b023-82d4-4a9c-a367-1b727b56e296/memory_bank/retain_bank.json": "c71d910dc1527f3fb83be9c623a3e3f21563ec0532966b4b8ea590c72e8d8d0b",
+    "B_Step2/artifacts/prepared/svhn_seed42_S2/data_preparation.json": "e9c171f53d6270a992288830455fcbb86a319cf5f01570e3817b50a1ecf09b64",
+    "B_Step2/artifacts/prepared/svhn_seed42_S2/eval_sets.json": "1132fdd8844fba43a48551d759e73fee0ed9a2a2b8c1ceceec3ad4d07014aef4",
+    "step4_b_comparison/results/formal/wide_decay/exp_3e175ebb-1446-4c8e-a940-44cdfbb74b0a/checkpoints/final.pt": "22ec9b8c9d45a1e885333f1065fa2cbce82168bfb36b92232bbc2480716de0f6",
+    "step4_b_comparison/results/formal/wide_decay/exp_ed52412b-b160-4eba-a692-6e6a42e03ce4/checkpoints/early_step200.pt": "b83a98444b90c09651ab6d52437c44b9f22ead2125b91c9352cb84bf40863276",
+    "step4_b_comparison/results/formal/wide_decay/exp_d8dd3c5c-4d65-4ee5-b407-4ec52753c928/checkpoints/r_early_step200.pt": "defa1d725f53a727c31c734b677d2a11937b2ca88b80337051eda7117b3d77b4",
+    "step5/results/formal/exp_4b0dae7a-6289-4560-829e-8b7b158609cc/checkpoints/final.pt": "a2779894eee47cbae0d4fb0d720c664214d7acfc5bb4883ab5b178654a78d520",
+    "step5/results/formal/exp_4b0dae7a-6289-4560-829e-8b7b158609cc/memory_bank/retain_bank.json": "c71d910dc1527f3fb83be9c623a3e3f21563ec0532966b4b8ea590c72e8d8d0b",
+    "step4_b_comparison/results/formal/wide_decay/exp_b13b39da-296c-4cd6-8e1e-f5edc895c2fd/checkpoints/final.pt": "bd693f1f4ae78f8d3026cbbd30ec8bae9f82202e6458d0c7cf8ed53c4167bbc4",
+    "step4_b_comparison/results/formal/wide_decay/exp_be7606e1-4bb3-4813-bcf4-7c25f5700f8b/checkpoints/late_step200.pt": "6adb69457eca3b0d10979037f22cddce67888f45c2612648063de50484145aae",
+    "step4_b_comparison/results/formal/wide_decay/exp_5fa0f09e-2c82-4090-811e-d89182f9d4d3/checkpoints/r_late_step200.pt": "53ff8315efb31afbd5ce25cdbfb759e12056ac82f8e4db6f011d19b41b75d43b",
+    "step5/supplement_v1/design.json": "8f162cb59a7f4f710700b80c20e8107a80b95d6eb3a3f5639a345c0c8ee2319b",
+    "step5/supplement_v1/common.py": "4e3bf510b7decd2c1eb27e6018a741467dbe314e5495282a31a9aa379c3ba8a7",
+    "step5/supplement_v1/compare.py": "7aa218d231329595f5e8d4ef85c3b1907913a2b395d604837f8d056eeaa6f44e",
+    "step5/method.py": "2a88e78a8154a3a2966f0ae359c0dcd01a36b27d038537779765ec9224ec9ab6",
+    "step5/design.json": "2399c7bdbcf7d231363d3ef69c20760d84e7029cee60acf9ecc2bc2dc36258cf",
+    "step4_c_comparison/ft.py": "0d463dd949979ea8e16cad3ce42fe1356303d457829f6528e955d769939a0e3f",
+    "step5/results/protocol.json": "6b8dbb6cf126b3077f3bb4753ff054acffbd358abedfe8048a174895722d092a",
+    "raw/train_32x32.mat": "435e94d69a87fde4fd4d7f3dd208dfc32cb6ae8af2240d066de1df7508d083b8",
+    "raw/cifar-10-batches-py/data_batch_1": "54636561a3ce25bd3e19253c6b0d8538147b0ae398331ac4a2d86c6d987368cd",
+    "raw/cifar-10-batches-py/data_batch_2": "766b2cef9fbc745cf056b3152224f7cf77163b330ea9a15f9392beb8b89bc5a8",
+    "raw/cifar-10-batches-py/data_batch_3": "0f00d98ebfb30b3ec0ad19f9756dc2630b89003e10525f5e148445e82aa6a1f9",
+    "raw/cifar-10-batches-py/data_batch_4": "3f7bb240661948b8f4d53e36ec720d8306f5668bd0071dcb4e6c947f78e9682b",
+    "raw/cifar-10-batches-py/data_batch_5": "d91802434d8376bbaeeadf58a737e3a1b12ac839077e931237e0dcd43adcb154"
+  },
+  "design": {
+    "schema_version": "1.1",
+    "run_mode": "research",
+    "scope": "Post-evaluation exploratory comparison on the existing image validation splits only. Do not change the original STEP5 release or open official test data, public test predictions, final_eval or holdout labels.",
+    "fit_seed": 21,
+    "check_seed": 42,
+    "split": "Use 100/200 images per class for scoring, excluding the other seed's training and validation IDs. Within class use ascending SHA256 of v1/ + ID. Monitor on the remaining 100 per class. Same subset for every scenario and history.",
+    "lr_rules": {
+      "M2": [
+        0.0001,
+        0.0001
+      ],
+      "fixed": [
+        0.0002,
+        0.0002
+      ],
+      "M4": [
+        2.5e-05,
+        0.0003
+      ]
+    },
+    "caps": [
+      20,
+      50,
+      80,
+      100
+    ],
+    "stop": [
+      "off",
+      "on"
+    ],
+    "patience": 2,
+    "interval": 10,
+    "min_delta": 0,
+    "stop_rule": "For on, start after 10 updates. Monitor classifier-only CE at multiples of 10. Stop after two consecutive checks without a new minimum, or at cap. Use the earliest minimum. Off always uses the last step.",
+    "timing": "Older / recent is inferred from actual last exposure at or before, or after additional step 100. Assign independent cap and stop mode to the two bins. Reuse each deterministic 100-step training trajectory across candidates. Live-run the selected rules with genuine stopping.",
+    "weight_updates": "Same B2 wide_decay original at step 200. Reset Adam without weight decay. All layers. Same prefix of 100 unique retain batches, size 50. Existing original references and unchanged retain-only memory.",
+    "metric": "Classifier predictions only. Gap is mean total variation from paired_original. Lower Gap is better. This is validation agreement, not Forget Gap.",
+    "selection": "Select on seed 21 only, macro-average across 8 histories. Require at least the previous M4 accuracy on each dataset (4 histories per dataset). Among eligible candidates minimize mean validation Gap, then maximize accuracy, minimize CE, updates actually executed, monitor count, maximum cap, total caps, lexical policy ID. If none is eligible in a subgroup, show its least maximum deficit first as ineligible. Never learn a per-dataset or per-scenario policy.",
+    "report": "Select best history-dependent rule with max cap <=50 and <=100, best history-free rule, best choice using stopping in at least one bin, and best history-dependent rule using equal planned total cap 100 without stopping (20+80, 50+50, 80+20). Compare old M4, M2 and fixed 0.0002 controls. Freeze the selected policies before running seed 42 and never re-rank on 42 or change the original release."
+  },
+  "policies": [
+    {
+      "id": "M2_20off_20off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "M2_20off_20on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_20off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_20on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "M2_20off_50off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20off_50on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_50off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_50on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20off_80off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20off_80on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_80off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_80on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20off_100off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20off_100on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_100off",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_20on_100on",
+      "rule": "M2",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_20off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_20on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_20off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_20on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_50off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "M2_50off_50on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_50off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_50on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "M2_50off_80off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_80on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_80off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_80on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_100off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50off_100on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_100off",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_50on_100on",
+      "rule": "M2",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_20off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_20on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_20off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_20on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_50off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_50on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_50off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_50on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_80off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "M2_80off_80on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_80off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_80on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "M2_80off_100off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80off_100on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_100off",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_80on_100on",
+      "rule": "M2",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_20off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_20on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_20off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_20on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_50off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_50on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_50off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_50on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_80off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_80on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_80off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_80on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100off_100off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "M2_100off_100on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_100off",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M2_100on_100on",
+      "rule": "M2",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_20off_20off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_20off_20on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_20off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_20on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_20off_50off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20off_50on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_50off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_50on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20off_80off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20off_80on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_80off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_80on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20off_100off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20off_100on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_100off",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_20on_100on",
+      "rule": "fixed",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_20off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_20on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_20off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_20on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_50off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_50off_50on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_50off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_50on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_50off_80off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_80on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_80off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_80on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_100off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50off_100on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_100off",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_50on_100on",
+      "rule": "fixed",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_20off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_20on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_20off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_20on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_50off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_50on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_50off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_50on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_80off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_80off_80on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_80off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_80on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_80off_100off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80off_100on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_100off",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_80on_100on",
+      "rule": "fixed",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_20off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_20on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_20off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_20on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_50off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_50on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_50off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_50on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_80off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_80on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_80off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_80on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100off_100off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": false
+    },
+    {
+      "id": "fixed_100off_100on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_100off",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "fixed_100on_100on",
+      "rule": "fixed",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": false
+    },
+    {
+      "id": "M4_20off_20off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_20on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_20off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_20on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_50off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_50on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_50off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_50on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_80off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_80on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_80off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_80on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_100off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20off_100on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_100off",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_20on_100on",
+      "rule": "M4",
+      "old_cap": 20,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_20off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_20on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_20off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_20on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_50off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_50on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_50off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_50on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_80off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_80on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_80off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_80on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_100off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50off_100on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_100off",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_50on_100on",
+      "rule": "M4",
+      "old_cap": 50,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_20off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_20on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_20off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_20on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_50off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_50on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_50off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_50on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_80off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_80on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_80off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_80on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_100off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80off_100on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_100off",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_80on_100on",
+      "rule": "M4",
+      "old_cap": 80,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_20off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_20on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_20off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_20on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 20,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_50off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_50on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_50off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_50on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 50,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_80off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_80on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_80off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_80on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 80,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_100off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100off_100on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "off",
+      "new_stop": "on",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_100off",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "off",
+      "uses_history": true
+    },
+    {
+      "id": "M4_100on_100on",
+      "rule": "M4",
+      "old_cap": 100,
+      "new_cap": 100,
+      "old_stop": "on",
+      "new_stop": "on",
+      "uses_history": true
+    }
+  ],
+  "public_test_evaluated": false,
+  "holdout_evaluated": false
+}

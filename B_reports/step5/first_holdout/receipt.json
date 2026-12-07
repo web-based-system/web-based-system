@@ -1,0 +1,13 @@
+{
+  "stage": "evaluation",
+  "started": "2026-12-03T13:05:20.894461+00:00",
+  "completed": "2026-12-03T13:05:25.832558+00:00",
+  "seconds": 4.937801000000036,
+  "config_hash": "7496cd79bb909bb107cdbd3ce1329242446131c4f8de8fbde2eb6e6b3e4ba2c3",
+  "files": {
+    "condition_results.csv": "414f0dd07b29564d15c6bd285e644ed9678a1416bf21bfead23de56aeb5f403f",
+    "condition_results.json": "ea7196b2eaa62dd05c7cbf2c6737f8df00f65567747882ed5a6f6b8d582f6705",
+    "evaluation_log.json": "3298b06c729e5d478bda21c6c9838c4760aa1c93e853f67d35c299d17fdd3ddf",
+    "metrics.csv": "08e579f3a237392844e34a17f44e91e99512ec6b123ff96f71a5e8c6e6ca8ce1"
+  }
+}

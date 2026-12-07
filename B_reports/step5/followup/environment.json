@@ -1,0 +1,14 @@
+{
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "torch": "2.8.0+cu128",
+  "cuda": "12.8",
+  "python": "3.12.16",
+  "numpy": "2.5.4",
+  "deterministic": true,
+  "stage": "train-only",
+  "new_policy_trials": 0,
+  "weight_matched": 48,
+  "checked_validation_models": 96,
+  "jobs": 112,
+  "gradient_updates": 6400
+}

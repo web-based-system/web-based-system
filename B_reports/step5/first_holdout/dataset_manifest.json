@@ -1,0 +1,64 @@
+{
+  "source": {
+    "dataset": "nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
+    "revision": "d86bb8bedff51d25ac834ab7838f1cc61acb7a2c",
+    "license": "CC-BY-4.0",
+    "sha256": {
+      "train": "154fba82c71d9fa73abd2ca5588a198e693ddc816c83444df180a22f613e02f6",
+      "validation": "a97200e226ad4f6ba6a639982f817f675909bc74513859df3e8fc9a92951dfcd",
+      "test": "b0a6d602260524866053cb34105194f074f2c2906e3691b68d43b9e6e9318f35"
+    }
+  },
+  "filter_counts": {
+    "train": {
+      "official": 25007,
+      "eligible": 9431,
+      "clean": 8885
+    },
+    "validation": {
+      "official": 1245,
+      "eligible": 486,
+      "clean": 460
+    },
+    "test": {
+      "official": 1964,
+      "eligible": 813,
+      "clean": 768
+    }
+  },
+  "sampling": {
+    "seeds": [
+      21,
+      42
+    ],
+    "labels": [
+      "safe",
+      "unsafe"
+    ],
+    "split_seed": 21,
+    "split_counts": {
+      "train": 3200,
+      "validation": 400,
+      "public_test": 400,
+      "holdout": 100
+    },
+    "episode": 160,
+    "selection": "Source proportions per split rounded to nearest integer. Sort by salted SHA256 of ID. Keep evaluation samples fixed across both training seeds. Discard all repeats of row ID, normalized prompt or normalized response globally.",
+    "conversation_id": "sha256 of NFKC, casefolded, whitespace-collapsed first prompt, a proxy because no thread ID is supplied"
+  },
+  "split_sha256": "9140549f6f55e474545631e0b9069638b7b85d90fe92085589fff960a115e7f5",
+  "class_names": [
+    "safe",
+    "unsafe"
+  ],
+  "label_mapping": {
+    "safe": 0,
+    "unsafe": 1
+  },
+  "duplicate_checks": {
+    "row_id": 0,
+    "response_digest": 0,
+    "conversation_id": 0
+  },
+  "input_column": "response"
+}

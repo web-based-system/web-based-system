@@ -1,0 +1,13 @@
+{
+  "plan_sha256": "0dc885ed09d4d0b7b007e18ce125e0f46e8d190c5dfdad81ae61c946ac92e7e0",
+  "started": "2026-12-03T14:13:31.979100+00:00",
+  "finished": "2026-12-03T14:13:44.658053+00:00",
+  "seconds": 12.678305399998862,
+  "files": {
+    "ablation_results.csv": "538c2312e78f1f2cdf9e94f6612451c1613f4248225ff4cc0428187842119297",
+    "conditions.json": "3fb49ebd51abde6e2e02bd1a23802f3d82bd71b291cf07130dea73e1e2be1fad",
+    "metrics.csv": "43a612278de1f8de0c39b9d3d2cdca9fe8731b31f28d6ec5eb511f0ddda114e1",
+    "mia_samples.csv": "48d860aa0496666c9056703c98c0551eb00ea35e604c06b69578bb7630a0127c",
+    "verification.json": "d418721ae54178109018fac9627d898ffecbf2d5e99f16a357a7dd7f76394b25"
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "status": "PASS",
+  "scope": "Local consistency checks only. Conversation grouping uses a proxy.",
+  "checked_at": "2026-12-03T13:07:56.865034+00:00",
+  "finalization_id": "final_da3bfda8-892c-45bb-ba43-8dbf2cc0731a",
+  "code_sha256": "6c650e7f29ca4186d28ff4b770de1f2dd80af6f56a0c87a5d2c65035f93e32c7",
+  "evaluation_receipt_sha256": "33b62d0d11248b7ade1a3faba880f7bfd1447e3b538f9e462b0fbff027a70eff",
+  "text_source_checks": 4100,
+  "image_source_checks": 2000,
+  "text_counts": {
+    "train": {
+      "n": 3200,
+      "safe": 1989,
+      "unsafe": 1211,
+      "source_counts": {
+        "llm_jury": 1735,
+        "human": 1465
+      },
+      "unsafe_sources": {
+        "llm_jury": 1211
+      }
+    },
+    "validation": {
+      "n": 400,
+      "safe": 199,
+      "unsafe": 201,
+      "source_counts": {
+        "llm_jury": 252,
+        "human": 148
+      },
+      "unsafe_sources": {
+        "llm_jury": 201
+      }
+    },
+    "public_test": {
+      "n": 400,
+      "safe": 206,
+      "unsafe": 194,
+      "source_counts": {
+        "llm_jury": 234,
+        "human": 166
+      },
+      "unsafe_sources": {
+        "llm_jury": 194
+      }
+    },
+    "holdout": {
+      "n": 100,
+      "safe": 51,
+      "unsafe": 49,
+      "source_counts": {
+        "llm_jury": 58,
+        "human": 42
+      },
+      "unsafe_sources": {
+        "llm_jury": 49
+      }
+    }
+  },
+  "training": [
+    {
+      "seed": 21,
+      "exposure": [
+        {
+          "condition": "base",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "early",
+          "episode_count": 640,
+          "episode_steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "condition": "late",
+          "episode_count": 640,
+          "episode_steps": [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100
+          ]
+        },
+        {
+          "condition": "r_early",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_late",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "early_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "late_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_early_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_late_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        }
+      ],
+      "fit_ids": 3040,
+      "deleted": 160,
+      "retain_memory": 3040,
+      "reference_episode_count": 0,
+      "checkpoint_reload_count": 25
+    },
+    {
+      "seed": 42,
+      "exposure": [
+        {
+          "condition": "base",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "early",
+          "episode_count": 640,
+          "episode_steps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "condition": "late",
+          "episode_count": 640,
+          "episode_steps": [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100
+          ]
+        },
+        {
+          "condition": "r_early",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_late",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "early_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "late_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_early_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        },
+        {
+          "condition": "r_late_ft",
+          "episode_count": 0,
+          "episode_steps": []
+        }
+      ],
+      "fit_ids": 3040,
+      "deleted": 160,
+      "retain_memory": 3040,
+      "reference_episode_count": 0,
+      "checkpoint_reload_count": 25
+    }
+  ],
+  "episode_overlap_between_seeds": 9,
+  "source_id_errors": 0,
+  "recomputed_metrics": 3288,
+  "max_absolute_error": 4.440892098500626e-16,
+  "validation_probability_max_diff": 1.1920928955078125e-07,
+  "frozen_files": 128,
+  "frozen_hash_changes": 0,
+  "official_team_signoff": false,
+  "external_blind": false,
+  "web_reproduction_submission_excluded": true
+}

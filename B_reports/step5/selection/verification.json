@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "checked_at": "2026-12-03T13:49:54.066192+00:00",
+  "scope": "Exploratory validation only, CNN vs paired_original",
+  "locked_at": "2026-12-03T13:46:42.060843+00:00",
+  "candidates": 192,
+  "eligible": 56,
+  "probe_updates": 2400,
+  "probe_fits": 24,
+  "confirmation_fits": 104,
+  "matched_fits": 32,
+  "live_updates": 7690,
+  "early_stopping_live_runs": 24,
+  "retained_candidate_checkpoints": 16,
+  "old_model_tensor_exact": 16,
+  "old_baseline_tensor_exact": 16,
+  "recomputed_score_sets": 376,
+  "max_error": 8.881784197001252e-16,
+  "cross_seed_overlap_of_scoring_ids_with_train_or_validation": 0,
+  "public_test_evaluated": false,
+  "holdout_evaluated": false,
+  "old_final_model_changes": 0,
+  "files": {
+    "protocol.json": "4383249804ce4c5383dd1c1fd79139193a1151c8f587093e048d1905690f4b58",
+    "selection.json": "e1a161179f92448de2679aeee827e4eeaa6029a89f9321a3736fa6e179896cab",
+    "traces.json": "4f249bfab36d831a13d23c27d8ca295201c7f80c97b4c9541508de61b8024873",
+    "ranked_rules.csv": "4d2b09767523481da929a79cd67b92eb593b186cd6e0857633e9ebeeb3636ddd",
+    "confirmation.json": "314766cc68becbd48061e4b2f6d79a7f8315b5d33b524984548b99c539f32365",
+    "equal_budget.json": "f5aafc82d3821128be7101a3f21780cb99330caf89a0dd3223aaa8f90d48575b",
+    "report_data.json": "352365aacb1d6ed1eb1327448b3ca7527468dc5a37510ebc0d87868b5e7eea83",
+    "condition_detail.csv": "106e48f96acaf46f03468984c834c5654fbdc6037cb29082973711ba27830b87"
+  }
+}

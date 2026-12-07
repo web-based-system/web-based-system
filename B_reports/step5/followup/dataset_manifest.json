@@ -1,0 +1,35 @@
+{
+  "code_sha256": "bd32e00b1f0339c1f9fad2db66239058468e4ee5d60971511568cc6cf7e6bc81",
+  "salt": "project6-followup-v2-2026-v1/",
+  "model_receipt_sha256": "a01e97d63b3eb5adfbfd8719f65f3b68af237ef37f28f09693337a44b91c19a4",
+  "datasets": {
+    "cifar10": {
+      "dataset_id": "cifar10",
+      "official_source": "raw/cifar-10-batches-py/test_batch",
+      "sha256": "f53d8d457504f7cff4ea9e021afcf0e0ad8e24a91f3fc42091b8adef61157831",
+      "original_n": 10000,
+      "previous_test_ids_excluded": 4397,
+      "eligible": 5603,
+      "min_available_per_class": 554,
+      "selected": 500,
+      "per_class": 50,
+      "overlap_all_stored_public_and_holdout": 0,
+      "exact_duplicates": 0,
+      "shared_across_8_conditions": true
+    },
+    "svhn": {
+      "dataset_id": "svhn",
+      "official_source": "raw/test_32x32.mat",
+      "sha256": "cdce80dfb2a2c4c6160906d0bd7c68ec5a99d7ca4831afa54f09182025b6a75b",
+      "original_n": 26032,
+      "previous_test_ids_excluded": 4734,
+      "eligible": 21298,
+      "min_available_per_class": 1141,
+      "selected": 500,
+      "per_class": 50,
+      "overlap_all_stored_public_and_holdout": 0,
+      "exact_duplicates": 0,
+      "shared_across_8_conditions": true
+    }
+  }
+}

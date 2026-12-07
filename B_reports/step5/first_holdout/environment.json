@@ -1,0 +1,16 @@
+{
+  "python": "3.12.16",
+  "numpy": "2.5.4",
+  "sklearn": "1.9.1",
+  "torch": "2.8.0+cu128",
+  "cuda": "12.8",
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "deterministic": true,
+  "num_workers": 0,
+  "blas_threads": 1,
+  "feature_device": "cpu",
+  "training_device": "cuda",
+  "config_hash": "7496cd79bb909bb107cdbd3ce1329242446131c4f8de8fbde2eb6e6b3e4ba2c3",
+  "data_receipt": "09f8dda764a121e0f94b12517f449091d895f247f20ca971a969b7d15ce98528",
+  "train_code_sha256": "d17185c288372dcc48f762f7e0872087747e6e1c4870ae996c5f6fd10fbf1ec5"
+}

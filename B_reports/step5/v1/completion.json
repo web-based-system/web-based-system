@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "protocol_sha256": "6b8dbb6cf126b3077f3bb4753ff054acffbd358abedfe8048a174895722d092a",
+  "selection_sha256": "a316021f50b700fc2aea51a38afba76b342dc6b4fb65bec20f66003f04ddbe49",
+  "groups": [
+    {
+      "profile": "cifar10_seed21_S1",
+      "group": "cmp_f17986fa-ba5b-4720-96d2-f3f08e0547c9",
+      "index_sha256": "923982b61c21066facef5f842b585f900eb8059c3aef4a8f5aa071d1f3604b9b"
+    },
+    {
+      "profile": "cifar10_seed21_S2",
+      "group": "cmp_9a0e8f79-141d-4af1-aba2-6a3436f6d0d0",
+      "index_sha256": "0f0429b8b48afc2f582bf5e8e20477f028866c2c57444b10ef12b2da85fd9f44"
+    },
+    {
+      "profile": "cifar10_seed42_S1",
+      "group": "cmp_599f6fb5-8d42-4724-a6f9-fecc81de7ecb",
+      "index_sha256": "46fee75c9fcc6719cce90dfb94d4fdd4d4a67c824672f360de8604448d9d8433"
+    },
+    {
+      "profile": "cifar10_seed42_S2",
+      "group": "cmp_a47c6231-968b-47ec-957e-e825ad1ab9eb",
+      "index_sha256": "17e1c379e79ae5e1df0e0f37f37e6b5a1b725cf035d5be77d2038583a2f3125d"
+    },
+    {
+      "profile": "svhn_seed21_S1",
+      "group": "cmp_45417d09-f8df-4d41-851d-40d4b43b1713",
+      "index_sha256": "fbcf35a5bfd4e046247e5865f54b272cf53fb142fc8d21e5eda64edcb852f881"
+    },
+    {
+      "profile": "svhn_seed21_S2",
+      "group": "cmp_4647e83b-242b-49af-a412-88b28c6fe533",
+      "index_sha256": "31f6698bb90f03e5c910f44d58cf86c5987f1712f900f7b65be6a1ece2bc7d53"
+    },
+    {
+      "profile": "svhn_seed42_S1",
+      "group": "cmp_a165bba0-336f-4350-b631-6668d423ee8a",
+      "index_sha256": "2ff3e7eb45cfaeded434185ab4f562dc35b2534b925fed35b6b32b0d72913260"
+    },
+    {
+      "profile": "svhn_seed42_S2",
+      "group": "cmp_0d8cad27-0db4-4afe-ad84-54d98b0fa9c5",
+      "index_sha256": "7445a729e3fa501857d5643018d0650a9b078b10b1732018b8e4d490a7960ac1"
+    }
+  ]
+}

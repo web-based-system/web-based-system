@@ -1,0 +1,40 @@
+{
+  "cifar10": {
+    "source_sha256": "f53d8d457504f7cff4ea9e021afcf0e0ad8e24a91f3fc42091b8adef61157831",
+    "source": "raw/cifar-10-batches-py/test_batch",
+    "cifar10_seed21": {
+      "split_sha256": "d76f309b7784152b8e65e733238fd89c67ea77620c3b55e07356f5fd2dcd8103",
+      "count": 500,
+      "per_class": 50
+    },
+    "cifar10_seed42": {
+      "split_sha256": "5c08a97b66a8dd5511c83aa4663a853d9c71ef5b5c66798c762228d12131c49c",
+      "count": 500,
+      "per_class": 50
+    },
+    "overlap_between_seed_holdouts": 23,
+    "overlap_other_seed_public_test": {
+      "21": 104,
+      "42": 101
+    }
+  },
+  "svhn": {
+    "source_sha256": "cdce80dfb2a2c4c6160906d0bd7c68ec5a99d7ca4831afa54f09182025b6a75b",
+    "source": "raw/test_32x32.mat",
+    "svhn_seed21": {
+      "split_sha256": "3d2981d3d6adf1eb8826b0bfc0d0642f572be8f5fe1007ce04257d54a6c88303",
+      "count": 500,
+      "per_class": 50
+    },
+    "svhn_seed42": {
+      "split_sha256": "c34c32f055cd0818f1448b62a61508d32781bab5e0944c451cc58cc4f77f189f",
+      "count": 500,
+      "per_class": 50
+    },
+    "overlap_between_seed_holdouts": 8,
+    "overlap_other_seed_public_test": {
+      "21": 44,
+      "42": 47
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.1",
+  "run_mode": "research",
+  "design": {
+    "scope": "Project 6 STEP5 ①~③ · 이미지 M4 및 검증",
+    "source": {
+      "project6": "7~9, 13~14, 17~20쪽",
+      "team_v1_1": "3, 5, 9, 18~19쪽",
+      "team_defaults": "방향 A, 동일한 CNN과 Retain 배치로 각 50회 갱신, paired_original 공통 비교"
+    },
+    "decisions_for_final_report": {
+      "1_history": "삭제 전 200스텝의 실제 학습 ID에서 Episode가 마지막으로 등장한 스텝을 찾는다. 전체의 전반에 노출이 끝났으면 오래된 노출, 후반이면 최근 노출로 판단한다. 규칙의 입력은 노출 시점이며 데이터셋, 정답, 모델 성능 또는 Early/Late 문자열로 학습률을 고르지 않는다.",
+      "2_policy": "두 시점에 서로 다른 학습률을 배정하고 나머지는 기본 M2와 같게 한다. 배치 50장, 전체 계층, 새 Adam, 같은 Retain 배치 50개, 추가 가중치 감쇠 0, 고정 50스텝. 아래 여섯 학습률의 서로 다른 순서쌍 30개를 평가한다. 학습률의 대소 방향은 미리 가정하지 않는다.",
+      "3_ablation": "이력을 사용하지 않고 동일 후보와 선정 기준으로 공통 학습률 한 개를 찾는다. 보조 실험은 M4의 두 학습률 배정만 서로 뒤집는다. 이력 제거와 반대 배정을 구별한다.",
+      "4_selection": "시드 21의 두 데이터셋·두 시나리오·두 이력에서 CNN Validation만 사용한다. 각 데이터셋의 네 이력 평균 정확도가 해당 기본 M2 이상인 조건을 먼저 추린다. 전체 8이력 평균 Validation Gap 최소, 정확도 최대, CE 최소, 학습률 순서쌍 오름차순으로 선정한다. 적격 후보가 없으면 데이터셋 중 최대 정확도 미달 폭이 가장 작은 후보로 실험하고 미달을 명시한다. 서로 다른 쌍·공통 학습률의 승자와 전체 선호를 각각 기록한다. 시드 42는 선정에서 제외하고 재현 평가에 사용한다.",
+      "5_scope": "M2·M3·M4·이력 제거·반대 배정을 동일한 Original에서 실행한다. 기존 STEP4 B3의 0.0001·100스텝은 예산이 다른 보조 비교로만 사용한다. 이번 정책에서는 스텝 변화와 조기 종료를 사용하지 않는다. Public Test 또는 Holdout 결과로 정책을 수정하지 않는다.",
+      "6_later": "후속 ④ 설계. Aegis는 원문 응답만 입력하고, 대화 ID 및 NFKC·공백 정리한 텍스트로 중복을 확인한다. Base 전용 word TF-IDF(소문자, 1~2그램, min_df 2, 최대 20000개, sublinear_tf) → 시드 고정 TruncatedSVD 128차원 → L2 정규화 → 128→64 ReLU→2 MLP로 구성한다. 그 밖의 축소 학습·메모리 값은 팀 v1.1을 따른다. 공식 Test의 평가 400개와 별도로 대화 및 중복 검사를 통과한 텍스트 Holdout 100개 확보를 계획하고, 확보 가능성은 데이터 준비 때 확인한다. 이미지 Holdout은 각 분할의 500장에 대해 16개 이력별 M4 최종 체크포인트 전체를 대상으로 한다. 모델·설정·특징·메모리 해시와 시점을 확정한 후 예측을 저장하고 별도 정답과 대조한다. 이번 실행에서는 Aegis 및 Holdout을 평가하지 않는다."
+    },
+    "rates": [
+      2.5e-05,
+      5e-05,
+      0.0001,
+      0.00015,
+      0.0002,
+      0.0003
+    ],
+    "midpoint_fraction": 0.5,
+    "selection_seed": 21,
+    "replication_seed": 42,
+    "baseline_rate": 0.0001,
+    "updates": 50,
+    "batch_size": 50,
+    "evaluation": {
+      "primary": "CNN vs paired_original, Forget Gap; Public Test / Retain accuracy and MIA distance from 0.5",
+      "controls": [
+        "M2",
+        "M3",
+        "M4",
+        "no_history",
+        "swapped",
+        "B3_100"
+      ],
+      "aggregation": "equal weight per history; report datasets, timing, scenarios and seeds separately; means of per-case AUC and absolute distance from 0.5",
+      "cost": "same-session fresh M2, M3, M4, no_history and swapped; rotate order; report memory, policy, update, elapsed and evaluation separately; B3 time is historical",
+      "inference": "paired descriptive results only; scenarios share splits and the two seeds can overlap"
+    }
+  },
+  "runtime": {
+    "python": "3.12.16",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "conv_forward_backward": "PASS",
+    "pyarrow": "26.0.1",
+    "scipy": "1.18.1",
+    "sklearn": "1.9.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "profiles": [
+    "cifar10_seed21_S1",
+    "cifar10_seed21_S2",
+    "cifar10_seed42_S1",
+    "cifar10_seed42_S2",
+    "svhn_seed21_S1",
+    "svhn_seed21_S2",
+    "svhn_seed42_S1",
+    "svhn_seed42_S2"
+  ],
+  "previous_code": "9f710689158357d8a004307c2ce67e30634a832ae10cb13241dde341742c119f",
+  "sha256": {
+    "step5/method.py": "2a88e78a8154a3a2966f0ae359c0dcd01a36b27d038537779765ec9224ec9ab6",
+    "step5/design.json": "2399c7bdbcf7d231363d3ef69c20760d84e7029cee60acf9ecc2bc2dc36258cf",
+    "step5/select_policy.py": "a6c101c563db705664b7333e6a106e88dbef1ce4e4ace0bde6250c0b527fea71",
+    "step4_c_comparison/run.py": "3964fe88e4e4171a5af0362eec36843fb3dc92290b4b826be1bfe42309555725",
+    "step4_c_comparison/ft.py": "0d463dd949979ea8e16cad3ce42fe1356303d457829f6528e955d769939a0e3f",
+    "step4_b_comparison/results/pairs/validation_selection.json": "f379ac87038a30873e221363efd42a64b7a8f3951dece4d29a3a98dc3dc976d3",
+    "step4_c_comparison/results/validation_selection.json": "742f9bf63ca6148cc498cbf9ef4768371e483ffd338cc1429f2bb266ff1e6f16",
+    "output/reference/Project 6.pdf": "ab9380a9b16d7395951486a0ac51bc638e3a03b2096b2417ea48f6c7acbade8b",
+    "output/reference/팀_공통_개발_규격_v1.1.pdf": "44dd61e2a64b8eef9cbd65c5bb3043e71950e387d0c83ab490e209245c0b1c97"
+  }
+}

@@ -1,0 +1,97 @@
+﻿check_id,step,status,owner,experiment_id,evidence_path,checked_at_utc,notes
+S5-METHOD-01,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_29b8b205-1697-4bff-adf9-2c9f5988029d,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_0c8ddb90-adc6-4c20-a60e-f229f3930605,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_f7243054-8b30-436e-bd81-85bb902d9223,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_3a77b1f8-4376-483d-bed8-6eff6b1a25dd,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_6b644b51-1764-40d5-9d79-2846c5afc6aa,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_1bf2d106-0707-4369-a9de-e3081d6a3367,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_517d4779-d66e-410c-a420-86c5c638d2e6,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_ce5ba264-e0f4-4c6a-88df-f170e8b1ef35,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_fd4fe2f9-a056-4701-8103-fc099901f277,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_c8fa68f3-7662-4b4e-a433-6c91b0d304a6,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_a354d36c-cd10-48df-8a3a-507620eb6bd9,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_e9feea52-0226-43c1-a925-ecb06e3b3eff,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_988db7ed-21a2-4685-b315-070cf6d7996e,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_cbc40139-2966-4511-abc1-ef41c268cde3,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_e83523b0-fb83-4cf1-b202-5a9e31aa92b3,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"
+S5-METHOD-01,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/design.json,2026-12-03T12:27:19.316695+00:00,"방향 A의 입력·판단·실행·비용 정의, 시드 21 Validation으로 선정"
+S5-METHOD-02,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,동일 Original에서 M2·M3·M4 및 대조군 2개 실행
+S5-METHOD-03,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/results/completion.json,2026-12-03T12:27:19.316695+00:00,두 데이터셋·시드·시나리오·이력 조합 16개 확인
+S5-METHOD-04,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/results/report/ablation_results.csv,2026-12-03T12:27:19.316695+00:00,동일한 50배치로 이력 제거 및 반대 배정 평가
+S5-METHOD-05,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/results/validation_selection.json,2026-12-03T12:27:19.316695+00:00,"선정 파일 해시와 정식 평가 재실행 일치, 개선·악화값 보존"
+S5-METHOD-06,5,PASS,B,exp_5f698c5f-9387-4c1f-ae3d-fa710e968f1c,step5/results/report/condition_results.json,2026-12-03T12:27:19.316695+00:00,"공통 및 FT Reference 분리, 시간·수량·메모리 스냅샷 검사"

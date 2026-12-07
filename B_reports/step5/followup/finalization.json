@@ -1,0 +1,18 @@
+{
+  "finalization_id": "final_8d2e362c-4443-4b10-9379-80d490f06f79",
+  "frozen_at": "2026-12-03T14:09:55.584186+00:00",
+  "code_sha256": "e50702fcd84aefaa03f8cfd6a3169f2cf3371e5c7230fda9101f90d7671eb5f3",
+  "plan_sha256": "0dc885ed09d4d0b7b007e18ce125e0f46e8d190c5dfdad81ae61c946ac92e7e0",
+  "receipts": {
+    "models": "a01e97d63b3eb5adfbfd8719f65f3b68af237ef37f28f09693337a44b91c19a4",
+    "data": "e1fa71570447eb5e82150b3d0425ce5d3ab2507db570cb6490bf6d8112e3e56a"
+  },
+  "batch_size": 256,
+  "training_updates": 0,
+  "new_holdout_evaluation": [
+    "v2",
+    "v1",
+    "Ref"
+  ],
+  "all_method_parameters_sha256": "af3bef47145ef45422c7461400709e857032f1041addb244cbf9f979d93d3e75"
+}
