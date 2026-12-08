@@ -174,9 +174,50 @@
             <tbody id="try-table"></tbody>
           </table>
         </div>
+
+        <div id="charts" class="hidden">
+          <div class="row" style="margin-top: 14px">
+            <label>Gap 기준 집합
+              <select id="cmp-subset">
+                <option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option>
+              </select>
+            </label>
+            <label>비용 기준 (X축)
+              <select id="cmp-cost">
+                <option value="seconds">실행 시간 (초)</option>
+                <option value="gradient_updates">Gradient Update 수</option>
+              </select>
+            </label>
+          </div>
+          <h3 class="chart-title">Accuracy (Forget / Retain / Public Test)</h3>
+          <div class="chart" id="bars"></div>
+          <div class="legend">
+            <span><i style="background: var(--forget)"></i>Forget</span>
+            <span><i style="background: var(--retain)"></i>Retain</span>
+            <span><i style="background: var(--test)"></i>Public Test</span>
+          </div>
+          <div class="two">
+            <div>
+              <h3 class="chart-title" id="scatter-title">계산 비용 vs Prediction Gap</h3>
+              <div class="chart" id="scatter"></div>
+              <div class="legend">
+                <span><i style="background: var(--m0)"></i>M0 Original</span>
+                <span><i style="background: var(--m2)"></i>M2 Retain Fine-tuning</span>
+                <span><i style="background: var(--m4)"></i>M4</span>
+              </div>
+            </div>
+            <div>
+              <h3 class="chart-title">MIA ROC 곡선 (Loss 기반)</h3>
+              <div class="chart" id="roc"></div>
+              <div class="legend" id="roc-legend"></div>
+            </div>
+          </div>
+        </div>
+        <p class="note" id="charts-empty">M4 시험을 실행하면 이곳에 막대 · 산점도 · ROC 곡선이 나타납니다.</p>
       </section>
     </main>
 
+    {% include "_charts.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -266,6 +307,21 @@
         } finally { $("job").classList.add("hidden"); }
       }
 
+      let tryRows = [];
+      function drawCharts() {
+        $("charts").classList.toggle("hidden", !tryRows.length);
+        $("charts-empty").classList.toggle("hidden", !!tryRows.length);
+        if (!tryRows.length) return;
+        const sub = $("cmp-subset").value, ck = $("cmp-cost").value;
+        const subName = { forget: "Forget", retain: "Retain", test: "Public Test" }[sub];
+        $("scatter-title").textContent = `계산 비용 vs Prediction Gap (${subName})`;
+        UCharts.bars($("bars"), tryRows);
+        UCharts.scatter($("scatter"), tryRows, sub, ck, $("cmp-cost").selectedOptions[0].textContent);
+        UCharts.roc($("roc"), $("roc-legend"), tryRows);
+      }
+      $("cmp-subset").addEventListener("change", drawCharts);
+      $("cmp-cost").addEventListener("change", drawCharts);
+
       async function tryRun() {
         const exp = $("um-exp").value.trim(), mid = $("um-pick").value.trim(), hist = $("try-history").value;
         if (!exp || !mid) throw new Error("실험 ID 와 Unlearning 방법 ID 를 모두 넣어 주세요.");
@@ -274,6 +330,13 @@
         await waitForJob(r.job_id);
         const m = await api("GET", `/api/experiments/${exp}/metrics`);
         const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === r.unlearning_id));
+        tryRows = rows.map((x) => ({
+          label: x.method === "M4" ? `M4 ${mid}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original",
+          short: x.method, color: `var(--${x.method.toLowerCase()})`,
+          acc: x.accuracy, gap: x.gap, cost: x.cost || {},
+          auc: x.mia && x.mia.auc, fpr: x.mia && x.mia.fpr, tpr: x.mia && x.mia.tpr,
+        }));
+        drawCharts();
         $("try-table").innerHTML = rows.map((x) => {
           const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">M4</span> ${esc(mid)}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original";
           const gr = x.method === "M0" ? null : (x.gap_reduction || {}).forget;
