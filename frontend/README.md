@@ -7,66 +7,21 @@
 | 주소 | 파일 | 화면 |
 |---|---|---|
 | `/` | `templates/index.html` | Step 1 · 데이터 및 삭제 요청 (데이터셋 → 분할 → 삭제 요청) |
-| `/predictions` | `templates/predictions.html` | Step 2 · 개별 이미지 예측 (CNN / Memory Bank / 결합 예측, M1 삭제 전후 비교) |
-| `/experiments` | `templates/experiments.html` | Step 3 · 학습 이력과 Unlearning 결과 비교 |
+| `/experiments` | `templates/experiments.html` | Step 2·3 · 실험 실행(M0~M3 한 번에), 실험 전 이미지·예측 미리 보기, 학습 이력과 Unlearning 결과 비교 |
 
 Step 1 화면 위쪽에 다른 화면으로 가는 링크가 있습니다.
 
-## Step 2 화면 (`/predictions`)
+## Step 2 화면 → `/experiments` 로 합침
 
-명세서 11장 Step 2의 완료 기준 **"웹에서 이미지를 선택해 CNN·Memory Bank·결합 예측을 확인하고 삭제 전후 차이를 볼 수 있다"** 를 화면으로 만든 것입니다.
-14장 V4(개별 이미지)의 Image Grid, Probability Bar Chart, Prediction Difference, Nearest-neighbor Gallery를 담았습니다.
-
-### 사용 순서
-
-1. **Step 1 화면(`/`)** 에서 분할과 삭제 요청을 만들고, 삭제 요청 ID(예: `cifar10_seed21_S1`)를 확인합니다.
-2. **① 모델과 Memory Bank**: 삭제 요청 ID와 epochs를 넣고 "M0 학습 시작"
-   → 진행 막대가 1.5초마다 올라가고, 끝나면 Base 1000 / Episode 500 / 전체 1500 카드가 나옵니다.
-   이미 학습한 모델은 "모델 ID"에 넣고 "불러오기"로 다시 볼 수 있습니다.
-3. **② 이미지 고르기**: "Episode (삭제 대상)" 또는 "Base (남는 데이터)" 썸네일을 누릅니다. 40장씩 "더 보기".
-   Memory Bank 밖의 이미지(예: public_test)는 sample_id(예: `cifar10_test_000012`)를 직접 넣고 "예측 보기".
-4. **③ 예측 결과**: 큰 이미지, 정답, Base/Episode 여부, 그리고 CNN / k-NN / 결합 예측의 클래스별 확률 막대 (★ = 정답 클래스)
-5. **④ 최근접 이웃 5개**: Memory Bank에서 가장 가까운 이미지 5장 (빨간 테두리 = Episode 항목)
-6. **⑤ M1 실행**: Memory Bank에서 Episode 500개를 지웁니다. 끝나면
-   - 남은 항목 수와 필수 검증(`episode_items_after_is_0`, `cnn_unchanged` 등)
-   - Episode / Public Test 정확도의 삭제 전후 표
-   - ③에 삭제 전(회색)/후(파랑) 막대와 변화(%p), ④에 삭제 전/후 이웃 갤러리가 나란히 나옵니다.
-
-M1은 모델마다 한 번만 실행됩니다. 이미 M1을 한 모델을 불러오면 처음부터 삭제 전후가 함께 보입니다.
-마지막에 본 모델 ID는 브라우저에 기억돼서 다음에 열면 자동으로 불러옵니다.
-
-### 코드 읽는 법 (`predictions.html`의 `<script>`)
-
-위에서 아래로, 화면 순서와 같은 순서로 쓰여 있습니다. `api()`, `setMsg()`, `run()`, `card()`는 `index.html`과 같은 함수입니다.
-
-| 화면 | 함수 | 부르는 API | 하는 일 |
-|---|---|---|---|
-| 공통 | `api(method, url, body)` | – | `fetch`로 서버 호출. 실패하면 서버의 `message`를 에러로 던짐 |
-|   | `waitJob(jobId, ...)` | `GET /api/jobs/<id>` | 학습·M1이 끝날 때까지 1.5초마다 진행률 확인 |
-| ① | `btn-train` 클릭 | `GET /api/deletion-requests/<id>`, `POST /api/models/train` | 삭제 요청의 분할로 M0 학습 + Memory Bank 생성 |
-|   | `loadModel(id)` | `GET /api/models/<id>`, `GET /api/deletion-requests/<id>` | Memory Bank 개수, Base 목록, 삭제 대상 목록 |
-| ② | `selectTab()`, `showMore()` | `GET /api/samples/<sample_id>/image` | 썸네일 그리드 (이미지 주소를 `<img>`에 넣기만 함) |
-| ③④ | `predict()` | `GET /api/predictions/<sample_id>?model_id=...` | 예측 받아오기 |
-|   | `drawPrediction(p)`, `probBars()` | – | 3가지 예측의 확률 막대 (삭제 후가 있으면 전/후 둘 다) |
-|   | `drawNeighbors(p)` | – | 최근접 이웃 5개 갤러리 |
-| ⑤ | `btn-m1` 클릭 | `POST /api/unlearning {"method": "M1"}` | M1 시작 (202 + job_id) |
-|   | `drawM1Result(r)` | – | 남은 개수, 검증, 정확도 전후 표 |
-
-`GET /api/predictions/...` 응답에서 화면이 쓰는 부분은 이것뿐입니다.
-
-```json
-{ "sample_id": "cifar10_train_000327", "label": 9, "role": "episode",
-  "class_names": ["airplane", "..."],
-  "before": { "cnn": {"probs": [10개], "pred": 9},
-              "knn": {"probs": [10개], "pred": 9, "neighbors": [{"sample_id", "label", "role", "distance"} x5]},
-              "combined": {"probs": [10개], "pred": 9} },
-  "after": null }
-```
-`after`는 M1 전에는 `null`, M1 뒤에는 `before`와 같은 모양입니다.
+예전에 따로 있던 Step 2 화면(`/predictions`)은 없앴습니다.
+- **M0 학습**과 **M1 Memory Deletion**은 `/experiments` ①의 **"실험 실행"** 한 번에 같이 됩니다 (Base 모델 ID 를 비우면 Base(M0 + Memory Bank)부터 학습, Early/Late 각각에 M1 · M2 · M3 적용).
+- **이미지 고르기**와 **예측 결과(CNN · k-NN · 결합)** 는 `/experiments` ② **"실험 전 미리 보기"** 로 옮겼습니다. 실험을 실행하기 전에 삭제 대상 이미지와 예측을 먼저 볼 수 있습니다.
+- **최근접 이웃 5개 갤러리는 화면에서 뺐습니다.** 명세서 14장의 V4 목록은 "추천 시각화"이고, Step 2 완료 기준(이미지를 선택해 CNN·Memory Bank·결합 예측과 삭제 전후 차이 확인)에는 들어 있지 않습니다. k-NN 예측 확률은 ②에 그대로 나오고, 이웃 목록은 `GET /api/predictions/{sample_id}` 응답의 `knn.neighbors` 에 그대로 있습니다.
+- 삭제 전후 차이는 실험 뒤 ④(방법별 지표)와 ⑤(이미지별 예측 변화)에서 봅니다.
 
 ### 화면을 하나 더 만들 때
 
-1. `templates/새화면.html`을 만들고 (`predictions.html`을 복사해서 시작하면 편함)
+1. `templates/새화면.html`을 만들고 (`index.html`을 복사해서 시작하면 편함)
 2. `backend/app.py`의 화면 부분에 함수 하나를 추가합니다.
 
 ```python
@@ -79,30 +34,37 @@ def new_page():
 
 ## Step 3 화면 (`/experiments`)
 
-명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당합니다.
-화면은 위에서 아래로 1~4 구역이고(5 구역은 Step 4에서 추가, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
+명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당하고, Step 2 의 이미지 고르기 · 예측 보기(②)도 여기로 합쳤습니다.
+화면은 위에서 아래로 1~5 구역이고(6 구역은 Step 4에서 추가, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
 여기서는 **"이걸 누르면 무엇이 나오고, 그게 무엇을 보여 주는지"** 순서로 설명합니다.
 
 ### ① 실험 실행 / 불러오기
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
-| 분할 ID, 삭제 요청 ID, (선택) Base 모델 ID, 시드, 실행 모드를 넣고 **"실험 실행"** | 진행 막대와 작업 상태(`queued` → `running` → `succeeded`), 끝나면 요약 카드와 아래 2~4 구역 | 같은 Base Checkpoint에서 Early · Late · R_early · R_late 4개를 학습하고, Early/Late 각각에 M1 · M2 · M3를 적용한 **한 번의 실험**. 모든 결과가 같은 데이터·같은 설정에서 나왔다는 것을 보여 줍니다 |
-| 실험 ID를 넣고 **"ID로 불러오기"** | 저장된 실험의 요약 카드와 2~4 구역 | 이미 끝난 실험을 다시 보기. 입력 칸에서 최근 실험 ID를 고를 수 있고, `/experiments?id=exp_...`로 열어도 바로 불러옵니다 |
+| 분할 ID, 삭제 요청 ID, (선택) Base 모델 ID, 시드, 실행 모드를 넣고 **"실험 실행"** | 진행 막대와 작업 상태(`queued` → `running` → `succeeded`), 끝나면 요약 카드와 아래 3~5 구역 | Base 모델 ID 를 비우면 Base(M0 CNN + Memory Bank)부터 학습하고, 같은 Base Checkpoint에서 Early · Late · R_early · R_late 4개를 학습하고, Early/Late 각각에 M1 · M2 · M3를 적용한 **한 번의 실험**. 모든 결과가 같은 데이터·같은 설정에서 나왔다는 것을 보여 줍니다 |
+| 실험 ID를 넣고 **"ID로 불러오기"** | 저장된 실험의 요약 카드와 3~5 구역 | 이미 끝난 실험을 다시 보기. 입력 칸에서 최근 실험 ID를 고를 수 있고, `/experiments?id=exp_...`로 열어도 바로 불러옵니다 |
 
 실행 모드 `mock`은 빠른 확인용, `research`는 정식 결과용입니다. Base 모델 ID에 Step 4에서 학습한 B1/B2 모델을 넣으면 그 모델로 실험이 돌아갑니다.
 
-### ② 학습 이력 (Early / Late) — V2
+### ② 실험 전 미리 보기 (이미지 고르기 · 예측 결과)
+
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| ①에 삭제 요청 ID(+ 있으면 Base 모델 ID)를 넣고 **"이미지 불러오기"** | 삭제 대상(Episode) 500장 썸네일, 40장씩 "더 보기". Base 모델이 있으면 **Base (남는 데이터)** 탭도 켜짐 | 실험 전에 무엇을 지우는지 확인 |
+| 썸네일 클릭 또는 sample_id 직접 입력 + **"예측 보기"** | 큰 이미지, 정답, Base/Episode 여부, CNN / k-NN(k=5) / 결합(0.8·CNN + 0.2·k-NN) 예측의 클래스별 확률 막대 (★ = 정답) | Base(M0) 모델이 이 이미지를 어떻게 예측하는지. Base 모델 ID 가 없고 실험도 불러오지 않았으면 이미지만 나오고, 실험을 불러오면 그 실험의 Base 모델로 예측합니다 |
+
+### ③ 학습 이력 (Early / Late) — V2
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
 | **"비교할 학습"** 체크박스 (Early, Late, R_early, R_late) | 아래 타임라인 · 선 그래프 · 표에 고른 학습만 나옴 | 보고 싶은 학습만 골라서 비교 |
 | (자동으로 보임) **학습 타임라인 · 구간별 배치 구성** | 학습마다 한 줄, 200 Step을 빨강 E / 파랑 B_core / 노랑 B_fill 색으로 칠한 띠, ▼ = 체크포인트 | Early는 처음 40 Step, Late는 마지막 40 Step에 Episode를 학습했고, Reference는 Episode를 한 번도 안 봤다는 **실험 조건** |
 | **"지표"** 선택 (학습 Loss, Forget/Retain/Public Test Accuracy, Prediction Gap 3가지) | **Step 별 지표** 선 그래프 (실선 = Early 주황 / Late 파랑, 점선 = Reference) | Episode를 **언제** 학습했는지에 따라 기억이 어떻게 남는지. 예: Prediction Gap (Forget)에서 최종 Gap이 Late > Early면 "최근에 배운 걸 더 강하게 기억한다"는 뜻 |
-| **"예측 기준"** (결합 / CNN 만) | 그래프와 표 값이 결합 예측(CNN 0.8 + Memory 0.2) 또는 CNN만 기준으로 바뀜 | Memory Bank가 결과에 얼마나 영향을 주는지 (3 구역의 같은 선택과 함께 바뀜) |
+| **"예측 기준"** (결합 / CNN 만) | 그래프와 표 값이 결합 예측(CNN 0.8 + Memory 0.2) 또는 CNN만 기준으로 바뀜 | Memory Bank가 결과에 얼마나 영향을 주는지 (4 구역의 같은 선택과 함께 바뀜) |
 | 슬라이더를 움직이거나, 선 그래프를 누르거나, **체크포인트 버튼**(0 / 40 / 100 / 160 / 200) | 타임라인에 검은 세로선, 아래 표에 그 Step의 값 | 그 시점의 Loss, Forget/Retain/Test 정확도, Reference와의 Gap, 체크포인트 저장 여부(파일 크기) |
 
-### ③ Unlearning 결과 비교 — V3
+### ④ Unlearning 결과 비교 — V3
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
@@ -112,10 +74,10 @@ def new_page():
 | **"Gap · MIA 기준 집합"** (Forget / Retain / Public Test) | 산점도의 세로축과 표의 Gap 기준이 바뀜 | 어느 집합에서 Reference와 얼마나 다른지 |
 | (자동으로 보임) **MIA ROC 곡선 (Loss 기반)** | 결과별 ROC 곡선과 AUC 범례, 회색 대각선 = AUC 0.5 | 곡선이 대각선에 붙을수록(AUC ≈ 0.5) 공격자가 Episode를 못 알아봄 = 잘 지움 |
 | (자동으로 보임) **비교표** | 학습·방법별 Forget/Retain/Test Acc, Gap F/R/T, Gap 감소(F), MIA AUC, 시간, Grad Update, Rollback = Reference | 모든 지표를 한눈에. Gap 감소가 초록 +면 M0보다 Reference에 가까워진 것, M3의 "일치"는 되돌리기 구현이 맞다는 검증 |
-| 막대 · 점 · 곡선 · 표의 줄 중 하나를 **클릭** | 그 결과(예: Early · M2)가 모든 그림에서 강조되고 **클래스별 Public Test Accuracy** 막대가 나옴, 4 구역도 그 결과로 맞춰짐 | 그 방법이 특정 클래스만 망가뜨리지 않았는지 (같은 시점 M0 회색 막대와 비교). 다시 누르면 선택 해제 |
+| 막대 · 점 · 곡선 · 표의 줄 중 하나를 **클릭** | 그 결과(예: Early · M2)가 모든 그림에서 강조되고 **클래스별 Public Test Accuracy** 막대가 나옴, 5 구역도 그 결과로 맞춰짐 | 그 방법이 특정 클래스만 망가뜨리지 않았는지 (같은 시점 M0 회색 막대와 비교). 다시 누르면 선택 해제 |
 | **"비교표 CSV 저장"** | 지금 보이는 비교표가 CSV 파일로 내려받아짐 | 보고서 표·그래프 만들 때 사용 |
 
-### ④ 개별 이미지 예측 변화
+### ⑤ 개별 이미지 예측 변화
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
@@ -125,9 +87,9 @@ def new_page():
 
 ---
 
-## Step 4 화면 (`/improve`) + `/experiments` 5 구역
+## Step 4 화면 (`/improve`) + `/experiments` 6 구역
 
-명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, Step 3 화면 맨 아래에 추가된 **5 구역 "여러 실험 함께 비교"** 두 곳입니다.
+명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, Step 3 화면 맨 아래에 추가된 **6 구역 "여러 실험 함께 비교"** 두 곳입니다.
 `/experiments` 위쪽의 **"Step 4 모델 개선 실험 →"** 링크로 들어갈 수 있습니다.
 
 먼저 모델 구분(태그)의 뜻입니다. 화면 곳곳에서 이 색으로 표시됩니다.
@@ -194,7 +156,7 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 |---|---|---|
 | 이름, 데이터셋, 시나리오, 학습 시점, 공개 코드 URL, commit hash, 지표(Forget/Retain/Test Acc, Gap (F), MIA AUC, Unlearning 초, 학습 초)를 넣고 **"B0 등록"** | "`b0_...` 를 B0 로 등록했습니다." ③ 비교에 회색 B0 행이 추가됨 | 팀원의 Starting Kit 결과를 학생 모델과 **따로 저장**하고, 같은 표·그림에서 비교 |
 
-### `/experiments` ⑤ 여러 실험 함께 비교 (Baseline · 개선 모델)
+### `/experiments` ⑥ 여러 실험 함께 비교 (Baseline · 개선 모델)
 
 Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지만, 고른 시점의 **M0~M3 모든 방법**을 한 번에 펼쳐 봅니다.
 
@@ -215,4 +177,4 @@ Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지
 | ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
 | ④ | `readFt()`, `runFineTuning()`, `drawFineTuning()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
 | ⑤ | `registerB0()` | `POST /api/baselines/` |
-| `/experiments` ⑤ | `loadMulti()`, `multiRows()`, `drawMulti()` (`experiments.html`) | `GET /api/improvements/compare?experiment_ids=...` |
+| `/experiments` ⑥ | `loadMulti()`, `multiRows()`, `drawMulti()` (`experiments.html`) | `GET /api/improvements/compare?experiment_ids=...` |
