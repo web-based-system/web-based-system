@@ -16,13 +16,22 @@
       th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f4; }
       th { color: #677085; font-weight: 600; }
       td.id { font-family: ui-monospace, monospace; font-size: 12px; color: #677085; word-break: break-all; }
-      input.nick { width: 220px; padding: 4px 6px; }
+      input.nick { width: 300px; padding: 4px 6px; }
       button { background: #2f6fde; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
       .ok { color: #1f8a4c; font-size: 12px; margin-left: 6px; }
       .empty { color: #677085; }
       a.go { display: inline-block; background: #1f8a4c; color: #fff; border-radius: 6px; padding: 4px 10px; margin-left: 4px; text-decoration: none; }
       a.go:hover { background: #18703d; }
       a.go.exp { background: #5b6b8c; }
+      .chips { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+      .chip { background: #eef2fb; color: #3a4a6b; border-radius: 10px; padding: 1px 8px; font-size: 11.5px; white-space: nowrap; }
+      .chip.tag { background: #2f6fde; color: #fff; font-weight: 600; }
+      button.more { background: none; color: #2f6fde; padding: 0 4px; font-size: 12px; margin-left: 6px; }
+      tr.detail td { background: #f8f9fc; padding: 8px 14px 12px; }
+      dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 8px; font-size: 12.5px; }
+      dl.kv dt { color: #677085; } dl.kv dd { margin: 0; }
+      .links a { display: inline-block; margin: 2px 8px 2px 0; font-size: 12.5px; color: #2f6fde; cursor: pointer; }
+      tr.flash td { background: #fff7d6; }
       a.go.off { background: #c9ced8; pointer-events: none; }
     </style>
   </head>
@@ -76,20 +85,48 @@
           ? "이 실험을 삭제 실험 화면에서 엽니다" : "이 항목으로 실험 칸을 채운 채 엽니다";
         return `<a class="go" href="/experiments?${q}" title="${tip}">실험하기</a>` + exportLink(i);
       }
+      // 행 옆 작은 칩: summary.tags 중 처음 하나는 강조(모델 태그·데이터셋 등), '—' 가 들어간 칩은 숨김
+      const chips = (i) => ((i.summary && i.summary.tags) || []).filter((t) => t && !String(t).includes("—"))
+        .map((t, n) => `<span class="chip${n === 0 ? " tag" : ""}">${esc(t)}</span>`).join("");
+      function detailRow(i) {
+        const sm = i.summary || { fields: [], links: [] };
+        const kv = sm.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join("");
+        const links = sm.links.length
+          ? `<div class="links">연결된 항목: ${sm.links.map((l) => `<a data-goto="${esc(l.item_id)}">${esc(l.label)}</a>`).join("")}</div>` : "";
+        return `<tr class="detail" id="d-${esc(i.item_id)}" hidden><td colspan="2"><dl class="kv">${kv}</dl>${links}</td></tr>`;
+      }
+      function toggle(id) {
+        const d = document.getElementById("d-" + id);
+        if (!d) return;
+        d.hidden = !d.hidden;
+        const b = document.querySelector(`button.more[data-more="${CSS.escape(id)}"]`);
+        if (b) b.textContent = d.hidden ? "자세히 ▾" : "접기 ▴";
+      }
+      function gotoItem(id) {  // 연결 항목으로 이동해서 펼치고 잠깐 강조
+        const row = document.getElementById("r-" + id);
+        if (!row) return;
+        const d = document.getElementById("d-" + id);
+        if (d && d.hidden) toggle(id);
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        row.classList.add("flash");
+        setTimeout(() => row.classList.remove("flash"), 1800);
+      }
       async function load() {
         const { items } = await (await fetch("/api/library/")).json();
         document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
           const rows = items.filter((i) => i.kind === kind);
           const body = rows.length
-            ? rows.map((i) => `<tr>
+            ? rows.map((i) => `<tr id="r-${esc(i.item_id)}">
                 <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
-                  <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}<span class="ok" id="ok-${esc(i.item_id)}"></span></td>
+                  <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}<button class="more" data-more="${esc(i.item_id)}">자세히 ▾</button>
+                  <span class="ok" id="ok-${esc(i.item_id)}"></span>
+                  <div class="chips">${chips(i)}</div></td>
                 <td class="id">${i.kind === "pair"
                   ? `분할 ${esc(i.split_id)}<br>삭제 ${esc(i.deletion_request_id || "(없음)")}`
-                  : esc(i.ref_id)}</td></tr>`).join("")
+                  : esc(i.ref_id)}</td></tr>${detailRow(i)}`).join("")
             : `<tr><td class="empty" colspan="2">아직 없습니다</td></tr>`;
           return `<section><h2>${title} (${rows.length})</h2><table>
-            <tr><th>이름 (비워 두면 자동으로 붙음)</th><th>ID</th></tr>${body}</table></section>`;
+            <tr><th>이름 (비워 두면 요약으로 자동 이름이 붙음) · 요약</th><th>ID</th></tr>${body}</table></section>`;
         }).join("");
       }
       async function save(id) {
@@ -109,7 +146,13 @@
           go.href = u.pathname + u.search;
         }
       }
-      document.addEventListener("click", (e) => { if (e.target.dataset.save) save(e.target.dataset.save); });
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (t.dataset.save) save(t.dataset.save);
+        else if (t.dataset.more) toggle(t.dataset.more);
+        else if (t.dataset.goto) gotoItem(t.dataset.goto);
+        else if (t.closest("tr[id^='r-']") && !t.closest("input,button,a")) toggle(t.closest("tr").id.slice(2));  // 행을 눌러도 펼침
+      });
       document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
       load();
     </script>

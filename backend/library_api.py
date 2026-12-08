@@ -26,6 +26,8 @@ from flask import render_template, request
 from flask_restx import Resource, fields
 from sqlalchemy.exc import IntegrityError
 
+import library_summary
+
 KINDS = ("pair", "model", "experiment", "unlearning", "method")
 
 
@@ -108,8 +110,14 @@ def register(A):
             except IntegrityError:  # 두 요청이 동시에 같은 항목을 넣으면 먼저 넣은 쪽을 그대로 씁니다
                 db.session.rollback()
 
-    def view(i):
+    def view(i, S=None):
+        """S: library_summary.Summarizer. 요약(summary)과 자동 이름은 부를 때마다 DB 에서 새로 계산합니다."""
+        S = S or library_summary.Summarizer(A)
+        sm = S.summarize(i)
+        if i.auto_name != sm["name"]:  # 저장된 자동 이름도 새 규칙으로 맞춤 (닉네임은 건드리지 않음)
+            i.auto_name = sm["name"]
         return {
+            "summary": sm,
             "item_id": i.item_id, "kind": i.kind, "ref_id": i.ref_id,
             "split_id": i.split_id, "deletion_request_id": i.deletion_request_id,
             "nickname": i.nickname, "display_name": i.nickname or i.auto_name,
@@ -127,6 +135,8 @@ def register(A):
         "nickname": fields.String(description="사용자가 정한 닉네임. 없으면 null"),
         "display_name": fields.String(description="화면에 보일 이름 (닉네임이 없으면 자동 이름)"),
         "detail": fields.String(description="실제 ID 안내"),
+        "summary": fields.Raw(description="항목을 알아보기 위한 요약: {name, short, tags[], fields[{label,value}], links[{label,item_id}]}. "
+                                          "빠진 정보는 '—'"),
         "created_at": fields.DateTime(),
     })
     item_list = api.model("LibraryList", {
@@ -165,8 +175,10 @@ def register(A):
             has_del = {i.split_id for i in rows if i.kind == "pair" and i.deletion_request_id}
             if kind in (None, "pair"):
                 has_del |= {d.split_id for d in A.DeletionRequest.query.all()}
-            items = [view(i) for i in rows
+            S = library_summary.Summarizer(A)
+            items = [view(i, S) for i in rows
                      if not (i.kind == "pair" and not i.deletion_request_id and i.split_id in has_del)]
+            db.session.commit()  # 바뀐 자동 이름 저장
             return {"schema_version": V, "items": items, "total": len(items)}
 
     @ns.route("/<string:item_id>")
@@ -177,7 +189,9 @@ def register(A):
         @ns.marshal_with(item_model)
         def get(self, item_id):
             """항목 하나"""
-            return view(get_or_abort(item_id))
+            out = view(get_or_abort(item_id))
+            db.session.commit()
+            return out
 
         @ns.doc("닉네임 바꾸기")
         @ns.expect(nick_body)

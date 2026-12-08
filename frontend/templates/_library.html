@@ -34,7 +34,9 @@
         items.map((i) => {
           const o = document.createElement("option");
           o.value = i.item_id;
-          o.textContent = i.display_name + (i.nickname ? "" : "") + "  · " + i.ref_id.slice(0, 18);
+          // 이름 · 짧은 요약 · ID 끝자리 (이름이 자동 이름이면 요약과 겹치므로 요약은 생략)
+          const sh = i.summary && i.summary.short;
+          o.textContent = i.display_name + (i.nickname && sh ? "  ·  " + sh : "") + "  · …" + i.ref_id.slice(-6);
           return o.outerHTML;
         }).join("");
     }
