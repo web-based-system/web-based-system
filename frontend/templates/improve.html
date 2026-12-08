@@ -300,6 +300,20 @@
         border-radius: 50%;
         margin-right: 6px;
       }
+      .item-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+      .item-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+        border-radius: 8px; padding: 6px 10px; background: #fafbfd; flex-wrap: wrap; }
+      .item-list li.empty { color: var(--muted); border-style: dashed; background: none; }
+      .item-list .nm { font-weight: 600; }
+      .item-list .sub { color: var(--muted); font-size: 12px; word-break: break-all; }
+      .item-list .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+      .item-list .ctl { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .item-list .ctl select { min-width: 0; padding: 3px 6px; font-size: 12px; }
+      .item-list .ctl .hint { color: var(--muted); font-size: 12px; }
+      .item-list button.rm { padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
+      .item-list button.gap-btn { padding: 4px 12px; background: var(--accent); }
+      .item-list button.gap-btn.on { background: #e9eef8; color: var(--accent); }
+      .item-list button.gap-btn:disabled { background: #e3e7ee; color: #8a93a5; opacity: 1; cursor: not-allowed; }
     </style>
   </head>
   <body>
@@ -458,51 +472,134 @@
         <div class="legend" id="curve-legend"></div>
       </section>
 
-      <!-- 3. B0~B3 비교 -->
+      <!-- 3. 모델끼리 비교 (모델 ID 로 고르기) -->
       <section>
         <h2><span class="step">3</span>모델끼리 비교 (B0 ~ B3)</h2>
+        <p class="note" style="margin-top: 0">
+          비교할 모델을 모델 ID로 하나씩 골라 담으세요. 담은 모델의 정확도·학습 시간·학습 곡선 같은 모델 자체의 지표가
+          바로 나옵니다. Prediction Gap · MIA AUC · 방법별 비용은 삭제 실험 결과에 있으므로, 그 모델로 돌린 실험이
+          있을 때만 모델 옆의 <b>Gap · MIA 보기</b> 버튼이 켜집니다.
+        </p>
         <div class="row">
           <label
-            >실험 ID (쉼표로 여러 개)
-            <input id="cmp-ids" class="wide" type="text" list="recent-exps" placeholder="exp_... , exp_..."
+            >모델 ID
+            <input id="mdl-id" class="wide" type="text" placeholder="model_..."
           /></label>
-          <datalist id="recent-exps"></datalist>
-          <button id="btn-compare">비교 불러오기</button>
+          <label
+            >저장소에서 모델 고르기
+            <select id="mdl-pick"><option value="">📚 저장소에서 모델 고르기</option></select>
+          </label>
+          <button id="btn-mdl-add">모델 추가</button>
         </div>
-        <div class="row" style="margin-top: 10px; gap: 18px">
-          <label
-            >학습 시점
-            <select id="cmp-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label
-            >방법 (B1·B2 행)
-            <select id="cmp-method">
-              <option value="M2" selected>M2 Retain Fine-tuning</option>
-              <option value="M0">M0 Original</option>
-              <option value="M1">M1 Memory Deletion</option>
-              <option value="M3">M3 Rollback + Replay</option>
-            </select>
-          </label>
-          <label
-            >Gap · 비용 기준 집합
-            <select id="cmp-subset">
-              <option value="forget">Forget</option>
-              <option value="retain">Retain</option>
-              <option value="test">Public Test</option>
-            </select>
-          </label>
-          <label
-            >예측 기준
-            <select id="cmp-basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
-            </select>
-          </label>
+        <div id="msg-mdl" class="msg"></div>
+        <ul class="item-list" id="mdl-list"></ul>
+
+        <div id="mdl-body" class="hidden">
+          <h3>모델 지표</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>구분</th>
+                  <th>모델</th>
+                  <th>설정</th>
+                  <th class="num">Seed</th>
+                  <th class="num">에폭 (최고)</th>
+                  <th class="num">학습 시간</th>
+                  <th class="num">Train Acc</th>
+                  <th class="num">Val Acc</th>
+                  <th class="num">Public Test Acc</th>
+                  <th class="num">파라미터</th>
+                </tr>
+              </thead>
+              <tbody id="mdl-table"></tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top: 10px">
+            <button class="ghost" id="btn-mdl-csv">모델 지표 내려받기 (CSV)</button>
+          </div>
+          <p class="note">
+            Train Acc 는 마지막 에폭의 학습 중 정확도입니다. B0 는 등록된 공개 Baseline 결과이며 학습 곡선은 없습니다.
+          </p>
+
+          <h3>모델별 Accuracy</h3>
+          <div class="chart" id="mdl-bars"></div>
+          <div class="legend">
+            <span><i style="background: #9aa5b8"></i>Train Acc</span>
+            <span><i style="background: #2f6fde"></i>Validation Acc</span>
+            <span><i style="background: #1f8a4c"></i>Public Test Acc</span>
+          </div>
+
+          <div class="row" style="margin-top: 14px">
+            <h3 id="mdl-curve-title" style="margin: 0 12px 0 0">Training Curve</h3>
+            <label
+              >곡선 지표
+              <select id="mdl-curve-metric">
+                <option value="accuracy">Accuracy (Train / Validation)</option>
+                <option value="loss">Loss (Train / Validation)</option>
+              </select>
+            </label>
+          </div>
+          <div class="chart" id="mdl-curve"></div>
+          <div class="legend" id="mdl-curve-legend"></div>
+
+          <div class="row" style="margin-top: 14px">
+            <h3 style="margin: 0 12px 0 0">학습 시간 대비 성능</h3>
+            <label
+              >y 축
+              <select id="mdl-sc-y">
+                <option value="test">Public Test Accuracy</option>
+                <option value="val">Validation Accuracy</option>
+              </select>
+            </label>
+          </div>
+          <div class="chart" id="mdl-scatter"></div>
+          <div class="legend" id="mdl-tag-legend"></div>
         </div>
-        <div id="msg-compare" class="msg"></div>
+
+        <!-- 실험이 있는 모델만: Gap · MIA 보기 (실험 결과 비교) -->
+        <div id="exp-panel" class="hidden" style="margin-top: 22px; border-top: 2px solid var(--line); padding-top: 4px">
+          <h3 style="font-size: 14px">Gap · MIA 비교 (삭제 실험 결과)</h3>
+          <p class="note" id="exp-picked"></p>
+          <div class="hidden">
+            <input id="cmp-ids" type="text" list="recent-exps" />
+            <datalist id="recent-exps"></datalist>
+          </div>
+          <div class="row" style="margin-top: 10px; gap: 18px">
+            <label
+              >학습 시점
+              <select id="cmp-history">
+                <option value="early">Early</option>
+                <option value="late">Late</option>
+              </select>
+            </label>
+            <label
+              >방법 (B1·B2 행)
+              <select id="cmp-method">
+                <option value="M2" selected>M2 Retain Fine-tuning</option>
+                <option value="M0">M0 Original</option>
+                <option value="M1">M1 Memory Deletion</option>
+                <option value="M3">M3 Rollback + Replay</option>
+              </select>
+            </label>
+            <label
+              >Gap · 비용 기준 집합
+              <select id="cmp-subset">
+                <option value="forget">Forget</option>
+                <option value="retain">Retain</option>
+                <option value="test">Public Test</option>
+              </select>
+            </label>
+            <label
+              >예측 기준
+              <select id="cmp-basis">
+                <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+                <option value="cnn">CNN 만</option>
+              </select>
+            </label>
+            <button class="ghost" id="btn-compare">다시 불러오기</button>
+          </div>
+          <div id="msg-compare" class="msg"></div>
         <div id="cmp-body" class="hidden">
           <h3>Accuracy · Prediction Gap · MIA AUC</h3>
           <div class="chart" id="cmp-bars"></div>
@@ -559,6 +656,7 @@
           </div>
           <div class="chart" id="scatter"></div>
           <div class="legend" id="tag-legend"></div>
+        </div>
         </div>
       </section>
 
@@ -835,23 +933,18 @@
       }
 
       // Line Chart: 모델마다 색 하나, Train 은 점선 · Validation 은 실선. ★ = 가장 좋았던 에폭
-      function drawCurve() {
-        const metric = $("curve-metric").value;
+      // series = [{id, color, tag, hist, best, seconds}] (2 번 / 3 번 구역이 함께 씁니다)
+      function renderCurveChart(series, metric, els, emptyText) {
         const isAcc = metric === "accuracy";
-        const series = [...shownModels]
-          .map((id) => ({ id, d: modelDetail[id] }))
-          .filter((s) => s.d && s.d.result && s.d.result.history);
-        $("curve-title").textContent = `에폭별 ${isAcc ? "Accuracy" : "Loss"} · 실선 Validation, 점선 Train`;
+        els.title.textContent = `에폭별 ${isAcc ? "Accuracy" : "Loss"} · 실선 Validation, 점선 Train`;
         if (!series.length) {
-          $("curve").innerHTML = `<p class="note">표의 "곡선" 칸을 눌러 볼 모델을 골라 주세요.</p>`;
-          $("curve-legend").innerHTML = "";
+          els.chart.innerHTML = `<p class="note">${emptyText}</p>`;
+          els.legend.innerHTML = "";
           return;
         }
         const W = 900, H = 300, L = 56, R = 20, T = 14, B = 34;
-        const maxEpoch = Math.max(...series.map((s) => s.d.result.history.length), 2);
-        const vals = series.flatMap((s) =>
-          s.d.result.history.flatMap((h) => [h["train_" + metric], h["val_" + metric]]),
-        );
+        const maxEpoch = Math.max(...series.map((s) => s.hist.length), 2);
+        const vals = series.flatMap((s) => s.hist.flatMap((h) => [h["train_" + metric], h["val_" + metric]]));
         let lo = isAcc ? Math.max(0, Math.floor(Math.min(...vals) * 10) / 10) : 0;
         let hi = isAcc ? Math.min(1, Math.ceil(Math.max(...vals) * 10) / 10) : Math.max(...vals) * 1.1;
         if (hi <= lo) {
@@ -868,30 +961,304 @@
             s += `<text x="${x(e)}" y="${H - B + 16}" text-anchor="middle">${e}</text>`;
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">에폭</text>`;
         s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${isAcc ? "Accuracy" : "Loss"}</text>`;
-        for (const { id, d } of series) {
-          const c = lineColor(id);
-          const hist = d.result.history;
+        for (const { id, color: c, hist, best } of series) {
           for (const [k, dash] of [["train_", "5 4"], ["val_", ""]]) {
             const path = hist.map((h, i) => `${i ? "L" : "M"}${x(h.epoch)},${y(h[k + metric])}`).join(" ");
             s += `<path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="${dash}"/>`;
           }
           for (const h of hist)
             s += `<circle cx="${x(h.epoch)}" cy="${y(h["val_" + metric])}" r="3" fill="${c}"><title>${short(id)} · epoch ${h.epoch} · val ${isAcc ? pct(h.val_accuracy) : num(h.val_loss)} · train ${isAcc ? pct(h.train_accuracy) : num(h.train_loss)}${h.seconds != null ? ` · ${h.seconds}초` : ""}</title></circle>`;
-          const best = d.result.best_epoch;
           const bh = hist.find((h) => h.epoch === best);
           if (bh) s += `<text x="${x(best)}" y="${y(bh["val_" + metric]) - 8}" text-anchor="middle" style="fill:${c};font-size:13px">★</text>`;
         }
-        $("curve").innerHTML = s + "</svg>";
-        $("curve-legend").innerHTML =
+        els.chart.innerHTML = s + "</svg>";
+        els.legend.innerHTML =
           series
-            .map(({ id, d }) => {
-              const m = models.find((x) => x.model_id === id) || {};
-              return `<span><i style="background:${lineColor(id)}"></i>${m.model_tag || ""} ${short(id)}${d.result.training_seconds != null ? ` · ${num(d.result.training_seconds, 1)}초` : ""}</span>`;
-            })
+            .map((m) => `<span><i style="background:${m.color}"></i>${m.tag || ""} ${esc(m.label || short(m.id))}${m.seconds != null ? ` · ${num(m.seconds, 1)}초` : ""}</span>`)
             .join("") + `<span>★ 검증 결과가 가장 좋았던 에폭</span>`;
       }
 
-      // ------------------------------------------------------------------ 3. B0~B3 비교
+      function drawCurve() {
+        const series = [...shownModels]
+          .map((id) => ({ id, d: modelDetail[id] }))
+          .filter((s) => s.d && s.d.result && s.d.result.history)
+          .map(({ id, d }) => ({
+            id, color: lineColor(id), hist: d.result.history, best: d.result.best_epoch,
+            seconds: d.result.training_seconds, tag: (models.find((x) => x.model_id === id) || {}).model_tag,
+          }));
+        renderCurveChart(series, $("curve-metric").value,
+          { title: $("curve-title"), chart: $("curve"), legend: $("curve-legend") },
+          `표의 "곡선" 칸을 눌러 볼 모델을 골라 주세요.`);
+      }
+
+      // ------------------------------------------------------------------ 3. 모델 ID 로 고르는 모델 비교
+      // picked = [{id, detail (GET /api/models/{id}), brief (목록의 한 줄), links ({dataset_id, experiments[]}), expId, gap}]
+      const picked = [];
+      let b0All = []; // GET /api/baselines/
+      let modelNames = {}; // model_id → 저장소 별명
+      const briefCache = {}; // split_id → 그 분할의 모델 목록
+
+      const mdlColor = (id) => LINE_COLORS[Math.max(0, picked.findIndex((p) => p.id === id)) % LINE_COLORS.length];
+      const mdlName = (id) => modelNames[id] || short(id);
+
+      async function loadModelNames() {
+        try {
+          const r = await fetch("/api/library/?kind=model");
+          const list = (await r.json()).items || [];
+          modelNames = Object.fromEntries(list.map((i) => [i.ref_id, i.display_name]));
+          $("mdl-pick").innerHTML =
+            `<option value="">📚 저장소에서 모델 고르기 (${list.length})</option>` +
+            list.map((i) => `<option value="${esc(i.ref_id)}">${esc(i.display_name)}  · ${esc(i.ref_id.slice(0, 18))}</option>`).join("");
+        } catch (e) {}
+        renderPicked();
+      }
+
+      async function addModel(id) {
+        id = (id || "").trim();
+        if (!id) throw new Error("모델 ID 를 넣거나 저장소에서 골라 주세요.");
+        if (picked.some((p) => p.id === id)) {
+          setMsg("msg-mdl", "이미 담은 모델입니다.");
+          return;
+        }
+        setMsg("msg-mdl", "불러오는 중…");
+        const detail = await api("GET", `/api/models/${encodeURIComponent(id)}`); // 없으면 404 로 알려 줌
+        if (detail.status !== "succeeded")
+          throw new Error(`${short(id)} 모델은 아직 학습 결과가 없습니다 (상태: ${detail.status}).`);
+        if (!briefCache[detail.split_id])
+          briefCache[detail.split_id] = (await api("GET", `/api/models/?split_id=${encodeURIComponent(detail.split_id)}&limit=500`)).items;
+        const brief = briefCache[detail.split_id].find((m) => m.model_id === id) || {};
+        picked.push({ id, detail, brief, links: null, expId: null, gap: false });
+        await refreshLinks();
+        if (!b0All.length) b0All = await api("GET", "/api/baselines/").catch(() => []);
+        setMsg("msg-mdl", `${mdlName(id)} 모델을 담았습니다.`);
+        renderPickedAll();
+      }
+
+      // 모델마다 그 모델로 돌린 실험이 있는지 (GET /api/model-links/) — 버튼 활성화 기준
+      async function refreshLinks() {
+        const data = await api("GET", `/api/model-links/?model_ids=${encodeURIComponent(picked.map((p) => p.id).join(","))}`);
+        for (const it of data.items) {
+          const p = picked.find((x) => x.id === it.model_id);
+          if (!p) continue;
+          p.links = it;
+          const ready = it.experiments.filter((e) => e.has_results);
+          if (!p.expId || !ready.some((e) => e.experiment_id === p.expId)) p.expId = ready.length ? ready[0].experiment_id : null;
+        }
+      }
+
+      function removeModel(i) {
+        const was = picked[i].gap;
+        picked.splice(i, 1);
+        renderPickedAll();
+        if (was) syncExperimentPanel();
+      }
+
+      function renderPicked() {
+        $("mdl-list").innerHTML = picked.length
+          ? picked
+              .map((p, i) => {
+                const exps = (p.links && p.links.experiments) || [];
+                const ready = exps.filter((e) => e.has_results);
+                let ctl;
+                if (ready.length) {
+                  ctl =
+                    (ready.length > 1
+                      ? `<select data-exp="${i}" title="이 모델로 돌린 실험 중 보려는 것">` +
+                        ready.map((e) => `<option value="${e.experiment_id}"${e.experiment_id === p.expId ? " selected" : ""}>${esc(short(e.experiment_id))} · ${e.scenario || ""} ${e.run_mode === "mock" ? "(mock)" : ""}</option>`).join("") +
+                        `</select>`
+                      : `<span class="hint">실험 ${esc(short(ready[0].experiment_id))}</span>`) +
+                    `<button type="button" class="gap-btn${p.gap ? " on" : ""}" data-gap="${i}">${p.gap ? "Gap · MIA 숨기기" : "Gap · MIA 보기"}</button>`;
+                } else {
+                  const why = exps.length
+                    ? `실험이 있지만 아직 결과가 없습니다 (${exps.map((e) => e.status).join(", ")})`
+                    : "이 모델로 돌린 실험이 없습니다";
+                  ctl = `<span class="hint">${why}</span><button type="button" class="gap-btn" disabled title="${why}">Gap · MIA 보기</button>`;
+                }
+                return (
+                  `<li><span class="sw" style="background:${mdlColor(p.id)}"></span>${tagCell(p.brief.model_tag)}` +
+                  `<span class="nm">${esc(mdlName(p.id))}</span><span class="sub">${esc(p.id)}</span>` +
+                  (p.links && p.links.dataset_id ? `<span class="tag">${esc(p.links.dataset_id)}</span>` : "") +
+                  `<span class="ctl">${ctl}<button type="button" class="rm" data-rm="${i}" title="목록에서 뺍니다">삭제</button></span></li>`
+                );
+              })
+              .join("")
+          : '<li class="empty">아직 담은 모델이 없습니다. 위에서 모델 ID 를 넣거나 저장소에서 골라 [모델 추가]를 눌러 하나씩 담으세요.</li>';
+      }
+
+      // 모델 지표 행: 담은 모델 + (같은 데이터셋의) 등록된 B0
+      function modelRows() {
+        const rows = picked.map((p) => {
+          const r = (p.detail.result || {});
+          const hist = r.history || [];
+          const last = hist[hist.length - 1] || {};
+          const fin = r.final || {};
+          return {
+            tag: p.brief.model_tag, id: p.id, name: mdlName(p.id), color: mdlColor(p.id), config: p.detail.config,
+            seed: (p.detail.config || {}).seed, epochs: r.epochs_run ?? (hist.length || null), best: r.best_epoch,
+            seconds: r.training_seconds, train: last.train_accuracy,
+            val: (fin.validation || {}).accuracy, test: (fin.public_test || {}).accuracy, params: r.num_parameters, hist,
+          };
+        });
+        const sets = new Set(picked.map((p) => p.links && p.links.dataset_id).filter(Boolean));
+        for (const b of b0All) {
+          if (!sets.has(b.dataset_id)) continue;
+          rows.push({
+            tag: "B0", id: b.baseline_id, name: b.name, color: (TAGS.B0 || {}).color, config: null, seed: null,
+            epochs: null, best: null, seconds: b.training_seconds, train: null, val: null,
+            test: ((b.metrics || {}).accuracy || {}).test, params: null, hist: [], isB0: true,
+          });
+        }
+        return rows;
+      }
+
+      function drawPickedTable(rows) {
+        $("mdl-table").innerHTML = rows
+          .map(
+            (r) =>
+              `<tr><td>${tagCell(r.tag)}</td><td title="${esc(r.id)}">${esc(r.name)}${r.isB0 ? "" : ` <span class="tag">${esc(short(r.id))}</span>`}</td>` +
+              `<td style="white-space:normal;max-width:300px">${r.isB0 ? "공개 Baseline (Starting Kit)" : esc(configSummary(r.config))}</td>` +
+              `<td class="num">${r.seed ?? "–"}</td><td class="num">${r.epochs ?? "–"}${r.best ? ` (${r.best})` : ""}</td>` +
+              `<td class="num">${r.seconds == null ? "–" : num(r.seconds, 1) + "초"}</td>` +
+              `<td class="num">${pct(r.train)}</td><td class="num">${pct(r.val)}</td><td class="num">${pct(r.test)}</td>` +
+              `<td class="num">${fmt(r.params)}</td></tr>`,
+          )
+          .join("");
+      }
+
+      // Grouped Bar Chart: 모델마다 Train / Validation / Public Test 정확도
+      function drawPickedBars(rows) {
+        const W = 900, H = 260, L = 46, R = 20, T = 12, B = 46;
+        const y = scale(0, 1, H - B, T);
+        const gw = (W - L - R) / Math.max(rows.length, 1);
+        const bw = Math.min(26, (gw - 18) / 3);
+        const defs = [["train", "#9aa5b8", "Train"], ["val", "#2f6fde", "Validation"], ["test", "#1f8a4c", "Public Test"]];
+        let s = svgOpen(W, H) + yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
+        rows.forEach((r, i) => {
+          const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
+          defs.forEach(([k, c, name], j) => {
+            const v = r[k];
+            if (v == null) return;
+            s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="${c}"><title>${esc(r.name)} · ${name} ${pct(v)}</title></rect>`;
+            s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle">${(v * 100).toFixed(0)}</text>`;
+          });
+          const cx = L + i * gw + gw / 2;
+          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.tag] || {}).color};font-weight:700">${r.tag}</text>`;
+          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${esc(String(r.name).slice(0, 16))}</text>`;
+        });
+        $("mdl-bars").innerHTML = s + "</svg>";
+      }
+
+      function drawPickedCurve(rows) {
+        const series = rows
+          .filter((r) => r.hist.length)
+          .map((r) => ({ id: r.id, color: r.color, hist: r.hist, best: r.best, seconds: r.seconds, tag: r.tag, label: r.name }));
+        renderCurveChart(series, $("mdl-curve-metric").value,
+          { title: $("mdl-curve-title"), chart: $("mdl-curve"), legend: $("mdl-curve-legend") },
+          "학습 곡선이 기록된 모델이 없습니다.");
+      }
+
+      // Scatter Plot: x = 학습 시간(초), y = 정확도
+      function drawPickedScatter(rows) {
+        const yk = $("mdl-sc-y").value;
+        const pts = rows.filter((r) => r.seconds != null && r[yk] != null);
+        const W = 900, H = 280, L = 56, R = 20, T = 14, B = 40;
+        const xhi = Math.max(...pts.map((r) => r.seconds), 1) * 1.1;
+        const ys = pts.map((r) => r[yk]);
+        const ylo = Math.max(0, Math.floor(Math.min(...ys, 1) * 10) / 10 - (ys.length > 1 ? 0 : 0.1));
+        const yhi = Math.min(1, Math.ceil(Math.max(...ys, 0) * 10) / 10) || 1;
+        const hi2 = yhi > ylo ? yhi : ylo + 0.1;
+        const x = scale(0, xhi, L, W - R);
+        const y = scale(ylo, hi2, H - B, T);
+        let s = svgOpen(W, H) + yAxis(niceTicks(ylo, hi2, 4), y, L, W - R, (t) => Math.round(t * 100) + "%");
+        for (const t of niceTicks(0, xhi, 5)) s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${fmt(t)}</text>`;
+        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 시간 (초)</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yk === "test" ? "Public Test" : "Validation"} Accuracy ↑ 좋음</text>`;
+        for (const r of pts) {
+          const c = (TAGS[r.tag] || {}).color || "#888";
+          s += `<circle cx="${x(r.seconds)}" cy="${y(r[yk])}" r="7" fill="${c}" fill-opacity="0.85"><title>${r.tag} ${esc(r.name)} · ${num(r.seconds, 1)}초 · ${pct(r[yk])}</title></circle>`;
+          s += `<text x="${x(r.seconds) + 10}" y="${y(r[yk]) - 8}" style="fill:var(--text)">${r.tag} ${esc(String(r.name).slice(0, 12))}</text>`;
+        }
+        if (!pts.length)
+          s += `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle">그릴 값이 없습니다 (학습 시간이 기록되지 않은 모델입니다)</text>`;
+        $("mdl-scatter").innerHTML = s + "</svg>";
+        $("mdl-tag-legend").innerHTML = Object.values(TAGS).map((v) => `<span><i style="background:${v.color}"></i>${v.name}</span>`).join("");
+      }
+
+      function renderPickedAll() {
+        renderPicked();
+        $("mdl-body").classList.toggle("hidden", !picked.length);
+        if (!picked.length) return;
+        const rows = modelRows();
+        drawPickedTable(rows);
+        drawPickedBars(rows);
+        drawPickedCurve(rows);
+        drawPickedScatter(rows);
+      }
+
+      function downloadModelCsv() {
+        const head = ["구분", "모델 ID", "이름", "설정", "Seed", "에폭", "최고 에폭", "학습 시간(초)", "Train Acc", "Val Acc", "Public Test Acc", "파라미터"];
+        const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [head.map(q).join(",")].concat(
+          modelRows().map((r) =>
+            [r.tag, r.id, r.name, r.isB0 ? "공개 Baseline" : configSummary(r.config), r.seed, r.epochs, r.best, r.seconds, r.train, r.val, r.test, r.params].map(q).join(","),
+          ),
+        );
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+        a.download = "model_metrics.csv";
+        a.click();
+      }
+
+      // 'Gap · MIA 보기' 를 켠 모델들의 실험 → 기존 실험 비교(/api/improvements/compare) 에 넣습니다.
+      async function syncExperimentPanel() {
+        const on = picked.filter((p) => p.gap && p.expId);
+        $("exp-panel").classList.toggle("hidden", !on.length);
+        if (!on.length) {
+          compare = null;
+          $("cmp-ids").value = "";
+          $("cmp-body").classList.add("hidden");
+          return;
+        }
+        $("cmp-ids").value = [...new Set(on.map((p) => p.expId))].join(", ");
+        $("exp-picked").textContent =
+          "보는 중: " + on.map((p) => `${mdlName(p.id)} → 실험 ${short(p.expId)}`).join(" · ") +
+          ". 같은 모델의 다른 실험을 보려면 모델 옆 목록에서 실험을 바꾼 뒤 다시 눌러 주세요.";
+        await run($("btn-compare"), "msg-compare", loadCompare);
+      }
+
+      $("btn-mdl-add").addEventListener("click", (e) => run(e.target, "msg-mdl", async () => {
+        await addModel($("mdl-id").value);
+        $("mdl-id").value = "";
+      }));
+      $("mdl-id").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-mdl-add").click(); });
+      $("mdl-pick").addEventListener("mousedown", loadModelNames);
+      $("mdl-pick").addEventListener("change", () => {
+        const id = $("mdl-pick").value;
+        $("mdl-pick").value = "";
+        if (id) run($("btn-mdl-add"), "msg-mdl", () => addModel(id));
+      });
+      $("mdl-list").addEventListener("click", (e) => {
+        const t = e.target;
+        if (t.dataset.rm != null) removeModel(+t.dataset.rm);
+        else if (t.dataset.gap != null && !t.disabled) {
+          const p = picked[+t.dataset.gap];
+          p.gap = !p.gap;
+          renderPicked();
+          syncExperimentPanel();
+        }
+      });
+      $("mdl-list").addEventListener("change", (e) => {
+        if (e.target.dataset.exp == null) return;
+        const p = picked[+e.target.dataset.exp];
+        p.expId = e.target.value;
+        if (p.gap) syncExperimentPanel();
+      });
+      $("mdl-curve-metric").addEventListener("change", () => picked.length && drawPickedCurve(modelRows()));
+      $("mdl-sc-y").addEventListener("change", () => picked.length && drawPickedScatter(modelRows()));
+      $("btn-mdl-csv").addEventListener("click", downloadModelCsv);
+
+      // ------------------------------------------------------------------ 3-b. 실험 결과 비교 (B0 ~ B3, 모델 옆 버튼으로 켬)
       const cnnOnly = () => $("cmp-basis").value === "cnn";
       const accOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : (r.accuracy || {})[sub]);
       const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : (r.gap || {})[sub]);
@@ -899,7 +1266,7 @@
 
       async function loadCompare() {
         const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.length) throw new Error("비교할 실험을 하나 이상 골라 주세요.");
+        if (!ids.length) throw new Error("실험이 있는 모델의 [Gap · MIA 보기]를 눌러 주세요.");
         setMsg("msg-compare", "불러오는 중…");
         compare = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`);
         ids.forEach((id) => remember("step3-exps", id));
@@ -912,6 +1279,7 @@
             (compare.experiments.some((e) => e.run_mode === "mock") ? " · 빠른 미리보기 결과는 참고용으로만 보세요" : ""),
           notDone.length > 0,
         );
+        $("exp-panel").classList.remove("hidden");
         $("cmp-body").classList.remove("hidden");
         drawCompareAll();
         updateB3Link();
@@ -939,7 +1307,7 @@
             rows.push({
               ...r,
               tag: r.model_tag,
-              label: `${short(e.experiment_id)} · ${e.dataset_id} ${e.scenario || ""}`,
+              label: `${e.base_model ? mdlName(e.base_model.model_id) + " · " : ""}${short(e.experiment_id)} · ${e.dataset_id} ${e.scenario || ""}`,
               sub: isB3 ? `M2 · ${ftSummary(r.config)}` : `${r.method}${e.run_mode === "mock" ? " · 미리보기" : ""}`,
               train_seconds: e.base_model ? e.base_model.training_seconds : null,
               exp: e,
@@ -990,7 +1358,7 @@
           if (a != null)
             s += `<circle cx="${cx + 12}" cy="${y(a)}" r="4.5" fill="#fff" stroke="var(--text)" stroke-width="2"><title>MIA AUC ${num(a)}</title></circle>`;
           s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.tag] || {}).color};font-weight:700">${r.tag}</text>`;
-          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${esc(r.isB0 ? r.label.slice(0, 14) : short((r.exp || {}).experiment_id))}</text>`;
+          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${esc(r.isB0 ? r.label.slice(0, 14) : (r.exp && r.exp.base_model ? mdlName(r.exp.base_model.model_id).slice(0, 14) : short((r.exp || {}).experiment_id)))}</text>`;
         });
         $("cmp-bars").innerHTML = s + "</svg>";
       }
@@ -1089,6 +1457,8 @@
 
       fillForm(PRESETS.B1);
       showRecent();
+      loadModelNames();
+      renderPicked();
       updateB3Link();
       try {
         $("split-id").value = localStorage.getItem("step4-split") || "";

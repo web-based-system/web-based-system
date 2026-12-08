@@ -2296,6 +2296,11 @@ import export_api  # noqa: E402
 
 export_api.register(sys.modules[__name__])
 
+# 모델 → 그 모델로 돌린 실험 연결(읽기 전용, /improve 모델 비교)은 model_links_api.py 에 있습니다.
+import model_links_api  # noqa: E402
+
+model_links_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
