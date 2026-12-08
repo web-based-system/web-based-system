@@ -1,0 +1,47 @@
+{# 모든 화면이 같이 쓰는 상단 메뉴 바. 각 템플릿의 <body> 바로 아래에서 include 합니다.
+   새 화면을 만들면 아래 menu 목록에 한 줄만 추가하면 모든 화면 메뉴에 나타납니다. #}
+{% set menu = [
+  ("/", "데이터 준비"),
+  ("/experiments", "삭제 실험 · 결과 비교"),
+  ("/cases", "이미지별 결과 · 실패 사례"),
+  ("/improve", "모델 개선"),
+  ("/library", "저장소"),
+] %}
+{% set here = request.path.rstrip("/") or "/" %}
+{% set docs_anchor = {"/cases": "#/cases", "/library": "#/library"}.get(here, "") %}
+<style>
+  .topnav {
+    position: sticky; top: 0; z-index: 50;
+    background: #1d2330; box-shadow: 0 1px 4px rgba(0,0,0,.18);
+    font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  }
+  .topnav-inner {
+    max-width: 1100px; margin: 0 auto; padding: 0 24px;
+    display: flex; align-items: stretch; gap: 2px; flex-wrap: wrap;
+  }
+  .topnav .brand {
+    color: #fff; font-weight: 700; font-size: 14px; letter-spacing: -.2px;
+    display: flex; align-items: center; margin-right: 18px; padding: 12px 0;
+    text-decoration: none;
+  }
+  .topnav a.item {
+    display: flex; align-items: center; padding: 0 14px; min-height: 46px;
+    color: #c9d1e0; font-size: 13.5px; text-decoration: none;
+    border-bottom: 3px solid transparent; border-top: 3px solid transparent;
+    transition: background .15s, color .15s;
+  }
+  .topnav a.item:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .topnav a.item.active { color: #fff; font-weight: 600; border-bottom-color: #5b93f5; background: rgba(91,147,245,.14); }
+  .topnav .spacer { flex: 1; }
+  .topnav a.item.docs { color: #9aa6bd; font-size: 12.5px; }
+  .topnav a.item.docs:hover { color: #fff; }
+</style>
+<nav class="topnav" aria-label="주요 메뉴">
+  <div class="topnav-inner">
+    {% for href, label in menu %}
+      <a class="item{% if here == href %} active{% endif %}" href="{{ href }}"{% if here == href %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <span class="spacer"></span>
+    <a class="item docs" href="/api/docs{{ docs_anchor }}" target="_blank">API 문서 ↗</a>
+  </div>
+</nav>
