@@ -41,6 +41,8 @@ from flask import Response, render_template, request
 from flask_restx import Resource, fields
 from sqlalchemy import text
 
+import s2_classes
+
 HOLDOUT_PRED_COLS = {"sample_id", "model_id", "prediction_type", "predicted_label", "probabilities_json"}
 LABEL_COLS = {"label", "labels", "true_label", "answer", "y", "y_true"}
 
@@ -152,7 +154,11 @@ def register(A):
 
         # 3) 삭제 요청
         if req:
-            fr = [r for r in A.read_csv(root / "forget_requests.csv") if r["request_id"] == req.deletion_request_id]
+            if s2_classes.is_extra_id(req.deletion_request_id):  # 클래스 3 이 아닌 S2 는 따로 저장됨
+                fr = [r for r in A.read_csv(s2_classes.csv_path(req.deletion_request_id))
+                      if r["request_id"] == req.deletion_request_id]
+            else:
+                fr = [r for r in A.read_csv(root / "forget_requests.csv") if r["request_id"] == req.deletion_request_id]
             base = f"data/deletion_requests/{req.deletion_request_id}"
             add(f"{base}/forget_requests.csv", _csv(["request_id", "dataset", "seed", "scenario", "sample_id"],
                                                     [[r[k] for k in ("request_id", "dataset", "seed", "scenario",
