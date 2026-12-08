@@ -314,6 +314,7 @@
         <a href="/">← Step 1 데이터 및 삭제 요청</a>
         <a href="/predictions">Step 2 개별 이미지 예측</a>
         <a href="/experiments">Step 3 학습 이력 · 결과 비교</a>
+        <a href="/library">저장소 (닉네임)</a>
         <a href="/api/docs" target="_blank">API 문서</a>
       </nav>
     </header>
@@ -1313,5 +1314,6 @@
       }
       if ($("split-id").value) run($("btn-models"), "msg-models", loadModels);
     </script>
+      {% include "_library.html" %}
   </body>
 </html>

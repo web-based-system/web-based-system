@@ -350,6 +350,7 @@
       <nav>
         <a href="/">← Step 1 데이터 및 삭제 요청</a>
         <a href="/improve">Step 4 모델 개선 실험 →</a>
+        <a href="/library">저장소 (닉네임)</a>
         <a href="/api/docs" target="_blank">API 문서</a>
       </nav>
     </header>
@@ -1707,5 +1708,6 @@
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
     </script>
+      {% include "_library.html" %}
   </body>
 </html>

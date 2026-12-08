@@ -2242,6 +2242,11 @@ import step4_api  # noqa: E402
 
 step4_api.register(sys.modules[__name__])
 
+# 저장소(닉네임 + 선택 목록)는 library_api.py 에 있습니다.
+import library_api  # noqa: E402
+
+library_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 

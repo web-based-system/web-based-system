@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>저장소 (닉네임 관리)</title>
+    <style>
+      body { margin: 0; background: #f6f7f9; color: #1d2330; font: 14px system-ui, "Malgun Gothic", sans-serif; }
+      header, main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+      header h1 { margin: 0; font-size: 20px; }
+      header p { color: #677085; margin: 4px 0 0; }
+      nav a { color: #2f6fde; margin-right: 12px; font-size: 13px; }
+      section { background: #fff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+      h2 { margin: 0 0 10px; font-size: 16px; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f4; }
+      th { color: #677085; font-weight: 600; }
+      td.id { font-family: ui-monospace, monospace; font-size: 12px; color: #677085; word-break: break-all; }
+      input.nick { width: 220px; padding: 4px 6px; }
+      button { background: #2f6fde; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      .ok { color: #1f8a4c; font-size: 12px; margin-left: 6px; }
+      .empty { color: #677085; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>저장소</h1>
+      <p>
+        만든 분할+삭제 요청, 모델, 실험이 자동으로 모입니다. 실제 ID 와 상관없이 닉네임을 붙이면
+        다른 화면의 ID 칸 아래 "저장소에서 고르기" 목록에 그 이름으로 나옵니다.
+      </p>
+      <nav>
+        <a href="/">Step 1</a><a href="/experiments">실험</a><a href="/improve">모델 개선</a>
+        <a href="/api/docs#/library" target="_blank">API 문서</a>
+      </nav>
+    </header>
+    <main id="main"></main>
+    <script>
+      const SECTIONS = [
+        ["pair", "분할 + 삭제 요청 (한 쌍)"],
+        ["model", "모델"],
+        ["experiment", "실험"],
+        ["unlearning", "Unlearning 재실행 (M1~M3)"],
+      ];
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      async function load() {
+        const { items } = await (await fetch("/api/library/")).json();
+        document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
+          const rows = items.filter((i) => i.kind === kind);
+          const body = rows.length
+            ? rows.map((i) => `<tr>
+                <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
+                  <button data-save="${esc(i.item_id)}">저장</button><span class="ok" id="ok-${esc(i.item_id)}"></span></td>
+                <td class="id">${i.kind === "pair"
+                  ? `분할 ${esc(i.split_id)}<br>삭제 ${esc(i.deletion_request_id || "(없음)")}`
+                  : esc(i.ref_id)}</td></tr>`).join("")
+            : `<tr><td class="empty" colspan="2">아직 없습니다</td></tr>`;
+          return `<section><h2>${title} (${rows.length})</h2><table>
+            <tr><th>닉네임 (비우면 자동 이름)</th><th>실제 ID</th></tr>${body}</table></section>`;
+        }).join("");
+      }
+      async function save(id) {
+        const input = document.querySelector(`input.nick[data-id="${CSS.escape(id)}"]`);
+        const r = await fetch("/api/library/" + encodeURIComponent(id), {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nickname: input.value }),
+        });
+        const ok = document.getElementById("ok-" + id);
+        ok.textContent = r.ok ? "저장됨" : "실패: " + ((await r.json()).message || r.status);
+        ok.style.color = r.ok ? "" : "#c62f2f";
+      }
+      document.addEventListener("click", (e) => { if (e.target.dataset.save) save(e.target.dataset.save); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
+      load();
+    </script>
+  </body>
+</html>
