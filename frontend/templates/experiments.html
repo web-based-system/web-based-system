@@ -243,6 +243,11 @@
       }
 
       /* 그래프 (SVG) */
+      .tabs { display: inline-flex; border: 1px solid var(--border, #d0d7e2); border-radius: 6px; overflow: hidden; }
+      .tabs button { border: 0; border-radius: 0; background: #fff; color: var(--text); padding: 5px 11px; font-size: 12px; cursor: pointer; }
+      .tabs button + button { border-left: 1px solid var(--border, #d0d7e2); }
+      .tabs button.on { background: #2f5fd0; color: #fff; }
+      .tabs.sub button { padding: 3px 9px; font-size: 11px; }
       .chart {
         width: 100%;
         overflow-x: auto;
@@ -429,7 +434,7 @@
             </div>
             <div class="row" id="run-checks" style="gap: 14px"></div>
           </div>
-          <label
+          <label style="display: none"
             >지표
             <select id="hist-metric">
               <option value="loss">학습 Loss</option>
@@ -463,7 +468,23 @@
         </div>
 
         <!-- Line Chart: Step별 Loss·Accuracy·Prediction Gap -->
-        <h3 id="line-title">Step 별 지표</h3>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px">
+          <h3 id="line-title" style="margin-bottom: 0">Step 별 지표</h3>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+            <div class="tabs" id="line-tabs" role="tablist">
+              <button type="button" data-tab="gap">Prediction Gap</button>
+              <button type="button" data-tab="loss">Loss</button>
+              <button type="button" data-tab="forget_acc">Forget Acc</button>
+              <button type="button" data-tab="retain_acc">Retain Acc</button>
+              <button type="button" data-tab="test_acc">Test Acc</button>
+            </div>
+            <div class="tabs sub" id="line-sub" role="tablist">
+              <button type="button" data-ver="forget">Forget</button>
+              <button type="button" data-ver="retain">Retain</button>
+              <button type="button" data-ver="test">Test</button>
+            </div>
+          </div>
+        </div>
         <div class="chart" id="line"></div>
         <div class="legend" id="line-legend"></div>
 
@@ -830,7 +851,7 @@
 
       // 예측 기준: 결합 예측(기본) 또는 CNN 만. 백엔드는 CNN 값을 cnn 아래에 따로 줍니다.
       const cnnOnly = () => document.querySelector(".basis").value === "cnn";
-      const pv = (p, key) => (cnnOnly() ? (p.cnn || {})[key] : p[key]);
+      const pv = (p, key) => (cnnOnly() && key !== "loss" ? (p.cnn || {})[key] : p[key]);
       const accOf = (r, sub) =>
         cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : r.accuracy[sub];
       const gapOf = (r, sub) =>
@@ -1081,7 +1102,20 @@
       }
 
       // Line Chart: 고른 지표를 학습마다 선으로 그립니다. 체크포인트는 세로 점선.
+      function syncLineTabs() {
+        const m = $("hist-metric").value;
+        const tab = m.startsWith("gap") ? "gap" : m;
+        document.querySelectorAll("#line-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+        $("line-sub").style.visibility = tab === "gap" ? "visible" : "hidden";
+        const ver = m.startsWith("gap") ? m.slice(4) : "";
+        document.querySelectorAll("#line-sub button").forEach((b) => b.classList.toggle("on", b.dataset.ver === ver));
+      }
+      function setLineMetric(m) {
+        $("hist-metric").value = m;
+        drawLine();
+      }
       function drawLine() {
+        syncLineTabs();
         const metric = $("hist-metric").value;
         const isAcc = metric.endsWith("_acc");
         $("line-title").textContent =
@@ -1566,6 +1600,17 @@
         run(e.target, "msg-exp", () => loadExperiment($("exp-id").value)),
       );
       $("hist-metric").addEventListener("change", drawLine);
+      document.querySelectorAll("#line-tabs button").forEach((b) =>
+        b.addEventListener("click", () => {
+          const t = b.dataset.tab;
+          if (t !== "gap") return setLineMetric(t);
+          const cur = $("hist-metric").value;
+          setLineMetric(cur.startsWith("gap") ? cur : "gap_forget");
+        }),
+      );
+      document.querySelectorAll("#line-sub button").forEach((b) =>
+        b.addEventListener("click", () => setLineMetric("gap_" + b.dataset.ver)),
+      );
       $("step-range").addEventListener("input", (e) =>
         selectStep(nearestStep(+e.target.value)),
       );
