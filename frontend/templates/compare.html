@@ -880,19 +880,28 @@
         }
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
         s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${LINE_NAMES[metric]}</text>`;
-        for (const q of series) {
+        // 겹치는 선도 보이도록: 먼저 그린 선일수록 굵게(아래), 나중 선일수록 가늘게(위)
+        const sig = (q) => q.run.points.filter((p) => pv(p, metric) != null).map((p) => p.step + ":" + pv(p, metric)).join("|");
+        const groups = new Map();
+        series.forEach((q) => { const k = sig(q); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
+        const overlaps = [...groups.values()].filter((g) => g.length > 1);
+        const n = series.length;
+        for (const [qi, q] of series.entries()) {
+          const sw = n > 1 ? 2 + (n - 1 - qi) * 3 : 2, mr = n > 1 ? 3.5 + (n - 1 - qi) * 2 : 3.5;
           const pts = q.run.points.filter((p) => pv(p, metric) != null);
           const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.step)},${y(pv(p, metric))}`).join(" ");
-          s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="2" stroke-dasharray="${q.dash}"><title>${esc(q.label)}</title></path>`;
+          s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${sw}" stroke-opacity="${n > 1 ? 0.85 : 1}" stroke-linecap="round" stroke-dasharray="${q.dash}"><title>${esc(q.label)}</title></path>`;
           const ck = new Set((q.run.checkpoints || []).map((c) => c.step));
           for (const p of pts.filter((p) => ck.has(p.step)))
-            s += `<circle cx="${x(p.step)}" cy="${y(pv(p, metric))}" r="3.5" fill="${q.color}"><title>${esc(q.label)} · Step ${p.step} · ${isAcc ? pct(pv(p, metric)) : num(pv(p, metric))}</title></circle>`;
+            s += `<circle cx="${x(p.step)}" cy="${y(pv(p, metric))}" r="${mr}" fill="${q.color}" stroke="#fff" stroke-width="1"><title>${esc(q.label)} · Step ${p.step} · ${isAcc ? pct(pv(p, metric)) : num(pv(p, metric))}</title></circle>`;
         }
         $("line").innerHTML = s + "</svg>";
         $("line-legend").innerHTML =
           series.map((q) => `<span style="color:${q.color}">${q.dash ? '<i class="dash"></i>' : '<i style="background:' + q.color + '"></i>'}<span style="color:var(--muted)">${esc(q.label)} (${q.methods.join("·")})</span></span>`).join("") +
           (noHist.length ? `<span>학습 기록 없음: ${noHist.map((q) => esc(q.label)).join(", ")}</span>` : "") +
-          `<span>점 = Checkpoint · 실선 Early · 점선 Late</span>`;
+          `<span>점 = Checkpoint · 실선 Early · 점선 Late</span>` +
+          (n > 1 ? `<span>선이 겹쳐 보이면 값이 같은 것입니다 (굵은 선 위에 가는 선이 겹쳐 그려짐)</span>` : "") +
+          overlaps.map((g) => `<span style="color:#b45309">값이 완전히 같음: ${g.map((q) => esc(q.label)).join(" = ")}</span>`).join("");
       }
 
       // ------------------------------------------------------------------ CSV
