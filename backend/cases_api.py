@@ -37,7 +37,7 @@ KEEP_MARGIN = 0.15  # 남길 데이터: 정답 확률이 이만큼 이하로 변
 TREND_EPS = 0.02
 
 SUBSETS = history.SUBSETS  # forget / retain / test
-METHODS = ("M0", "M1", "M2", "M3")
+METHODS = ("M0", "M1", "M2", "M3", "M4")  # M4 는 Unlearning 방법 ID 로 한 실험에만 있습니다
 VERDICTS = {
     "forget": ("forgotten", "partial", "remembered"),
     "retain": ("kept", "fixed", "shaken", "broken"),
@@ -112,7 +112,7 @@ def register(A):
     def method_probs(pred, hist, method, subset):
         """한 방법의 결합 예측 확률 (GET /api/experiments/{id}/samples 와 같은 계산)."""
         knn_orig, knn_del = pred[f"knn_orig_{subset}"], pred[f"knn_del_{subset}"]
-        if method in ("M2", "M3"):
+        if method in ("M2", "M3", "M4"):
             cnn_p = pred[f"cnn_{hist}_{method}_{subset}"]
         else:
             cnn_p = pred[f"cnn_{hist}_step{final:03d}_{subset}"]
@@ -236,7 +236,7 @@ def register(A):
     @ns.route("/<string:experiment_id>")
     @ns.param("experiment_id", "실험 ID (exp_...)")
     @ns.param("history", "early / late (기본 early)", _in="query")
-    @ns.param("method", "M0 / M1 / M2 / M3 (기본 M2)", _in="query")
+    @ns.param("method", "M0 / M1 / M2 / M3 / M4 (기본 M2. M4 는 Unlearning 방법 ID 로 실험한 경우)", _in="query")
     @ns.param("subset", "forget(지울) / retain(남길) / test(처음 보는) (기본 forget)", _in="query")
     @ns.param("criterion", "우선순위 기준: " + " / ".join(CRITERIA), _in="query")
     @ns.param("order", "desc / asc (기본은 기준마다 다름)", _in="query")
@@ -258,7 +258,7 @@ def register(A):
             hist, method, subset = a.get("history", "early"), a.get("method", "M2"), a.get("subset", "forget")
             criterion = a.get("criterion", "gap_after")
             if hist not in ("early", "late") or method not in METHODS or subset not in SUBSETS:
-                ns.abort(400, "history 는 early/late, method 는 M0~M3, subset 은 forget/retain/test 입니다")
+                ns.abort(400, "history 는 early/late, method 는 M0~M4, subset 은 forget/retain/test 입니다")
             if criterion not in CRITERIA:
                 ns.abort(400, f"criterion 은 {', '.join(CRITERIA)} 중 하나입니다")
             order = a.get("order") or CRITERIA[criterion][1]
@@ -277,6 +277,8 @@ def register(A):
             except ValueError:
                 ns.abort(400, "label, limit, offset 은 정수여야 합니다")
 
+            if method == "M4" and f"cnn_{hist}_M4_{subset}" not in np.load(A.experiment_dir(experiment_id) / "predictions.npz").files:
+                ns.abort(400, "이 실험에는 M4 결과가 없습니다 (Unlearning 방법 ID 를 넣고 실험해야 합니다)")
             rows = analyze(experiment_id, hist, method, subset)
             n = len(rows)
             summary = {
@@ -339,6 +341,8 @@ def register(A):
             before = method_probs(pred, hist, "M0", subset)[i]
             methods = {}
             for m in METHODS:
+                if m == "M4" and f"cnn_{hist}_M4_{subset}" not in pred.files:
+                    continue
                 p = method_probs(pred, hist, m, subset)[i]
                 gap = float(history.prediction_gap(p[None], ref[None])[0])
                 v = verdict_of(subset, y, before, p, ref, gap)

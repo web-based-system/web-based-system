@@ -120,6 +120,7 @@
               <option value="M1">M1 Memory Deletion</option>
               <option value="M2" selected>M2 Retain Fine-tuning</option>
               <option value="M3">M3 Rollback + Replay</option>
+              <option value="M4" id="opt-m4" hidden disabled>M4 History-aware Fine-tuning</option>
               <option value="M0">M0 Original</option>
             </select>
           </label>
@@ -244,7 +245,7 @@
         shaken: { color: "#d98a00", text: "흔들림", tip: "예측 확률이 크게 바뀜" },
         broken: { color: "#c62f2f", text: "망가짐", tip: "삭제 전 맞혔는데 삭제 후 틀림" },
       };
-      const METHOD_NAME = { M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning", M3: "M3 Rollback + Replay" };
+      const METHOD_NAME = { M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning", M3: "M3 Rollback + Replay", M4: "M4 History-aware Fine-tuning" };
       const CRIT_NAME = {
         gap_after: "Reference 와 가장 다른 순 (Gap 후)",
         gap_change: "Gap 변화 (후 − 전)",
@@ -277,9 +278,15 @@
       async function loadAll() {
         st.exp = $("exp-id").value.trim();
         st.hist = $("hist").value;
-        st.method = $("method").value;
         if (!st.exp) return setMsg("실험 ID 를 넣거나 저장소에서 골라 주세요.", true);
         setMsg("불러오는 중…");
+        try { // M4 는 Unlearning 방법 ID 로 실험한 경우에만 고를 수 있습니다
+          const e = await getJSON(`/api/experiments/${encodeURIComponent(st.exp)}`);
+          const has = !!(e.config && e.config.unlearning_method_id);
+          $("opt-m4").hidden = $("opt-m4").disabled = !has;
+          if (!has && $("method").value === "M4") $("method").value = "M2";
+        } catch (e) {}
+        st.method = $("method").value;
         history.replaceState(null, "", `/cases?exp=${encodeURIComponent(st.exp)}&history=${st.hist}&method=${st.method}`);
         try {
           // 세 집합 요약을 먼저 받아 탭에 보여 줍니다
@@ -491,7 +498,7 @@
 
       function methodTable(d) {
         return `<table><tr><th>방법</th><th>예측</th><th>정답 확률</th><th>Gap</th><th>삭제 전과 차이</th><th>판정</th></tr>
-          ${["M0", "M1", "M2", "M3"].map((k) => { const m = d.methods[k];
+          ${["M0", "M1", "M2", "M3", "M4"].filter((k) => d.methods[k]).map((k) => { const m = d.methods[k];
             return `<tr style="${k === st.method ? "background:#f3f7ff;font-weight:600" : ""}"><td>${METHOD_NAME[k]}</td>
             <td style="color:${m.pred === d.label ? "var(--ok)" : "var(--bad)"}">${esc(d.class_names[m.pred])}</td><td class="num">${pct(m.p_true)}</td>
             <td class="num">${f2(m.gap)}</td><td class="num">${f2(m.change)}</td><td>${tag(m.verdict)}</td></tr>`; }).join("")}

@@ -1384,6 +1384,10 @@ class ExperimentList(Resource):
         run_mode = api.payload.get("run_mode", "mock")
         config = {**history.DEFAULT_CONFIG, **(api.payload.get("config") or {})}
         config.setdefault("seed", split.seed)
+        try:  # Unlearning 방법(M4) ID 가 있으면 그 설정을 실험에 복사 (m4_api.py)
+            m4_api.prepare_config(config)
+        except ValueError as err:
+            ns_experiments.abort(400, str(err))
         model_id = api.payload.get("model_id") or start_base_for_experiment(split, req, run_mode)
         check_base_model(ns_experiments, model_id, req)
         config["model_id"] = model_id
@@ -1468,7 +1472,7 @@ unlearning_input = api.model(
                                        example="exp_3f2a..."),
         "history": fields.String(enum=["early", "late"], description="experiment_id 와 함께: 어느 학습 이력에 적용",
                                  example="early"),
-        "method": fields.String(required=True, enum=["M1", "M2", "M3"], description="model_id 는 M1 만", example="M1"),
+        "method": fields.String(required=True, enum=["M1", "M2", "M3", "M4"], description="model_id 는 M1 만. M4 는 config.unlearning_method_id 필요", example="M1"),
         "config": fields.Raw(description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr). Step 4 M2 개선: "
                                          "ft_layers(all/last/classifier), ft_retain(random/class_balanced/"
                                          "episode_classes), ft_early_stopping{check_every, patience}",
@@ -1863,6 +1867,8 @@ def run_method(ctx, exp_out, hist, method, config, final_probs):
         saved.update({f"ref_ft_{s}": ref_probs[s] for s in history.SUBSETS})
         extra["gap_vs_reference_ft"] = evaluate_state(ctx, probs, "del", ref_probs)["gap"]
         cost = {**c, "checkpoint_bytes": 0}
+    elif method == "M4":  # Unlearning 개선: 노출 시점별 Retain Fine-tuning (m4.py)
+        return m4_api.run_m4_method(ctx, exp_out, hist, config, final_probs)
     else:  # M3 Rollback + Replay
         model, c = history.rollback_replay(hist, ckpt_dir, ctx["base_path"], batches, ctx["store"], config, seed)
         probs = cnn_probs(model, ctx)
@@ -1938,12 +1944,13 @@ def experiment_work(experiment_id, v):
         # 3) Unlearning M0~M3 (Early, Late 각각)
         final = {cond: step_probs[cond][FINAL_STEP] for cond in history.SCHEDULES}
         rows, saved = [], {}
+        methods = ("M1", "M2", "M3") + (("M4",) if config.get("m4") else ())  # M4 는 Unlearning 방법 ID 가 있을 때만
         for j, hist in enumerate(("early", "late")):
             ref_p = final[history.REFERENCE_OF[hist]]
             m0 = evaluate_state(ctx, final[hist], "orig", ref_p)
             rows.append(make_row(ctx, hist, "M0", m0, m0["gap"], run_info[hist]["cost"]))
-            for k, method in enumerate(("M1", "M2", "M3")):
-                report("unlearning", 0.7 + 0.28 * (j * 3 + k) / 6, f"{hist} · {method}")
+            for k, method in enumerate(methods):
+                report("unlearning", 0.7 + 0.28 * (j * len(methods) + k) / (2 * len(methods)), f"{hist} · {method}")
                 probs, cost, rb, extra, more = run_method(ctx, out, hist, method, config, final)
                 state = evaluate_state(ctx, probs, "del", ref_p)
                 rows.append(make_row(ctx, hist, method, state, m0["gap"], cost, rb, extra=extra))
@@ -2040,6 +2047,8 @@ def start_experiment_unlearning(payload):
     config = {**e.config, **(payload.get("config") or {})}
     try:  # Step 4: Fine-tuning 개선 설정 확인
         improve.check_unlearning_config(config)
+        if payload["method"] == "M4":  # Unlearning 개선: 방법 ID 의 설정을 복사
+            m4_api.prepare_config(config, require=True)
     except ValueError as err:
         ns_unlearning.abort(400, str(err))
     run = ExperimentRun(run_id=new_id("unl"), job_id=new_id("job"), experiment_id=e.experiment_id,
@@ -2179,7 +2188,7 @@ SAMPLE_SORTS = ("gap_change", "-gap_change", "gap_after", "-gap_after", "gap_bef
 @ns_experiments.route("/<string:experiment_id>/samples")
 @ns_experiments.param("experiment_id", "실험 ID (exp_...)")
 @ns_experiments.param("history", "early / late (기본 early)", _in="query")
-@ns_experiments.param("method", "M0 / M1 / M2 / M3 (기본 M0)", _in="query")
+@ns_experiments.param("method", "M0 / M1 / M2 / M3 / M4 (기본 M0. M4 는 Unlearning 방법 ID 로 실험한 경우)", _in="query")
 @ns_experiments.param("run_id", "POST /api/unlearning 로 다시 실행한 결과 (unl_...). 주면 history·method 는 그 실행의 값",
                       _in="query")
 @ns_experiments.param("subset", "forget / retain / test (기본 forget)", _in="query")
@@ -2211,8 +2220,8 @@ class ExperimentSamples(Resource):
             if run is None or run.experiment_id != experiment_id or job_status(run.job_id) != "succeeded":
                 ns_experiments.abort(400, f"{run_id} 는 이 실험에서 끝난 실행이 아닙니다")
             hist, method = run.history, run.method
-        if hist not in ("early", "late") or method not in ("M0", "M1", "M2", "M3"):
-            ns_experiments.abort(400, "history 는 early/late, method 는 M0~M3 입니다")
+        if hist not in ("early", "late") or method not in ("M0", "M1", "M2", "M3", "M4"):
+            ns_experiments.abort(400, "history 는 early/late, method 는 M0~M4 입니다")
         if subset not in history.SUBSETS or sort not in SAMPLE_SORTS:
             ns_experiments.abort(400, f"subset 은 {history.SUBSETS}, sort 는 {SAMPLE_SORTS} 중 하나입니다")
 
@@ -2223,7 +2232,7 @@ class ExperimentSamples(Resource):
         ref = memory_bank.combine(pred[f"cnn_{history.REFERENCE_OF[hist]}_step{FINAL_STEP:03d}_{subset}"], knn_del)
         if run is not None and method != "M1":
             cnn_after = np.load(ARTIFACTS_DIR / "unlearning" / run.run_id / "predictions.npz")[f"cnn_{subset}"]
-        elif method in ("M2", "M3"):
+        elif method in ("M2", "M3", "M4"):
             cnn_after = pred[f"cnn_{hist}_{method}_{subset}"]
         else:
             cnn_after = pred[f"cnn_{hist}_step{FINAL_STEP:03d}_{subset}"]
@@ -2261,6 +2270,11 @@ class ExperimentSamples(Resource):
 import step4_api  # noqa: E402
 
 step4_api.register(sys.modules[__name__])
+
+# Unlearning 개선(M4 방법 만들기, /unlearning-improve)은 m4_api.py (+ m4.py) 에 있습니다.
+import m4_api  # noqa: E402
+
+m4_api.register(sys.modules[__name__])
 
 # 저장소(닉네임 + 선택 목록)는 library_api.py 에 있습니다.
 import library_api  # noqa: E402

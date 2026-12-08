@@ -19,13 +19,14 @@ kind
   pair        분할 ID + 삭제 요청 ID 한 쌍 (항상 같이 쓰므로 닉네임 하나). 삭제 요청이 아직 없는 분할은 deletion_request_id 가 null
   model       학습한 모델 (model_id)
   experiment  실험 (experiment_id)
-  unlearning  실험 결과에 M1~M3 를 다시 실행한 것 (run_id)
+  unlearning  실험 결과에 M1~M4 를 다시 실행한 것 (run_id)
+  method      Unlearning 개선에서 만든 M4 방법 (unlearning_method_id, m4_api.py)
 """
 from flask import render_template, request
 from flask_restx import Resource, fields
 from sqlalchemy.exc import IntegrityError
 
-KINDS = ("pair", "model", "experiment", "unlearning")
+KINDS = ("pair", "model", "experiment", "unlearning", "method")
 
 
 def register(A):
@@ -64,14 +65,14 @@ def register(A):
         new = []
         split_nick = {n.split_id: n.nickname for n in SplitNick.query.all()}
 
-        def add(kind, ref, name, split_id=None, del_id=None, detail=None, created=None):
+        def add(kind, ref, name, split_id=None, del_id=None, detail=None, created=None, nickname=None):
             iid = f"{kind}:{ref}"
             if iid in have:
                 return
             have.add(iid)
             new.append(Item(item_id=iid, kind=kind, ref_id=ref, split_id=split_id,
                             deletion_request_id=del_id, auto_name=name, detail=detail,
-                            nickname=split_nick.get(split_id) if kind == "pair" else None,
+                            nickname=split_nick.get(split_id) if kind == "pair" else nickname,
                             created_at=created or A.utc_now()))
 
         splits = {s.split_id: s for s in A.Split.query.all()}
@@ -97,6 +98,9 @@ def register(A):
         for r in A.ExperimentRun.query.all():
             add("unlearning", r.run_id, f"{r.method} 재실행({r.history}) · {stamp(r.created_at)}",
                 None, None, f"{r.run_id} ← {r.experiment_id}", r.created_at)
+        for um in (A.m4_api.UnlearningMethod.query.all() if getattr(A, "m4_api", None) else []):
+            add("method", um.method_id, f"Unlearning 방법({um.preset}) · {stamp(um.created_at)}",
+                detail=f"{um.method_id} ({um.preset})", created=um.created_at, nickname=um.name)
         if new:
             db.session.add_all(new)
             try:
@@ -116,7 +120,7 @@ def register(A):
 
     item_model = api.model("LibraryItem", {
         "item_id": fields.String(example="model:model_3f2a..."),
-        "kind": fields.String(description="pair / model / experiment / unlearning", example="model"),
+        "kind": fields.String(description="pair / model / experiment / unlearning / method", example="model"),
         "ref_id": fields.String(description="실제 ID (pair 는 삭제 요청 ID, 삭제 요청이 없으면 분할 ID)"),
         "split_id": fields.String(description="pair 이면 분할 ID (모델·실험에도 채워짐)"),
         "deletion_request_id": fields.String(description="pair 이면 삭제 요청 ID. 없으면 null"),
@@ -142,7 +146,7 @@ def register(A):
         return i
 
     @ns.route("/")
-    @ns.param("kind", "pair / model / experiment / unlearning", _in="query")
+    @ns.param("kind", "pair / model / experiment / unlearning / method", _in="query")
     class LibraryList(Resource):
         @ns.doc("저장소 목록")
         @ns.response(400, "kind 값이 잘못됨")

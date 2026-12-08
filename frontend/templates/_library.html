@@ -6,12 +6,12 @@
 </style>
 <script>
   (function () {
-    const KIND_TEXT = { pair: "분할+삭제", model: "모델", experiment: "실험" };
+    const KIND_TEXT = { pair: "분할+삭제", model: "모델", experiment: "실험", method: "Unlearning 방법" };
     // [입력칸 id, kind, 여러 개 입력칸(쉼표로 추가)?]
     const TARGETS = [
       ["split-id", "pair", false], ["del-id", "pair", false], ["train-del-id", "pair", false],
-      ["model-id", "model", false],
-      ["exp-id", "experiment", false], ["ft-exp", "experiment", false],
+      ["model-id", "model", false], ["um-id", "method", false], ["um-pick", "method", false],
+      ["exp-id", "experiment", false], ["ft-exp", "experiment", false], ["um-exp", "experiment", false],
       ["multi-ids", "experiment", true], ["cmp-ids", "experiment", true],
     ];
     const byId = (id) => document.getElementById(id);

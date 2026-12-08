@@ -29,6 +29,7 @@
         --m1: #f08c00;
         --m2: #2f6fde;
         --m3: #1f8a4c;
+        --m4: #8e44ad;
       }
       * {
         box-sizing: border-box;
@@ -358,7 +359,7 @@
       <h1>삭제 실험</h1>
       <p>
         삭제 요청을 넣고 실험을 실행하면, 모델이 학습하면서 어떻게 변했는지 보고
-        여러 삭제 방법(M0~M3) 중 무엇이 데이터를 가장 깔끔하게 잊었는지 비교할 수 있습니다.
+        여러 삭제 방법(M0~M3, Unlearning 방법 ID 를 넣으면 M4 까지) 중 무엇이 데이터를 가장 깔끔하게 잊었는지 비교할 수 있습니다.
         여러 실험을 한꺼번에 나란히 비교하려면 <a href="/compare">결과 비교</a> 화면을 이용하세요.
       </p>
     </header>
@@ -388,6 +389,13 @@
               id="model-id"
               type="text"
               placeholder="비워 두면 처음부터 새로 학습"
+          /></label>
+          <label
+            >Unlearning 방법 ID (선택)
+            <input
+              id="um-id"
+              type="text"
+              placeholder="비워 두면 M3 까지만 · 예: um_3f2a..."
           /></label>
           <label
             >시드
@@ -427,6 +435,8 @@
           학습 초반에 본 모델(Early)과 후반에 본 모델(Late), 그리고 비교 기준으로
           지울 데이터를 아예 보지 않은 모델 두 개입니다. 그다음 Early · Late 모델에
           세 가지 삭제 방법(M1 · M2 · M3)을 각각 적용해 결과를 모읍니다.
+          "Unlearning 방법 ID"를 넣으면 <a href="/unlearning-improve">Unlearning 개선</a>에서 만든 M4 를 한 가지 더 적용해
+          M0 ~ M4 를 함께 비교합니다 (비워 두면 M3 까지만).
           "시작 모델"을 비워 두면 출발점이 될 모델부터 새로 학습하고, 이미 학습해 둔 모델을
           고르면 그 모델에서 바로 시작합니다.
         </p>
@@ -656,6 +666,7 @@
               <option value="M1">M1</option>
               <option value="M2" selected>M2</option>
               <option value="M3">M3</option>
+              <option value="M4" id="s-method-m4" hidden disabled>M4</option>
             </select>
           </label>
           <label
@@ -722,6 +733,7 @@
         M1: { name: "M1 Memory Deletion", color: "var(--m1)" },
         M2: { name: "M2 Retain Fine-tuning", color: "var(--m2)" },
         M3: { name: "M3 Rollback + Replay", color: "var(--m3)" },
+        M4: { name: "M4 History-aware Fine-tuning", color: "var(--m4)" },
       };
       const SUBSET_NAMES = {
         forget: "Forget",
@@ -866,6 +878,8 @@
         };
         const modelId = $("model-id").value.trim();
         if (modelId) body.model_id = modelId;
+        const umId = $("um-id").value.trim();
+        if (umId) body.config.unlearning_method_id = umId; // 있으면 M0~M4, 없으면 M0~M3
         if (!body.split_id || !body.deletion_request_id)
           throw new Error("분할과 삭제 요청을 먼저 골라 주세요.");
         setMsg("msg-exp", "실험을 시작하는 중…");
@@ -912,6 +926,7 @@
         $("cases-link").href = `/cases?exp=${encodeURIComponent(id)}`;
         experiment = data;
         $("exp-id").value = data.experiment_id;
+        $("um-id").value = (data.config && data.config.unlearning_method_id) || "";
         rememberExperiment(data.experiment_id);
         const done = data.status === "succeeded";
         $("exp-cards").innerHTML =
@@ -924,6 +939,7 @@
           card("분할", data.split_id) +
           card("삭제 요청", data.deletion_request_id) +
           (data.model_id ? card("Base 모델", data.model_id) : "") +
+          card("Unlearning 방법", (data.config && data.config.unlearning_method_id) || "없음 (M0~M3)") +
           card("시드", (data.config && data.config.seed) ?? "–") +
           card("실행 모드", data.run_mode);
         $("exp-cards").classList.remove("hidden");
@@ -944,6 +960,7 @@
         history = h.data;
         metrics = m.data;
         selectedRow = null;
+        setupMethodChecks(metrics.rows.some((r) => r.method === "M4")); // M4 는 방법 ID 로 실험했을 때만
         setupHistory();
         drawCompare();
         for (const s of ["sec-history", "sec-compare", "sec-samples"])
@@ -1177,8 +1194,12 @@
       }
 
       // ------------------------------------------------------------------ 3. 결과 비교
-      function setupMethodChecks() {
-        $("method-checks").innerHTML = Object.keys(METHODS)
+      function setupMethodChecks(hasM4 = false) {
+        const keys = Object.keys(METHODS).filter((m) => m !== "M4" || hasM4);
+        const opt = $("s-method-m4");
+        opt.hidden = opt.disabled = !hasM4;
+        if (!hasM4 && $("s-method").value === "M4") $("s-method").value = "M2";
+        $("method-checks").innerHTML = keys
           .map(
             (m) =>
               `<label class="check"><input type="checkbox" name="method" value="${m}" checked /><span class="dot" style="background:${METHODS[m].color}"></span>${m}</label>`,
@@ -1188,6 +1209,7 @@
           .querySelectorAll("input[name=method], input[name=hist]")
           .forEach((x) => x.addEventListener("change", drawCompare));
         $("method-legend").innerHTML = Object.entries(METHODS)
+          .filter(([m]) => m !== "M4" || hasM4)
           .map(
             ([, v]) => `<span><i style="background:${v.color}"></i>${v.name}</span>`,
           )
@@ -1363,6 +1385,13 @@
           `</span>`;
       }
 
+      // M4 행: 어떤 노출 시점(older/recent)으로 판정되어 어떤 설정이 적용됐는지
+      function m4Tag(r) {
+        if (r.method !== "M4" || !r.m4) return "";
+        const a = r.m4.applied || {};
+        return ` <span class="tag" title="Episode 마지막 노출 Step ${r.m4.timing.last} → ${r.m4.bin}. 방법 ${r.unlearning_method_id}">${r.m4.bin} · lr ${a.lr} · ${a.steps} Update${a.restore_best ? " · 최적 Step 복원" : ""}${r.m4.equals_m2 ? " · M2 와 같은 설정" : ""}</span>`;
+      }
+
       function drawCompareTable(rows) {
         $("cmp-table").innerHTML = rows
           .map((r) => {
@@ -1374,7 +1403,7 @@
             const gr = gapReduction(r);
             return (
               `<tr class="clickable ${selectedRow === key ? "selected" : ""}" data-key="${key}">` +
-              `<td><span class="dot" style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></span>${HISTORY_NAMES[r.history]} · ${METHODS[r.method] ? METHODS[r.method].name : r.method}${r.run_id ? ` <span class="tag">${r.run_id.slice(0, 10)}</span>` : ""}</td>` +
+              `<td><span class="dot" style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></span>${HISTORY_NAMES[r.history]} · ${METHODS[r.method] ? METHODS[r.method].name : r.method}${r.run_id ? ` <span class="tag">${r.run_id.slice(0, 10)}</span>` : ""}${m4Tag(r)}</td>` +
               `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
               `<td class="num">${num(gapOf(r, "forget"))} / ${num(gapOf(r, "retain"))} / ${num(gapOf(r, "test"))}</td>` +
               `<td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>` +
@@ -1592,6 +1621,7 @@
         ["split_id", "split-id"],
         ["deletion_request_id", "del-id"],
         ["model_id", "model-id"],
+        ["unlearning_method_id", "um-id"],
       ])
         if (params.get(k)) $(el).value = params.get(k);
       // 저장소의 "실험하기" 버튼으로 들어오면 무엇이 채워졌는지 알려 줍니다.

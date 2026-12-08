@@ -41,7 +41,8 @@
         ["pair", "분할 + 삭제 요청 (한 쌍)"],
         ["model", "모델"],
         ["experiment", "실험"],
-        ["unlearning", "삭제 방법 다시 실행 (M1~M3)"],
+        ["unlearning", "삭제 방법 다시 실행 (M1~M4)"],
+        ["method", "Unlearning 방법 (M4)"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       // "실험하기": 삭제 실험 화면을 이 항목으로 채운 채 엽니다.
@@ -55,6 +56,9 @@
         return "";
       }
       function goLink(i) {
+        if (i.kind === "method")
+          return `<a class="go" href="/experiments?unlearning_method_id=${encodeURIComponent(i.ref_id)}" title="이 방법을 'Unlearning 방법 ID' 칸에 채운 채 실험 화면을 엽니다">실험하기</a>` +
+            `<a class="go exp" href="/unlearning-improve" title="새 방법을 만들거나 설정을 확인합니다">개선 화면</a>`;
         const q = new URLSearchParams({ from: "library", name: i.display_name || "" });
         if (i.kind === "experiment") q.set("id", i.ref_id);
         else if (i.kind === "unlearning") {
