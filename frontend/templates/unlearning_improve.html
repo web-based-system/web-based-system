@@ -175,6 +175,10 @@
           </table>
         </div>
 
+        <div class="row hidden" id="try-csv-row" style="margin-top: 12px">
+          <button id="btn-try-csv">비교표 내려받기 (CSV)</button>
+        </div>
+
         <div id="charts" class="hidden">
           <div class="row" style="margin-top: 14px">
             <label>Gap 기준 집합
@@ -308,6 +312,26 @@
       }
 
       let tryRows = [];
+      let tryCtx = null;
+      // 시험 결과 비교표를 CSV 로 저장합니다 (Excel 에서 한글이 깨지지 않도록 UTF-8 BOM 포함).
+      function downloadTryCsv() {
+        if (!tryCtx) return;
+        const { exp, mid, hist, rows } = tryCtx;
+        const head = ["experiment_id", "unlearning_method_id", "history", "method", "forget_acc", "retain_acc", "test_acc",
+          "gap_forget", "gap_retain", "gap_test", "gap_reduction_forget", "mia_auc", "seconds", "gradient_updates"];
+        const cell = (v) => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        const lines = rows.map((r) => {
+          const c = r.cost || {}, a = r.accuracy || {}, g = r.gap || {};
+          return [exp, r.method === "M4" ? mid : "", hist, r.method, a.forget, a.retain, a.test, g.forget, g.retain, g.test,
+            r.method === "M0" ? "" : (r.gap_reduction || {}).forget, r.mia && r.mia.auc, c.seconds, c.gradient_updates].map(cell).join(",");
+        });
+        const blob = new Blob(["\ufeff" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `m4_trial_${exp}_${mid}_${hist}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
       function drawCharts() {
         $("charts").classList.toggle("hidden", !tryRows.length);
         $("charts-empty").classList.toggle("hidden", !!tryRows.length);
@@ -336,6 +360,8 @@
           acc: x.accuracy, gap: x.gap, cost: x.cost || {},
           auc: x.mia && x.mia.auc, fpr: x.mia && x.mia.fpr, tpr: x.mia && x.mia.tpr,
         }));
+        tryCtx = { exp, mid, hist, rows };
+        $("try-csv-row").classList.remove("hidden");
         drawCharts();
         $("try-table").innerHTML = rows.map((x) => {
           const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">M4</span> ${esc(mid)}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original";
@@ -356,6 +382,7 @@
       $("preset").addEventListener("change", applyPreset);
       document.querySelectorAll("fieldset input").forEach((i) => i.addEventListener("input", showEquals));
       $("btn-create").addEventListener("click", (e) => guarded(e.target, "msg-create", create));
+      $("btn-try-csv").addEventListener("click", downloadTryCsv);
       $("btn-try").addEventListener("click", (e) => guarded(e.target, "msg-try", tryRun));
       document.addEventListener("click", (e) => { if (e.target.dataset.use) { $("um-pick").value = e.target.dataset.use; $("um-pick").scrollIntoView({ block: "center" }); } });
       loadPresets().then(loadList).catch((e) => setMsg("msg-create", e.message, true));
