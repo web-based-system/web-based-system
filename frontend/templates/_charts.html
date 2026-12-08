@@ -10,6 +10,10 @@
   .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-top: 14px; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 10px; }
+  .three > div { min-width: 0; }
+  .three h3 { margin: 6px 0 2px; font-size: 13px; }
+  .three .legend { margin: 4px 0 0; gap: 8px 10px; font-size: 11px; }
   .chart-title { margin: 14px 0 4px; font-size: 14px; }
 </style>
 <script>
@@ -19,7 +23,7 @@
     const numf = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
     const fmt = (n) => (n == null ? "–" : n.toLocaleString("ko-KR"));
     const NAMES = { forget: "Forget", retain: "Retain", test: "Public Test" };
-    const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
+    const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.55)}px">`;
     function niceTicks(lo, hi, count = 5) {
       if (hi === lo) return [lo];
       const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -35,7 +39,7 @@
     // Grouped Bar Chart: 방법마다 Forget / Retain / Test 막대 3개
     function bars(el, rows) {
       if (!rows.length) return empty(el, "아직 결과가 없습니다.");
-      const W = 700, H = 260, L = 46, R = 10, T = 12, B = 42;
+      const W = Math.max(440, rows.length * 66 + 56), H = 300, L = 46, R = 10, T = 12, B = 42;
       const y = scale(0, 1, H - B, T), gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 14) / 3);
       let s = svgOpen(W, H) + yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
       s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy</text>`;

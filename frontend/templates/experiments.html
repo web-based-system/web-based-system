@@ -214,6 +214,14 @@
         width: 16px;
         vertical-align: 3px;
       }
+      .three {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 14px;
+      }
+      .three > div { min-width: 0; }
+      .three h3 { margin: 6px 0 2px; font-size: 13px; }
+      .three .legend { margin: 4px 0 0; gap: 8px 10px; font-size: 11px; }
       .two {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -584,16 +592,17 @@
         <div class="msg" id="msg-cmp"></div>
 
         <!-- Grouped Bar Chart: Accuracy -->
-        <h3>Accuracy (Forget / Retain / Public Test)</h3>
-        <div class="chart" id="bars"></div>
-        <div class="legend">
-          <span><i style="background: var(--forget)"></i>Forget</span>
-          <span><i style="background: var(--retain)"></i>Retain</span>
-          <span><i style="background: var(--test)"></i>Public Test</span>
-          <span>막대를 누르면 아래 표에서 그 결과를 보여 줍니다</span>
-        </div>
-
-        <div class="two">
+        <div class="three">
+          <div>
+            <h3>Accuracy (Forget / Retain / Public Test)</h3>
+            <div class="chart" id="bars"></div>
+            <div class="legend">
+              <span><i style="background: var(--forget)"></i>Forget</span>
+              <span><i style="background: var(--retain)"></i>Retain</span>
+              <span><i style="background: var(--test)"></i>Public Test</span>
+              <span>막대를 누르면 아래 표에서 그 결과를 보여 줍니다</span>
+            </div>
+          </div>
           <div>
             <!-- Scatter Plot: 계산 비용 vs Prediction Gap -->
             <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
@@ -856,6 +865,8 @@
 
       const svgOpen = (w, h) =>
         `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
+      const svgOpenSm = (w, h) =>
+        `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.55)}px">`;
 
       // ------------------------------------------------------------------ 1. 실험
       function rememberExperiment(id) {
@@ -1264,8 +1275,8 @@
 
       // Grouped Bar Chart: 학습·방법마다 Forget / Retain / Test 막대 3개
       function drawGroupedBars(rows) {
-        const W = 900,
-          H = 260,
+        const W = Math.max(440, rows.length * 66 + 56),
+          H = 300,
           L = 46,
           R = 10,
           T = 12,
@@ -1273,7 +1284,7 @@
         const y = scale(0, 1, H - B, T);
         const gw = (W - L - R) / Math.max(rows.length, 1);
         const bw = Math.min(22, (gw - 14) / 3);
-        let s = svgOpen(W, H);
+        let s = svgOpenSm(W, H);
         s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
         s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy</text>`;
         rows.forEach((r, i) => {
@@ -1324,7 +1335,7 @@
         const y = scale(0, yhi, H - B, T);
         const xl =
           costKey === "checkpoint_bytes" ? (t) => bytes(t) : (t) => fmt(t);
-        let s = svgOpen(W, H);
+        let s = svgOpenSm(W, H);
         s += yAxis(niceTicks(0, yhi, 4), y, L, W - R, (t) => t);
         for (const t of niceTicks(0, xhi, 4))
           s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${xl(t)}</text>`;
@@ -1363,7 +1374,7 @@
         const S = Math.min(W - L - R, H - T - B);
         const x = scale(0, 1, L, L + S);
         const y = scale(0, 1, T + S, T);
-        let s = svgOpen(W, H);
+        let s = svgOpenSm(W, H);
         s += yAxis([0, 0.5, 1], y, L, L + S, (t) => t);
         for (const t of [0, 0.5, 1])
           s += `<text x="${x(t)}" y="${T + S + 15}" text-anchor="middle">${t}</text>`;

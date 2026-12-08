@@ -205,25 +205,27 @@
               </select>
             </label>
           </div>
-          <h3 class="chart-title">Accuracy (Forget / Retain / Public Test)</h3>
-          <div class="chart" id="bars"></div>
-          <div class="legend">
-            <span><i style="background: var(--forget)"></i>Forget</span>
-            <span><i style="background: var(--retain)"></i>Retain</span>
-            <span><i style="background: var(--test)"></i>Public Test</span>
-          </div>
-          <div class="two">
+          <div class="three">
             <div>
-              <h3 class="chart-title" id="scatter-title">계산 비용 vs Prediction Gap</h3>
+              <h3>Accuracy (Forget / Retain / Public Test)</h3>
+              <div class="chart" id="bars"></div>
+              <div class="legend">
+                <span><i style="background: var(--forget)"></i>Forget</span>
+                <span><i style="background: var(--retain)"></i>Retain</span>
+                <span><i style="background: var(--test)"></i>Public Test</span>
+              </div>
+            </div>
+            <div>
+              <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
               <div class="chart" id="scatter"></div>
               <div class="legend">
                 <span><i style="background: var(--m0)"></i>M0 Original</span>
-                <span><i style="background: var(--m2)"></i>M2 Retain Fine-tuning</span>
+                <span><i style="background: var(--m2)"></i>M2 Retain FT</span>
                 <span><i style="background: var(--m4)"></i>M4</span>
               </div>
             </div>
             <div>
-              <h3 class="chart-title">MIA ROC 곡선 (Loss 기반)</h3>
+              <h3>MIA ROC 곡선 (Loss 기반)</h3>
               <div class="chart" id="roc"></div>
               <div class="legend" id="roc-legend"></div>
             </div>
