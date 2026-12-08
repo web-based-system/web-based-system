@@ -149,50 +149,6 @@
         color: var(--bad);
       }
 
-      /* 막대그래프: 클래스마다 한 줄 */
-      .bars {
-        display: grid;
-        grid-template-columns: 90px 1fr 60px;
-        gap: 4px 10px;
-        align-items: center;
-      }
-      .bars .name {
-        color: var(--muted);
-        font-size: 12px;
-        text-align: right;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .bars .track {
-        background: #eef1f5;
-        border-radius: 4px;
-        height: 16px;
-        display: flex;
-        overflow: hidden;
-      }
-      .bars .seg {
-        height: 100%;
-      }
-      .bars .num {
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-      }
-      .legend {
-        display: flex;
-        gap: 14px;
-        margin: 8px 0 0;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      .legend i {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        border-radius: 2px;
-        margin-right: 4px;
-        vertical-align: -1px;
-      }
       .two {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -257,6 +213,29 @@
       .grid figcaption b {
         color: var(--text);
         font-weight: 500;
+      }
+      /* 지울 이미지: 한 번에 5장, 크게 */
+      .grid.five {
+        grid-template-columns: repeat(5, minmax(0, 150px));
+        gap: 12px;
+      }
+      .grid.five img {
+        width: 112px;
+        height: 112px;
+      }
+      .grid.five figcaption {
+        font-size: 11px;
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .pager span {
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
       }
     </style>
   </head>
@@ -349,18 +328,6 @@
           <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
           <div class="cards" id="del-cards"></div>
 
-          <!-- Stacked Bar Chart: 클래스별 Base/Episode 구성 -->
-          <h3 style="font-size: 13px; margin: 16px 0 8px">
-            종류별로 남길 데이터와 지울 데이터
-          </h3>
-          <div class="bars" id="bars-deletion"></div>
-          <div class="legend">
-            <span><i style="background: var(--base)"></i>남길 데이터</span>
-            <span
-              ><i style="background: var(--episode)"></i>지울 데이터</span
-            >
-          </div>
-
           <!-- Image Grid: 삭제 대상 이미지 -->
           <h3 style="font-size: 13px; margin: 20px 0 0">
             지울 이미지
@@ -377,9 +344,11 @@
               </select></label
             >
           </div>
-          <div class="grid" id="grid"></div>
-          <div style="text-align: center; margin-top: 12px">
-            <button class="ghost hidden" id="btn-more">더 보기</button>
+          <div class="grid five" id="grid"></div>
+          <div class="pager">
+            <button class="ghost" id="btn-prev">◀ 이전 5장</button>
+            <span id="grid-page"></span>
+            <button class="ghost" id="btn-next">다음 5장 ▶</button>
           </div>
         </div>
       </section>
@@ -390,7 +359,8 @@
       let datasets = []; // GET /api/datasets/ 결과
       let currentSplit = null;
       let episodeSamples = [];
-      let gridLimit = 100; // 이미지 그리드는 100장씩 보여 줍니다
+      const GRID_PAGE = 5; // 지울 이미지는 5장씩 보여 줍니다
+      let gridPage = 0;
 
       const $ = (id) => document.getElementById(id);
 
@@ -438,30 +408,6 @@
       }
 
       const fmt = (n) => n.toLocaleString("ko-KR");
-
-      // 막대그래프. rows = [{name, values: [{n, color}]}]
-      function drawBars(el, rows) {
-        const max = Math.max(
-          ...rows.map((r) => r.values.reduce((s, v) => s + v.n, 0)),
-          1,
-        );
-        el.innerHTML = rows
-          .map((r) => {
-            const total = r.values.reduce((s, v) => s + v.n, 0);
-            const segs = r.values
-              .map(
-                (v) =>
-                  `<div class="seg" style="width:${(v.n / max) * 100}%;background:${v.color}" title="${fmt(v.n)}"></div>`,
-              )
-              .join("");
-            const label =
-              r.values.length > 1
-                ? r.values.map((v) => fmt(v.n)).join(" / ")
-                : fmt(total);
-            return `<div class="name" title="${r.name}">${r.name}</div><div class="track">${segs}</div><div class="num">${label}</div>`;
-          })
-          .join("");
-      }
 
       // ------------------------------------------------------------------ 1. 데이터셋
       async function loadDatasets() {
@@ -594,34 +540,17 @@
           card("남길 이미지", fmt(data.base_count)) +
           card("삭제 방식", `${data.scenario} · ${data.scenario_name}`) +
           card("시드", data.seed) +
-          (data.target_class !== null
-            ? card(
-                "지울 종류",
-                `${data.target_class} · ${className(data.target_class)}`,
-              )
-            : "") +
           card(
             "데이터 점검",
             allOk ? "통과" : "실패",
             allOk ? "ok" : "bad",
-          );
-
-        // Stacked Bar Chart: 클래스별 Base/Episode
-        drawBars(
-          $("bars-deletion"),
-          data.base_class_counts.map((b, i) => ({
-            name: `${i} · ${className(i)}`,
-            values: [
-              { n: b, color: "var(--base)" },
-              { n: data.episode_class_counts[i], color: "var(--episode)" },
-            ],
-          })),
-        );
+          ) +
+          s2ClassCard(data);
 
         // Image Grid: 삭제 대상 이미지
         episodeSamples = data.episode_samples;
         $("grid-filter").value = "";
-        gridLimit = 100;
+        gridPage = 0;
         drawGrid();
         $("deletion").classList.remove("hidden");
         setMsg(
@@ -631,18 +560,41 @@
         );
       }
 
+      // S2(한 종류만 지우기)일 때만 '지울 클래스' 블록을 데이터 점검 옆에 붙입니다. S1 은 표시하지 않습니다.
+      function s2ClassCard(data) {
+        if (data.scenario !== "S2") return "";
+        let classes =
+          data.target_class !== null && data.target_class !== undefined
+            ? [data.target_class]
+            : (data.episode_class_counts || [])
+                .map((n, i) => (n > 0 ? i : -1))
+                .filter((i) => i >= 0);
+        if (!classes.length) return "";
+        return card(
+          "지울 클래스",
+          classes.map((c) => `${c} · ${className(c)}`).join(", "),
+          "bad",
+        );
+      }
+
       function drawGrid() {
         const f = $("grid-filter").value;
         const shown =
           f === ""
             ? episodeSamples
             : episodeSamples.filter((im) => im.label === Number(f));
-        $("grid-count").textContent =
-          `${fmt(Math.min(gridLimit, shown.length))} / ${fmt(shown.length)}장`;
-        $("btn-more").classList.toggle("hidden", shown.length <= gridLimit);
-        // loading="lazy": 화면에 보이는 이미지부터 불러옵니다.
+        const pages = Math.max(1, Math.ceil(shown.length / GRID_PAGE));
+        gridPage = Math.min(Math.max(gridPage, 0), pages - 1);
+        const start = gridPage * GRID_PAGE;
+        const end = Math.min(start + GRID_PAGE, shown.length);
+        $("grid-count").textContent = shown.length
+          ? `${fmt(start + 1)}–${fmt(end)} / ${fmt(shown.length)}장`
+          : `0 / 0장`;
+        $("grid-page").textContent = `${fmt(gridPage + 1)} / ${fmt(pages)}쪽`;
+        $("btn-prev").disabled = gridPage === 0;
+        $("btn-next").disabled = gridPage >= pages - 1;
         $("grid").innerHTML = shown
-          .slice(0, gridLimit)
+          .slice(start, end)
           .map(
             (im) =>
               `<figure><img loading="lazy" src="/api/samples/${im.sample_id}/image" alt="${im.sample_id}">` +
@@ -672,11 +624,15 @@
         ),
       );
       $("grid-filter").addEventListener("change", () => {
-        gridLimit = 100;
+        gridPage = 0;
         drawGrid();
       });
-      $("btn-more").addEventListener("click", () => {
-        gridLimit += 100;
+      $("btn-prev").addEventListener("click", () => {
+        gridPage -= 1;
+        drawGrid();
+      });
+      $("btn-next").addEventListener("click", () => {
+        gridPage += 1;
         drawGrid();
       });
 
