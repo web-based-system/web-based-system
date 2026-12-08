@@ -338,108 +338,6 @@
         font-size: 12px;
         margin: 6px 0 0;
       }
-
-      /* ② 실험 전 미리 보기 (예전 /predictions 의 이미지 그리드 + 예측 막대) */
-      #sec-preview button.ghost.selected {
-        background: var(--accent);
-        color: #fff;
-      }
-      .pv-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-        gap: 6px;
-        margin-top: 12px;
-      }
-      .pv-grid img,
-      .pv-image img {
-        image-rendering: pixelated;
-        background: #eceff4;
-        border-radius: 4px;
-      }
-      .pv-grid img {
-        width: 100%;
-        aspect-ratio: 1;
-        border: 2px solid transparent;
-        cursor: pointer;
-      }
-      .pv-grid img:hover {
-        border-color: var(--base);
-      }
-      .pv-grid img.selected {
-        border-color: var(--accent);
-      }
-      .pv-layout {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-      }
-      .pv-image {
-        flex: 0 0 160px;
-        display: grid;
-        gap: 2px;
-        align-content: start;
-      }
-      .pv-image img {
-        width: 160px;
-        height: 160px;
-        margin-bottom: 6px;
-      }
-      .pv-image .id {
-        font-size: 12px;
-        word-break: break-all;
-      }
-      .pv-cards {
-        flex: 1 1 520px;
-        min-width: 0;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 12px;
-      }
-      .pv-card {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 10px 12px;
-        min-width: 0;
-      }
-      .pv-card h3 {
-        margin-top: 0;
-      }
-      .pv-line {
-        margin-bottom: 4px;
-      }
-      .pv-prob {
-        display: grid;
-        grid-template-columns: 76px 1fr 46px;
-        align-items: center;
-        gap: 4px;
-        font-size: 12px;
-        margin: 2px 0;
-      }
-      .pv-prob .name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .pv-prob.true .name {
-        font-weight: 700;
-      }
-      .pv-prob.true .name::after {
-        content: " ★";
-        color: #d97706;
-      }
-      .pv-prob .track {
-        background: #f0f2f6;
-        border-radius: 2px;
-      }
-      .pv-prob .bar {
-        display: block;
-        height: 10px;
-        background: var(--accent);
-        border-radius: 2px;
-      }
-      .pv-prob .val {
-        text-align: right;
-      }
     </style>
   </head>
   <body>
@@ -517,42 +415,13 @@
           지울 데이터를 아예 보지 않은 모델 두 개입니다. 그다음 Early · Late 모델에
           세 가지 삭제 방법(M1 · M2 · M3)을 각각 적용해 결과를 모읍니다.
           "시작 모델"을 비워 두면 출발점이 될 모델부터 새로 학습하고, 이미 학습해 둔 모델을
-          고르면 그 모델에서 바로 시작합니다. 실행 전에 아래 2번에서 이미지와 예측을 미리 볼 수 있습니다.
+          고르면 그 모델에서 바로 시작합니다.
         </p>
-      </section>
-
-      <!-- 2. 미리 보기: 이미지 고르기 + 예측 결과 (예전 Step 2 /predictions 화면을 여기로 옮김) -->
-      <section id="sec-preview">
-        <h2><span class="step">2</span>실행 전에 미리 보기</h2>
-        <p class="note" style="margin-top: 0">
-          1번에서 고른 삭제 요청의 지울 이미지를 실험 전에 확인할 수 있습니다. 시작 모델을
-          골랐거나 지난 실험을 열었다면, 이미지를 누를 때 그 모델이 무엇으로 예측하는지도 함께
-          보여 줍니다. 삭제 방법을 적용한 뒤의 결과는 실험을 실행한 뒤 4번, 5번에서 확인하세요.
-        </p>
-        <div class="row">
-          <button class="ghost" id="pv-load">이미지 불러오기</button>
-          <button class="ghost" id="pv-tab-episode" disabled>지울 이미지</button>
-          <button class="ghost" id="pv-tab-base" disabled>남길 이미지</button>
-          <label
-            >이미지 번호로 찾기 (예: 평가용 이미지)
-            <input id="pv-sample-id" type="text" placeholder="예: cifar10_test_000012"
-          /></label>
-          <button id="pv-predict">예측 보기</button>
-        </div>
-        <div id="pv-msg" class="msg"></div>
-        <div class="pv-grid" id="pv-grid"></div>
-        <div style="text-align: center; margin-top: 10px">
-          <span id="pv-count" class="muted"></span>
-          <button class="ghost hidden" id="pv-more">더 보기</button>
-        </div>
-        <h3>예측 결과</h3>
-        <div id="pv-prediction" class="muted">이미지를 고르면 여기에 결과가 나옵니다.</div>
-        <div id="pv-msg-predict" class="msg"></div>
       </section>
 
       <!-- 2. V2 학습 이력 -->
       <section id="sec-history" class="hidden">
-        <h2><span class="step">3</span>학습 과정 살펴보기</h2>
+        <h2><span class="step">2</span>학습 과정 살펴보기</h2>
         <div class="row">
           <div>
             <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
@@ -628,7 +497,7 @@
 
       <!-- 3. V3 Unlearning 결과 비교 -->
       <section id="sec-compare" class="hidden">
-        <h2><span class="step">4</span>삭제 방법별 결과 비교</h2>
+        <h2><span class="step">3</span>삭제 방법별 결과 비교</h2>
         <div class="row" style="gap: 18px">
           <div>
             <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
@@ -741,7 +610,7 @@
 
       <!-- 4. 개별 이미지 예측 원자료 -->
       <section id="sec-samples" class="hidden">
-        <h2><span class="step">5</span>이미지 하나하나의 예측 변화</h2>
+        <h2><span class="step">4</span>이미지 하나하나의 예측 변화</h2>
         <p class="note" style="margin-top: 0">지울/남길 데이터를 나눠 골라 보고, 잘 잊었는지·잘 유지됐는지 판정과 실패 사례 순위를 보려면
           <a href="/cases" id="cases-link">이미지별 결과 · 실패 사례</a> 화면을 여세요.</p>
         <div class="row">
@@ -806,7 +675,7 @@
 
       <!-- 5. (Step 4) 여러 실험 비교: Baseline 과 개선 모델, CIFAR-10 과 SVHN -->
       <section id="sec-multi">
-        <h2><span class="step">6</span>여러 실험 한눈에 비교</h2>
+        <h2><span class="step">5</span>여러 실험 한눈에 비교</h2>
         <div class="row">
           <label
             >비교할 실험 (쉼표로 여러 개)
@@ -1843,199 +1712,6 @@
         setMsg("msg-exp", `저장소에서 고른 "${params.get("name") || ""}"(으)로 칸을 채웠습니다. 시드와 실행 모드를 고르고 '실험 실행'을 눌러 주세요.`);
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
-    </script>
-    <script>
-      // ------------------------------------------------------------------ 2. 실험 전 미리 보기
-      // 예전 Step 2 화면(/predictions)의 "이미지 고르기"와 "예측 결과"를 옮겨 온 부분입니다.
-      // M0 학습과 M1 은 실험 실행(①)이 함께 하므로 여기에는 없습니다.
-      // 위 스크립트의 $, api, setMsg, run, pct, experiment 를 그대로 씁니다.
-      (() => {
-        const PAGE = 40; // 그리드는 40장씩
-        const pv = {
-          episodeIds: [], // GET /api/deletion-requests/{id} 의 episode_samples
-          baseIds: [], // GET /api/models/{id} 의 memory_bank.base_ids (모델이 있을 때만)
-          modelId: null, // 예측에 쓸 Base(M0) 모델
-          classNames: [],
-          tab: "episode",
-          shown: 0,
-          sampleId: null,
-        };
-        const imageUrl = (id) => `/api/samples/${encodeURIComponent(id)}/image`;
-        const nameOf = (c) => pv.classNames[c] ?? String(c);
-        const roleText = (r) =>
-          ({ base: "남길 이미지", episode: "지울 이미지" })[r] || "메모리에 없는 이미지";
-
-        // 예측에 쓸 모델: ①의 Base 모델 ID 칸, 없으면 불러온 실험의 Base 모델
-        const currentModelId = () =>
-          $("model-id").value.trim() || (experiment && experiment.model_id) || null;
-
-        async function loadImages() {
-          const delId = $("del-id").value.trim();
-          if (!delId) throw new Error("먼저 1번에서 삭제 요청을 골라 주세요.");
-          setMsg("pv-msg", "불러오는 중…");
-          const { data: req } = await api("GET", `/api/deletion-requests/${delId}`);
-          pv.episodeIds = req.episode_samples.map((s) => s.sample_id);
-          pv.baseIds = [];
-          pv.modelId = currentModelId();
-          let note = "";
-          if (pv.modelId) {
-            try {
-              const { data: m } = await api("GET", `/api/models/${pv.modelId}`);
-              if (m.memory_bank) pv.baseIds = m.memory_bank.base_ids || [];
-              else note = ` 시작 모델이 아직 학습 중이거나(${m.status}) 메모리가 없어, 예측은 학습이 끝난 뒤에 볼 수 있습니다.`;
-            } catch (e) {
-              note = ` 시작 모델을 찾지 못했습니다: ${e.message}`;
-            }
-          } else {
-            note = " 지금은 이미지만 보여 줍니다. 예측까지 보려면 시작 모델을 고르거나 실험을 실행·열어 주세요.";
-          }
-          $("pv-tab-episode").disabled = false;
-          $("pv-tab-base").disabled = !pv.baseIds.length;
-          setMsg(
-            "pv-msg",
-            `지울 이미지 ${pv.episodeIds.length}장` +
-              (pv.baseIds.length ? ` · 남길 이미지 ${pv.baseIds.length}장` : "") +
-              ` (모델: ${pv.modelId || "없음"}).` + note,
-          );
-          selectTab("episode");
-        }
-
-        function selectTab(tab) {
-          pv.tab = tab;
-          pv.shown = 0;
-          $("pv-tab-episode").classList.toggle("selected", tab === "episode");
-          $("pv-tab-base").classList.toggle("selected", tab === "base");
-          $("pv-grid").innerHTML = "";
-          showMore();
-        }
-
-        function showMore() {
-          const ids = pv.tab === "episode" ? pv.episodeIds : pv.baseIds;
-          for (const id of ids.slice(pv.shown, pv.shown + PAGE)) {
-            const img = document.createElement("img");
-            img.src = imageUrl(id);
-            img.title = id;
-            img.dataset.id = id;
-            img.loading = "lazy";
-            img.onclick = () => {
-              $("pv-sample-id").value = id;
-              predict();
-            };
-            $("pv-grid").appendChild(img);
-          }
-          pv.shown = Math.min(pv.shown + PAGE, ids.length);
-          $("pv-count").textContent = `${pv.shown} / ${ids.length}장 `;
-          $("pv-more").classList.toggle("hidden", pv.shown >= ids.length);
-          markSelected();
-        }
-
-        function markSelected() {
-          document
-            .querySelectorAll("#pv-grid img")
-            .forEach((img) => img.classList.toggle("selected", img.dataset.id === pv.sampleId));
-        }
-
-        // GET /api/predictions/<sample_id>?model_id=... (Base 모델의 CNN / k-NN / 결합 예측)
-        async function predict() {
-          const sampleId = $("pv-sample-id").value.trim();
-          if (!sampleId) return;
-          pv.sampleId = sampleId;
-          markSelected();
-          const modelId = currentModelId();
-          if (!modelId) {
-            drawImageOnly(sampleId);
-            setMsg("pv-msg-predict", "아직 예측할 모델이 없습니다. 1번에서 실험을 실행하거나 시작 모델을 골라 주세요.");
-            return;
-          }
-          setMsg("pv-msg-predict", "예측하는 중…");
-          try {
-            const { data: p } = await api(
-              "GET",
-              `/api/predictions/${encodeURIComponent(sampleId)}?model_id=${encodeURIComponent(modelId)}`,
-            );
-            pv.classNames = p.class_names;
-            drawPrediction(p);
-            setMsg("pv-msg-predict", `삭제 전 원래 모델(${modelId}) 기준`);
-          } catch (e) {
-            drawImageOnly(sampleId);
-            setMsg("pv-msg-predict", e.message, true);
-          }
-        }
-
-        function imageBox(id, extra = "") {
-          return `
-            <div class="pv-image">
-              <img src="${imageUrl(id)}" alt="${id}" />
-              <div class="id"><b>${id}</b></div>
-              ${extra}
-            </div>`;
-        }
-
-        function drawImageOnly(id) {
-          const role = pv.episodeIds.includes(id) ? "episode" : null;
-          $("pv-prediction").className = "";
-          $("pv-prediction").innerHTML = `<div class="pv-layout">${imageBox(
-            id,
-            `<div><span class="tag ${role ? "bad" : ""}">${role ? "지울 이미지" : "지울 이미지 아님"}</span></div>`,
-          )}</div>`;
-        }
-
-        function drawPrediction(p) {
-          const kinds = [
-            ["cnn", "모델(CNN) 예측"],
-            ["knn", "메모리 예측 (닮은 이미지 5개 기준)"],
-            ["combined", "최종 예측 (모델 80% + 메모리 20%)"],
-          ];
-          const cards = kinds
-            .map(([key, title]) => {
-              const s = p.before[key];
-              const mark =
-                p.label === null
-                  ? ""
-                  : s.pred === p.label
-                    ? '<span class="ok">✔ 정답</span>'
-                    : '<span class="bad">✘ 오답</span>';
-              const bars = s.probs
-                .map(
-                  (v, i) => `
-                  <div class="pv-prob ${i === p.label ? "true" : ""}">
-                    <span class="name">${nameOf(i)}</span>
-                    <span class="track"><span class="bar" style="width:${v * 100}%"></span></span>
-                    <span class="val">${pct(v)}</span>
-                  </div>`,
-                )
-                .join("");
-              return `
-                <div class="pv-card">
-                  <h3>${title}</h3>
-                  <div class="pv-line">예측: <b>${nameOf(s.pred)}</b> (${pct(s.probs[s.pred])}) ${mark}</div>
-                  ${bars}
-                </div>`;
-            })
-            .join("");
-          $("pv-prediction").className = "";
-          $("pv-prediction").innerHTML = `
-            <div class="pv-layout">
-              ${imageBox(
-                p.sample_id,
-                `<div>정답: <b>${p.label === null ? "(가림)" : nameOf(p.label)}</b></div>
-                 <div><span class="tag ${p.role === "episode" ? "bad" : ""}">${roleText(p.role)}</span></div>`,
-              )}
-              <div class="pv-cards">${cards}</div>
-            </div>`;
-        }
-
-        $("pv-load").onclick = () => run($("pv-load"), "pv-msg", loadImages);
-        $("pv-tab-episode").onclick = () => selectTab("episode");
-        $("pv-tab-base").onclick = () => selectTab("base");
-        $("pv-more").onclick = showMore;
-        $("pv-predict").onclick = () => predict();
-        $("pv-sample-id").onkeydown = (e) => {
-          if (e.key === "Enter") predict();
-        };
-        // 주소에 삭제 요청 ID 가 있으면 열자마자 이미지를 불러옵니다.
-        if ($("del-id").value.trim()) loadImages().catch((e) => setMsg("pv-msg", e.message, true));
-      })();
     </script>
       {% include "_library.html" %}
   </body>

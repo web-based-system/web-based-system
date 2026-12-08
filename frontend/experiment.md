@@ -3,15 +3,14 @@
 `/experiments` 화면(`frontend/templates/experiments.html`)에 있는 각 창이 무엇을 하는지, 어떻게 읽으면 되는지 정리한 문서입니다.
 Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화면"과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당합니다.
 
-화면은 위에서 아래로 다섯 구역입니다 (2 구역 "실험 전 미리 보기"는 예전 Step 2 화면에서 옮겨 온 것으로, [README.md](README.md) 참고).
+화면은 위에서 아래로 네 구역입니다.
 
 | 구역 | 하는 일 | 부르는 API |
 | --- | --- | --- |
 | 1. 실험 실행 / 불러오기 | 실험을 실행하거나 이미 끝난 실험을 불러옵니다 | `POST /api/experiments/`, `GET /api/experiments/{id}`, `GET /api/jobs/{id}` |
-| 2. 실험 전 미리 보기 | 실험 전에 삭제 대상 이미지와 Base 모델의 CNN · k-NN · 결합 예측을 봅니다 | `GET /api/deletion-requests/{id}`, `GET /api/predictions/{sample_id}` |
-| 3. 학습 이력 (Early / Late) | Episode 를 언제 학습했는지에 따라 모델이 어떻게 변하는지 봅니다 | `GET /api/experiments/{id}/history` |
-| 4. Unlearning 결과 비교 | M0~M3 방법의 결과를 지표별로 비교합니다 | `GET /api/experiments/{id}/metrics` |
-| 5. 개별 이미지 예측 변화 | 이미지 한 장 단위로 예측이 어떻게 바뀌었는지 봅니다 | `GET /api/experiments/{id}/samples`, `GET /api/samples/{id}/image` |
+| 2. 학습 이력 (Early / Late) | Episode 를 언제 학습했는지에 따라 모델이 어떻게 변하는지 봅니다 | `GET /api/experiments/{id}/history` |
+| 3. Unlearning 결과 비교 | M0~M3 방법의 결과를 지표별로 비교합니다 | `GET /api/experiments/{id}/metrics` |
+| 4. 개별 이미지 예측 변화 | 이미지 한 장 단위로 예측이 어떻게 바뀌었는지 봅니다 | `GET /api/experiments/{id}/samples`, `GET /api/samples/{id}/image` |
 
 > 아래 그림은 mock 모드로 실행한 예시입니다. 숫자 자체는 정식 결과가 아니고, 읽는 방법을 보여 주기 위한 것입니다.
 
@@ -34,7 +33,7 @@ Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화�
 | M3 | Rollback + Replay. Episode 를 보기 전 체크포인트로 되돌린 뒤 Base 데이터로 다시 학습 |
 | Prediction Gap | 이 모델과 Reference 모델의 클래스 확률 차이. `0.5 × Σ|P_model − P_reference|`. **0 에 가까울수록 Episode 를 한 번도 안 본 모델과 비슷하다**는 뜻 |
 | MIA AUC | Loss 로 "이 이미지가 학습에 쓰였는가"를 맞히는 공격의 성공률. **0.5 에 가까울수록 Episode 를 구별하지 못한다**(잘 잊었다)는 뜻 |
-| 예측 기준 | 결합 예측(CNN 0.8 + Memory Bank 0.2) 또는 CNN 만. 3, 4 구역에 있고 둘 중 하나를 바꾸면 같이 바뀝니다 |
+| 예측 기준 | 결합 예측(CNN 0.8 + Memory Bank 0.2) 또는 CNN 만. 2, 3 구역에 있고 둘 중 하나를 바꾸면 같이 바뀝니다 |
 
 ---
 
@@ -56,7 +55,7 @@ Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화�
 
 **버튼**
 
-- **실험 실행**: 실험을 요청하고, 끝날 때까지 진행 막대와 작업 상태(`queued` → `running` → `succeeded`)를 보여 줍니다. 끝나면 아래 3~5 구역이 나타납니다.
+- **실험 실행**: 실험을 요청하고, 끝날 때까지 진행 막대와 작업 상태(`queued` → `running` → `succeeded`)를 보여 줍니다. 끝나면 아래 2~4 구역이 나타납니다.
 - **ID로 불러오기**: 실험 ID 를 넣고 누르면 저장된 결과를 다시 봅니다. 최근에 쓴 실험 ID 는 입력 칸에서 고를 수 있습니다. 주소에 `/experiments?id=exp_...` 를 붙여 열어도 바로 불러옵니다.
 
 **요약 카드**: 실험 ID, 상태, 분할, 삭제 요청, Base 모델, 시드, 실행 모드를 보여 줍니다. 상태가 `succeeded` 여야 아래 결과가 나옵니다.
@@ -65,13 +64,7 @@ Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화�
 
 ---
 
-## 2. 실험 전 미리 보기 (이미지 고르기 · 예측 결과)
-
-예전 Step 2 화면(`/predictions`)에서 옮겨 온 구역입니다. 1 구역의 삭제 요청 ID 로 **이미지 불러오기**를 누르면 삭제 대상(Episode) 이미지가 나오고, 이미지를 누르면 Base(M0) 모델의 CNN / Memory Bank k-NN(k=5) / 결합(0.8·CNN + 0.2·k-NN) 예측 확률이 막대로 나옵니다 (★ = 정답 클래스). 예측에 쓰는 모델은 1 구역의 Base 모델 ID, 없으면 불러온 실험의 Base 모델입니다. 둘 다 없으면 이미지만 보입니다.
-
----
-
-## 3. 학습 이력 (Early / Late)
+## 2. 학습 이력 (Early / Late)
 
 ![학습 이력](images/experiments/2_history.png)
 
@@ -123,7 +116,7 @@ Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화�
 
 ---
 
-## 4. Unlearning 결과 비교
+## 3. Unlearning 결과 비교
 
 ![Unlearning 결과 비교](images/experiments/3_compare.png)
 
@@ -139,7 +132,7 @@ Project 6 명세서 11장 Step 3 의 "학습 타임라인 및 결과 비교 화�
 | 비용 축 | 산점도 가로축. 실행 시간(초), Gradient Update 수, Checkpoint 용량 |
 | 예측 기준 | 결합 예측 또는 CNN 만 |
 
-막대, 점, 곡선, 표의 줄 중 하나를 누르면 그 결과(예: Early · M2)가 선택되어 모든 그림에서 강조되고, 아래 "클래스별 정확도"와 5 구역 표가 그 결과로 바뀝니다. 다시 누르면 선택이 풀립니다.
+막대, 점, 곡선, 표의 줄 중 하나를 누르면 그 결과(예: Early · M2)가 선택되어 모든 그림에서 강조되고, 아래 "클래스별 정확도"와 4 구역 표가 그 결과로 바뀝니다. 다시 누르면 선택이 풀립니다.
 
 ### Accuracy (Grouped Bar Chart)
 
@@ -198,7 +191,7 @@ Loss 기반 Membership Inference Attack 의 ROC 곡선입니다. 가로축 FPR(�
 
 ---
 
-## 5. 개별 이미지 예측 변화
+## 4. 개별 이미지 예측 변화
 
 ![개별 이미지 예측 변화](images/experiments/4_samples.png)
 
@@ -209,7 +202,7 @@ Loss 기반 Membership Inference Attack 의 ROC 곡선입니다. 가로축 FPR(�
 | 선택 | 설명 |
 | --- | --- |
 | 학습 시점 | Early / Late |
-| 방법 (M0 대비) | M1 / M2 / M3. 4 구역에서 결과를 누르면 자동으로 맞춰집니다 |
+| 방법 (M0 대비) | M1 / M2 / M3. 3 구역에서 결과를 누르면 자동으로 맞춰집니다 |
 | 집합 | Forget / Retain / Public Test |
 | 정렬 | Gap 이 많이 줄어든 순(개선), Gap 이 늘어난 순(악화), Reference 와 가장 다른 순, sample_id 순 |
 
@@ -235,7 +228,7 @@ Loss 기반 Membership Inference Attack 의 ROC 곡선입니다. 가로축 FPR(�
 
 ## 함께 보면 좋은 순서
 
-1. **3 구역**에서 Prediction Gap (Forget) 을 골라 Early 와 Late 의 최종 Gap 차이를 확인합니다 (최근에 배운 것을 더 강하게 기억하는지).
-2. **4 구역** 산점도에서 방법별로 비용과 Gap 을 비교합니다 (M1 < M2 < M3 순으로 Reference 에 가까워지는지, 비용은 어떤지).
-3. **4 구역** 표에서 Retain · Test 정확도가 유지됐는지, MIA AUC 가 0.5 에 가까워졌는지, M3 의 Rollback 검증이 "일치"인지 확인합니다.
-4. **5 구역**에서 개선 · 악화된 이미지를 직접 보고 실패 사례를 찾습니다.
+1. **2 구역**에서 Prediction Gap (Forget) 을 골라 Early 와 Late 의 최종 Gap 차이를 확인합니다 (최근에 배운 것을 더 강하게 기억하는지).
+2. **3 구역** 산점도에서 방법별로 비용과 Gap 을 비교합니다 (M1 < M2 < M3 순으로 Reference 에 가까워지는지, 비용은 어떤지).
+3. **3 구역** 표에서 Retain · Test 정확도가 유지됐는지, MIA AUC 가 0.5 에 가까워졌는지, M3 의 Rollback 검증이 "일치"인지 확인합니다.
+4. **4 구역**에서 개선 · 악화된 이미지를 직접 보고 실패 사례를 찾습니다.

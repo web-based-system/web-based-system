@@ -45,11 +45,11 @@
 | 주소 | 화면 |
 |---|---|
 | http://127.0.0.1:5000/ | Step 1: 데이터 및 삭제 요청 |
-| http://127.0.0.1:5000/experiments | Step 2·3: 실험 실행(M0~M3), 실험 전 이미지·예측 미리 보기, 학습 이력과 Unlearning 결과 비교 |
+| http://127.0.0.1:5000/experiments | Step 2·3: 실험 실행(M0~M3), 학습 이력과 Unlearning 결과 비교 |
 | http://127.0.0.1:5000/api/docs | Swagger 문서. 모든 API를 화면 없이 직접 눌러 시험할 수 있습니다 |
 
 **순서는 `/` → `/experiments`** 입니다. 앞 화면에서 만든 ID(분할 ID, 삭제 요청 ID)를 다음 화면에 넣어 씁니다.
-예전 Step 2 화면(`/predictions`)은 없앴습니다. M0 학습과 M1 은 실험 실행에 함께 들어 있고, 이미지 고르기 · 예측 보기는 `/experiments` ②로 옮겼습니다.
+예전 Step 2 화면(`/predictions`)은 없앴습니다. M0 학습과 M1 은 실험 실행에 함께 들어 있고. 이미지별 결과는 `/cases` 화면에서 봅니다.
 
 ---
 
@@ -91,13 +91,13 @@
 
 ---
 
-## 3. 화면 `/experiments` — 실험 실행, 미리 보기, 학습 이력과 Unlearning 결과 비교 (Step 2·3)
+## 3. 화면 `/experiments` — 실험 실행, 학습 이력과 Unlearning 결과 비교 (Step 2·3)
 
 ### ① 실험 실행 / 불러오기
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
-| 분할 ID, 삭제 요청 ID, (선택) 모델 ID, 시드, 실행 모드 + **실험 실행** | `POST /api/experiments/` (#9) → 1.5초마다 `GET /api/jobs/<id>` (#11) → 끝나면 `GET /api/experiments/<id>` (#10), `/history` (#14), `/metrics` (#13) | 진행 막대. 끝나면 아래 ③~⑤가 채워집니다. 실험 ID는 브라우저가 기억해 입력 칸 목록에 나옵니다 |
+| 분할 ID, 삭제 요청 ID, (선택) 모델 ID, 시드, 실행 모드 + **실험 실행** | `POST /api/experiments/` (#9) → 1.5초마다 `GET /api/jobs/<id>` (#11) → 끝나면 `GET /api/experiments/<id>` (#10), `/history` (#14), `/metrics` (#13) | 진행 막대. 끝나면 아래 ②~④가 채워집니다. 실험 ID는 브라우저가 기억해 입력 칸 목록에 나옵니다 |
 | 실험 ID + **ID로 불러오기** | `GET /api/experiments/<id>` + `/history` + `/metrics` | 예전에 끝난 실험 결과를 다시 봅니다 |
 
 입력값과 실행 모드:
@@ -107,16 +107,7 @@
 
 실험 안에서는 Early/Late/Reference 학습(각 200 Step), Step 0/40/100/160/200 체크포인트 저장, M1·M2·M3 실행, Prediction Gap·MIA 계산이 모두 실행됩니다.
 
-### ② 실험 전 미리 보기 (이미지 고르기 · 예측 결과)
-
-| 누르는 것 | 실행되는 것 | 결과 |
-|---|---|---|
-| ①의 삭제 요청 ID(+ 선택 Base 모델 ID) + **이미지 불러오기** | `GET /api/deletion-requests/<id>` (#6), 모델이 있으면 `GET /api/models/<id>` (#8), 이미지마다 `GET /api/samples/<id>/image` | 삭제 대상(Episode) 썸네일, 모델이 있으면 Base 탭도 켜짐 |
-| 썸네일 클릭 / sample_id 입력 + **예측 보기** | `GET /api/predictions/<sample_id>?model_id=...` (#16) | CNN / Memory Bank k-NN / 결합 예측의 클래스별 확률. 모델은 ①의 Base 모델 ID, 없으면 불러온 실험의 Base 모델 |
-
-최근접 이웃 5개 갤러리는 화면에서 뺐습니다 (API 응답 `knn.neighbors` 에는 그대로 있음).
-
-### ③ 학습 이력 (Early / Late)
+### ② 학습 이력 (Early / Late)
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -125,7 +116,7 @@
 | Early / Late 등 체크박스 | (API 없음) | 그래프에서 해당 학습 이력을 켜고 끕니다 |
 | Step 슬라이더 / Step 버튼(0·40·100·160·200) / 그래프 클릭 | (API 없음) | 그 Step의 값을 표시합니다 |
 
-### ④ Unlearning 결과 비교
+### ③ Unlearning 결과 비교
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -135,7 +126,7 @@
 | 비교표의 행 클릭 | (API 없음) | 그 조건의 클래스별 정확도를 보여줍니다 |
 | **비교표 CSV 저장** | (API 없음) | 비교표를 `<실험ID>_comparison.csv`로 내려받습니다 |
 
-### ⑤ 개별 이미지 예측 변화
+### ④ 개별 이미지 예측 변화
 
 | 누르는 것 | 실행되는 것 | 결과 |
 |---|---|---|
@@ -148,4 +139,4 @@
 
 1. 터미널: `python data_pipeline/load_dataset.py` (처음 한 번) → `python backend/app.py`
 2. `/` 화면: CIFAR-10 → 시드 21 → **분할 만들기** → S1 → 삭제 시드 21 → **삭제 요청 저장** → 삭제 요청 ID(`cifar10_seed21_S1`) 확인
-3. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1` → ② **이미지 불러오기**로 삭제 대상 이미지 확인 → mock → **실험 실행** (Base 학습 + Early/Late + M1~M3 한 번에) → ② 이미지 클릭으로 예측 확인, ③~⑤ 그래프와 표 확인
+3. `/experiments` 화면: 분할 ID, `cifar10_seed21_S1` → mock → **실험 실행** (Base 학습 + Early/Late + M1~M3 한 번에) → ②~④ 그래프와 표 확인

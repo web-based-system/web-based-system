@@ -43,7 +43,7 @@ sequenceDiagram
     end
 ```
 
-> 2026-12: 따로 있던 화면 `/predictions` 는 없앴습니다. seq2(M0 학습)·seq4(M1)는 `/experiments` 의 "실험 실행" 안에서 함께 일어나고 (seq5), seq3 은 `/experiments` ② "실험 전 미리 보기"에서 같은 API 로 일어납니다. 아래 그림의 "화면 /predictions"는 그렇게 읽으면 됩니다.
+> 2026-12: 따로 있던 화면 `/predictions` 는 없앴습니다. seq2(M0 학습)·seq4(M1)는 `/experiments` 의 "실험 실행" 안에서 함께 일어나고 (seq5), seq3(이미지별 예측)은 지금은 `/cases` 등에서 같은 API 로 일어납니다. 아래 그림의 "화면 /predictions"는 그렇게 읽으면 됩니다.
 
 ## seq2 · ② Step 2 (화면 /predictions): M0 CNN 학습 → Memory Bank 생성
 
