@@ -331,6 +331,13 @@
         background: #fbe7e7;
         color: var(--bad);
       }
+      #s-table img {
+        width: 112px;
+        height: 112px;
+      }
+      #s-table td {
+        vertical-align: middle;
+      }
       td img {
         width: 32px;
         height: 32px;
@@ -792,7 +799,7 @@
       let selectedStep = 200;
       let selectedRow = null; // "early-M2" 처럼 학습-방법
       let sampleOffset = 0;
-      const SAMPLE_LIMIT = 20;
+      const SAMPLE_LIMIT = 5;
 
       const $ = (id) => document.getElementById(id);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
