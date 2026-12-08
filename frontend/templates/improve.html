@@ -971,6 +971,7 @@
           if (maxEpoch <= 20 || e % 5 === 0 || e === 1)
             s += `<text x="${x(e)}" y="${H - B + 16}" text-anchor="middle">${e}</text>`;
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">에폭</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${isAcc ? "Accuracy" : "Loss"}</text>`;
         for (const { id, d } of series) {
           const c = lineColor(id);
           const hist = d.result.history;
@@ -1237,6 +1238,7 @@
         const bw = Math.min(26, (gw - 12) / 2);
         let s = svgOpen(W, H);
         s += yAxis(niceTicks(0, gmax, 4), yg, L, W - R, (t) => t);
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap (Forget)</text>`;
         for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${ya(t) + 4}">${t * 100}%</text>`;
         rows.forEach((r, i) => {
           const cx = L + i * gw + gw / 2;

@@ -1120,6 +1120,7 @@
           s += `<text x="${x(t)}" y="${H - B + 16}" text-anchor="middle">${t}</text>`;
         }
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${$("hist-metric").selectedOptions[0].textContent.trim()}</text>`;
         for (const r of runs) {
           const st = RUNS[r.run] || { color: "#888", dash: "" };
           const pts = r.points.filter((p) => pv(p, metric) != null);
@@ -1265,6 +1266,7 @@
         const bw = Math.min(22, (gw - 14) / 3);
         let s = svgOpen(W, H);
         s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy</text>`;
         rows.forEach((r, i) => {
           const key = rowKey(r);
           const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
