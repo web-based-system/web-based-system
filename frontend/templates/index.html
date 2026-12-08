@@ -309,17 +309,6 @@
         </div>
         <div id="split" class="hidden">
           <div class="cards" id="split-cards"></div>
-          <table>
-            <thead>
-              <tr>
-                <th>용도</th>
-                <th>원본</th>
-                <th>이미지 수</th>
-                <th>종류별 개수 (0~9)</th>
-              </tr>
-            </thead>
-            <tbody id="split-table"></tbody>
-          </table>
         </div>
         <div id="msg-split" class="msg"></div>
       </section>
@@ -524,12 +513,6 @@
             split.checks.sizes_ok ? "통과" : "실패",
             ok ? "ok" : "bad",
           );
-        $("split-table").innerHTML = split.splits
-          .map(
-            (s) =>
-              `<tr><td>${s.split}</td><td>공식 ${s.source_split}</td><td>${fmt(s.count)}</td><td>${s.class_counts.join(", ")}</td></tr>`,
-          )
-          .join("");
         $("split").classList.remove("hidden");
         const note =
           status === 201
