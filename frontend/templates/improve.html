@@ -446,6 +446,10 @@
               <option value="loss">Loss (Train / Validation)</option>
             </select>
           </label>
+          <label>삭제할 모델 ID
+            <input id="delete-model-id" type="text" placeholder="model_…" />
+          </label>
+          <button class="danger" id="btn-delete-model-id" type="button">ID로 모델 삭제</button>
         </div>
         <div id="msg-models" class="msg"></div>
         <div class="table-wrap">
@@ -462,6 +466,7 @@
                 <th class="num">Test Acc</th>
                 <th class="num">파라미터</th>
                 <th>상태</th>
+                <th>관리</th>
               </tr>
             </thead>
             <tbody id="model-table"></tbody>
@@ -701,6 +706,7 @@
       let models = []; // GET /api/models/
       const modelDetail = {}; // model_id → GET /api/models/{id}
       const shownModels = new Set();
+      const deletingModels = new Set();
       let compare = null; // GET /api/improvements/compare
 
       const $ = (id) => document.getElementById(id);
@@ -886,6 +892,34 @@
         if (!modelDetail[id]) modelDetail[id] = await api("GET", `/api/models/${id}`);
       }
 
+      async function deleteModel(id) {
+        id = id.trim();
+        if (!id) throw new Error("삭제할 모델 ID를 입력해 주세요.");
+        if (deletingModels.has(id)) return;
+        if (!window.confirm(`모델 ${id}의 DB 기록과 전용 결과 파일을 영구 삭제할까요? 연결된 M1 실행의 기록과 결과도 삭제됩니다.`)) return;
+        deletingModels.add(id);
+        try {
+          const data = await api("DELETE", `/api/models/${encodeURIComponent(id)}`);
+          models = models.filter((model) => model.model_id !== id);
+          shownModels.delete(id);
+          delete modelDetail[id];
+          for (const splitId of Object.keys(briefCache))
+            briefCache[splitId] = briefCache[splitId].filter((model) => model.model_id !== id);
+          const pickedIndex = picked.findIndex((model) => model.id === id);
+          if (pickedIndex >= 0) removeModel(pickedIndex);
+          for (const inputId of ["delete-model-id", "mdl-id"])
+            if ($(inputId).value.trim() === id) $(inputId).value = "";
+          drawModelTable();
+          drawCurve();
+          await loadModelNames();
+          document.dispatchEvent(new CustomEvent("library:refresh", { detail: "model" }));
+          const cleanup = data.cleanup_pending ? data.cleanup_message : `결과 파일 ${fmt(data.deleted_files)}개를 삭제했습니다.`;
+          setMsg("msg-models", `모델 ${id}의 DB 기록을 삭제했습니다. ${cleanup}`, data.cleanup_pending);
+        } finally {
+          deletingModels.delete(id);
+        }
+      }
+
       function configSummary(cfg) {
         if (!cfg) return "–";
         const ch = changedKeys(cfg);
@@ -905,7 +939,8 @@
               `<td class="num">${m.epochs_run ?? "–"}${m.best_epoch ? ` (${m.best_epoch})` : ""}${m.stopped_early ? " ⏹" : ""}</td>` +
               `<td class="num">${m.training_seconds == null ? "–" : num(m.training_seconds, 1) + "초"}</td>` +
               `<td class="num">${pct(m.val_accuracy)}</td><td class="num" style="color:var(--muted)">${pct(m.test_accuracy)}</td>` +
-              `<td class="num">${fmt(m.num_parameters)}</td><td>${m.status}</td></tr>`
+              `<td class="num">${fmt(m.num_parameters)}</td><td>${m.status}</td>` +
+              `<td><button class="danger" type="button" data-delete-model="${esc(m.model_id)}" aria-label="모델 ${esc(m.model_id)} 삭제"${m.status === "queued" || m.status === "running" || deletingModels.has(m.model_id) ? " disabled" : ""}>삭제</button></td></tr>`
             );
           })
           .join("");
@@ -1078,7 +1113,7 @@
                   `<li><span class="sw" style="background:${mdlColor(p.id)}"></span>${tagCell(p.brief.model_tag)}` +
                   `<span class="nm">${esc(mdlName(p.id))}</span><span class="sub">${esc(p.id)}</span>` +
                   (p.links && p.links.dataset_id ? `<span class="tag">${esc(p.links.dataset_id)}</span>` : "") +
-                  `<span class="ctl">${ctl}<button type="button" class="rm" data-rm="${i}" title="목록에서 뺍니다">삭제</button></span></li>`
+                  `<span class="ctl">${ctl}<button type="button" class="rm" data-rm="${i}" title="목록에서 뺍니다">빼기</button></span></li>`
                 );
               })
               .join("")
@@ -1447,6 +1482,12 @@
       document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
       $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
       $("btn-models").addEventListener("click", (e) => run(e.target, "msg-models", loadModels));
+      $("btn-delete-model-id").addEventListener("click", (e) =>
+        run(e.currentTarget, "msg-models", () => deleteModel($("delete-model-id").value)));
+      $("model-table").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-delete-model]");
+        if (button) run(button, "msg-models", () => deleteModel(button.dataset.deleteModel));
+      });
       $("curve-metric").addEventListener("change", drawCurve);
       $("btn-compare").addEventListener("click", (e) => run(e.target, "msg-compare", loadCompare));
       for (const id of ["cmp-history", "cmp-method", "cmp-subset", "cmp-basis", "sc-x", "sc-y"])

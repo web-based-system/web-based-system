@@ -292,7 +292,7 @@
               <tr>
                 <th>구분</th><th>실행</th><th>설정</th>
                 <th class="num">Forget Acc</th><th class="num">Test Acc</th><th class="num">Gap (F)</th><th class="num">MIA AUC</th>
-                <th class="num">Step (계획)</th><th class="num">시간 (초)</th><th>조기 종료</th>
+                <th class="num">Step (계획)</th><th class="num">시간 (초)</th><th>조기 종료</th><th>관리</th>
               </tr>
             </thead>
             <tbody id="b3-table"></tbody>
@@ -479,6 +479,7 @@
       const TAG_COLOR = { B1: "var(--b1)", B2: "var(--b2)", B3: "var(--b3)" };
       const tagCell = (t) => `<span class="tag model" style="background:${TAG_COLOR[t] || "#888"}">${t || "?"}</span>`;
       let b3Exp = null;
+      const deletingB3Runs = new Set();
 
       function setMode(mode) {
         $("mode-m4").classList.toggle("hidden", mode === "b3");
@@ -542,6 +543,25 @@
         await loadB3();
         setMsg("b3-msg", `재학습을 마쳤습니다 (${r.unlearning_id}). 아래 표에 B3 행으로 추가했습니다.`);
       }
+
+      async function deleteB3Run(experimentId, runId) {
+        if (deletingB3Runs.has(runId)) return;
+        if (!window.confirm(`실험 ${experimentId}의 B3 실행 ${runId}에 대한 DB 기록과 전용 결과 파일을 영구 삭제할까요?`)) return;
+        deletingB3Runs.add(runId);
+        try {
+          const exp = encodeURIComponent(experimentId);
+          const run = encodeURIComponent(runId);
+          const data = await api("DELETE", `/api/experiments/${exp}/runs/${run}`);
+          if (b3Exp?.experiment_id === experimentId) {
+            b3Exp.rows = b3Exp.rows.filter((row) => row.run_id !== runId);
+            drawB3();
+          }
+          const cleanup = data.cleanup_pending ? data.cleanup_message : `결과 파일 ${fmt(data.deleted_files)}개를 삭제했습니다.`;
+          setMsg("b3-msg", `B3 실행 ${runId}의 DB 기록을 삭제했습니다. ${cleanup}`, data.cleanup_pending);
+        } finally {
+          deletingB3Runs.delete(runId);
+        }
+      }
       function b3Rows() {
         if (!b3Exp) return [];
         const hist = $("b3-history").value;
@@ -550,19 +570,22 @@
       function drawB3() {
         const rows = b3Rows();
         if (!rows.length) {
-          $("b3-table").innerHTML = `<tr><td colspan="10" class="note">실험 ID 를 넣고 "결과 불러오기" 를 누르거나 재학습을 실행하면 설정별 결과가 여기에 나옵니다.</td></tr>`;
+          $("b3-table").innerHTML = `<tr><td colspan="11" class="note">실험 ID 를 넣고 "결과 불러오기" 를 누르거나 재학습을 실행하면 설정별 결과가 여기에 나옵니다.</td></tr>`;
           $("b3-chart").innerHTML = "";
           return;
         }
         $("b3-table").innerHTML = rows.map((r) => {
           const c = r.cost || {};
+          const remove = r.method === "M2" && r.run_id
+            ? `<button class="danger" type="button" data-delete-b3-run="${esc(r.run_id)}" data-experiment="${esc(b3Exp.experiment_id)}" aria-label="B3 실행 ${esc(r.run_id)} 삭제"${deletingB3Runs.has(r.run_id) ? " disabled" : ""}>삭제</button>`
+            : "";
           return `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
             <td style="white-space:normal;max-width:260px">${r.method === "M0" ? "삭제 전" : esc(ftSummary(r.config || {}))}</td>
             <td class="num">${pct(b3Acc(r, "forget"))}</td><td class="num">${pct(b3Acc(r, "test"))}</td>
             <td class="num">${num(b3Gap(r, "forget"))}</td><td class="num">${num(b3Auc(r))}</td>
             <td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>
             <td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>
-            <td>${c.stopped_early ? `<span class="tag">${c.best_step}번째로 되돌림 · 검증 ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 진행 · 가장 좋았던 때 ${c.best_step}번째</span>` : "–"}</td></tr>`;
+            <td>${c.stopped_early ? `<span class="tag">${c.best_step}번째로 되돌림 · 검증 ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 진행 · 가장 좋았던 때 ${c.best_step}번째</span>` : "–"}</td><td>${remove}</td></tr>`;
         }).join("");
         // Bar Chart: 설정별 Forget Gap (왼쪽 축) 과 Public Test Accuracy (오른쪽 축)
         const W = 900, H = 240, L = 46, R = 46, T = 12, B = 40;
@@ -591,6 +614,10 @@
       $("tab-b3").addEventListener("click", () => setMode("b3"));
       $("b3-run").addEventListener("click", (e) => guarded(e.target, "b3-msg", runB3));
       $("b3-load").addEventListener("click", (e) => guarded(e.target, "b3-msg", loadB3));
+      $("b3-table").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-delete-b3-run]");
+        if (button) guarded(button, "b3-msg", () => deleteB3Run(button.dataset.experiment, button.dataset.deleteB3Run));
+      });
       for (const id of ["b3-history", "b3-basis"]) $(id).addEventListener("change", drawB3);
       try {
         $("b3-recent").innerHTML = JSON.parse(localStorage.getItem("step3-exps") || "[]").map((id) => `<option value="${esc(id)}">`).join("");

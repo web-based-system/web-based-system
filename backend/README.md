@@ -333,6 +333,22 @@ Early/Late × M0~M3 8줄. #12에 `experiment_id`로 다시 실행해 끝난 결�
 ### ➕ `GET /api/samples/<sample_id>/image` — 이미지 보기 (명세서 외 추가)
 명세서 핵심 19개에는 없는 화면용 API입니다. `sample_id`로 32x32 PNG를 돌려줍니다. 삭제 대상 목록과 k-NN 이웃 이미지를 보여줄 때 씁니다.
 
+## DB 등록과 기록 삭제
+
+`POST /api/splits/generate`와 `POST /api/deletion-requests/`는 같은 분할이나 요청을 다시 등록하면 기존 ID를 반환합니다. SQLite에서는 등록과 삭제의 참조 확인을 직렬화합니다. 모델 ID 없이 실험을 시작하면 Base 모델, 실험, 두 작업을 한 트랜잭션에 등록한 뒤 Base 학습부터 실행합니다.
+
+| DELETE 경로 | 삭제 범위 | 삭제를 거절하는 경우 |
+|---|---|---|
+| `/api/splits/<split_id>` | 분할 DB 기록과 저장소 닉네임 | 삭제 요청, 모델 또는 실험이 분할을 참조하는 경우 |
+| `/api/deletion-requests/<deletion_request_id>` | 삭제 요청 DB 기록과 해당 저장소 항목 | 모델 또는 실험이 요청을 참조하는 경우 |
+| `/api/models/<model_id>` | 모델, 연결된 M1 실행, 각 작업과 전용 결과 폴더 | 실험이 모델을 참조하거나 관련 작업이 대기 또는 실행 중인 경우 |
+| `/api/experiments/<experiment_id>` | 실험, 연결된 재실행, 각 작업과 전용 결과 폴더 | Holdout 확정 기록이나 Ablation이 실험을 참조하거나 관련 작업이 대기 또는 실행 중인 경우 |
+| `/api/experiments/<experiment_id>/runs/<run_id>` | 해당 실험의 B3(M2) 재실행, 작업, 전용 결과 폴더 | Holdout 확정 기록이 재실행을 참조하거나 작업이 대기 또는 실행 중인 경우 |
+
+분할과 삭제 요청의 등록을 지워도 공유 CSV와 원본 이미지는 보관되므로 같은 설정으로 다시 등록할 수 있습니다. 참조가 있는 경우 서버는 HTTP 409와 관련 ID를 반환합니다.
+
+모델과 실험의 전용 결과는 DB 커밋 전 임시 위치로 이동합니다. 커밋이 실패하면 원래 위치로 복원합니다. 커밋 후 일부 파일을 바로 지울 수 없으면 응답의 `cleanup_pending`이 `true`가 됩니다. 파일을 닫고 서버를 다시 시작하면 남은 정리를 재시도합니다.
+
 ## `data_pipeline/` 과의 관계
 
 `data_pipeline/`은 A(데이터 담당)의 코드이고, **이 서버는 그 코드를 고치지 않고 import 해서 부르기만** 합니다.

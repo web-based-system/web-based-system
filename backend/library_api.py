@@ -104,11 +104,11 @@ def register(A):
             add("method", um.method_id, f"Unlearning 방법({um.preset}) · {stamp(um.created_at)}",
                 detail=f"{um.method_id} ({um.preset})", created=um.created_at, nickname=um.name)
         if new:
-            db.session.add_all(new)
             try:
-                db.session.commit()
+                with db.session.begin_nested():
+                    db.session.add_all(new)
             except IntegrityError:  # 두 요청이 동시에 같은 항목을 넣으면 먼저 넣은 쪽을 그대로 씁니다
-                db.session.rollback()
+                pass
 
     def view(i, S=None):
         """S: library_summary.Summarizer. 요약(summary)과 자동 이름은 부를 때마다 DB 에서 새로 계산합니다."""
@@ -149,6 +149,7 @@ def register(A):
     })
 
     def get_or_abort(item_id):
+        A.lock_job_records()
         sync()
         i = db.session.get(Item, item_id)
         if i is None:
@@ -166,6 +167,7 @@ def register(A):
             kind = request.args.get("kind")
             if kind and kind not in KINDS:
                 ns.abort(400, f"kind 는 {', '.join(KINDS)} 중 하나여야 합니다")
+            A.lock_job_records()
             sync()
             q = Item.query
             if kind:
@@ -210,8 +212,9 @@ def register(A):
             i.nickname = nick or None
             if i.kind == "pair" and i.split_id:
                 set_split_nick(i.split_id, nick)  # 이 분할로 앞으로 만들 삭제 요청도 같은 닉네임을 물려받음
+            out = view(i)
             db.session.commit()
-            return view(i)
+            return out
 
     def set_split_nick(split_id, nick):
         row = db.session.get(SplitNick, split_id)
@@ -232,6 +235,7 @@ def register(A):
         @ns.marshal_with(item_model)
         def put(self, split_id):
             """분할을 만들 때 닉네임을 붙입니다. 이 분할의 삭제 요청에도 같은 닉네임이 자동으로 붙습니다"""
+            A.lock_job_records()
             if db.session.get(A.Split, split_id) is None:
                 ns.abort(404, f"분할 {split_id} 가 없습니다")
             nick = (request.get_json(silent=True) or {}).get("nickname")
@@ -241,19 +245,20 @@ def register(A):
             if len(nick) > 80:
                 ns.abort(400, "닉네임은 80자까지입니다")
             set_split_nick(split_id, nick)
-            db.session.commit()
             sync()
             # 이미 저장소에 있는 이 분할의 항목(분할만 / 아직 닉네임 없는 삭제 요청)에도 반영
             for i in Item.query.filter_by(kind="pair", split_id=split_id).all():
                 if nick and not i.nickname:
                     i.nickname = nick
-            db.session.commit()
             item = (Item.query.filter_by(kind="pair", split_id=split_id)
                     .order_by(Item.created_at.desc()).first())
-            return view(item)
+            out = view(item)
+            db.session.commit()
+            return out
 
     def library_page():
         """저장소 관리 화면 (닉네임 편집)"""
         return render_template("library.html")
 
     A.app.add_url_rule("/library", "library_page", library_page)
+    return Item, SplitNick

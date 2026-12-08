@@ -432,6 +432,7 @@
           /></label>
           <datalist id="recent-exps"></datalist>
           <button class="ghost" id="btn-load">지난 실험 열기</button>
+          <button class="danger" id="btn-delete-exp" type="button">실험 삭제</button>
         </div>
         <div id="job" class="hidden">
           <div class="progress"><div id="job-bar"></div></div>
@@ -887,6 +888,33 @@
         $("recent-exps").innerHTML = list
           .map((id) => `<option value="${id}">`)
           .join("");
+      }
+
+      async function deleteExperiment() {
+        const id = $("exp-id").value.trim();
+        if (!id) throw new Error("삭제할 실험 ID를 먼저 골라 주세요.");
+        if (!window.confirm(`실험 ${id}의 DB 기록과 전용 결과 파일을 영구 삭제할까요? 연결된 재실행의 기록과 결과도 삭제됩니다.`)) return;
+        const { data } = await api("DELETE", `/api/experiments/${encodeURIComponent(id)}`);
+        try {
+          const list = JSON.parse(localStorage.getItem("step3-exps") || "[]");
+          localStorage.setItem("step3-exps", JSON.stringify(list.filter((item) => item !== id)));
+        } catch (e) {}
+        showRecent();
+        if ($("exp-id").value.trim() === id) $("exp-id").value = "";
+        if (experiment?.experiment_id === id) {
+          experiment = history = metrics = selectedRow = null;
+          sampleOffset = 0;
+          for (const sectionId of ["exp-cards", "sec-history", "sec-compare", "sec-samples", "sec-ablation", "srv-export"])
+            $(sectionId).classList.add("hidden");
+        }
+        const url = new URL(location.href);
+        if (url.searchParams.get("id") === id) {
+          url.searchParams.delete("id");
+          window.history.replaceState(null, "", url);
+        }
+        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "experiment" }));
+        const cleanup = data.cleanup_pending ? data.cleanup_message : `결과 파일 ${fmt(data.deleted_files)}개를 삭제했습니다.`;
+        setMsg("msg-exp", `실험 ${id}의 DB 기록을 삭제했습니다. ${cleanup}`, data.cleanup_pending);
       }
 
       async function createExperiment() {
@@ -1598,6 +1626,9 @@
       );
       $("btn-load").addEventListener("click", (e) =>
         run(e.target, "msg-exp", () => loadExperiment($("exp-id").value)),
+      );
+      $("btn-delete-exp").addEventListener("click", (e) =>
+        run(e.currentTarget, "msg-exp", deleteExperiment),
       );
       $("hist-metric").addEventListener("change", drawLine);
       document.querySelectorAll("#line-tabs button").forEach((b) =>

@@ -285,6 +285,7 @@
               placeholder="예: split_20835ba5092846d1"
           /></label>
           <button class="ghost" id="btn-split-get">지난 분할 열기</button>
+          <button class="danger" id="btn-split-delete" type="button">분할 등록 삭제</button>
         </div>
         <div id="split" class="hidden">
           <div class="cards" id="split-cards"></div>
@@ -321,6 +322,7 @@
               placeholder="예: del_b82078ff561eaf12"
           /></label>
           <button class="ghost" id="btn-del-get">지난 요청 열기</button>
+          <button class="danger" id="btn-del-delete" type="button">요청 등록 삭제</button>
         </div>
         <div id="msg-del" class="msg"></div>
 
@@ -358,6 +360,7 @@
       // ------------------------------------------------------------------ 공통
       let datasets = []; // GET /api/datasets/ 결과
       let currentSplit = null;
+      let currentDeletionId = null;
       let episodeSamples = [];
       const GRID_PAGE = 5; // 지울 이미지는 5장씩 보여 줍니다
       let gridPage = 0;
@@ -498,6 +501,20 @@
         showSplit(data, status);
       }
 
+      async function deleteSplit() {
+        const id = $("split-id").value.trim();
+        if (!id) throw new Error("삭제할 분할 ID를 먼저 골라 주세요.");
+        if (!window.confirm(`분할 ${id}의 DB 등록을 삭제할까요? 공유 CSV와 이미지 파일은 보관합니다.`)) return;
+        await api("DELETE", `/api/splits/${encodeURIComponent(id)}`);
+        if ($("split-id").value.trim() === id) $("split-id").value = "";
+        if (currentSplit?.split_id === id) {
+          currentSplit = null;
+          $("split").classList.add("hidden");
+        }
+        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
+        setMsg("msg-split", `분할 ${id}의 등록을 삭제했습니다.`);
+      }
+
       // ------------------------------------------------------------------ 3. 삭제 요청
       async function createDeletion() {
         if (!currentSplit)
@@ -525,6 +542,7 @@
 
       async function getDeletion(id, note = "불러왔습니다.") {
         const { data } = await api("GET", `/api/deletion-requests/${id}`);
+        currentDeletionId = data.deletion_request_id;
         $("del-id").value = data.deletion_request_id;
         if ($("dataset").value !== data.dataset_id) {
           $("dataset").value = data.dataset_id;
@@ -558,6 +576,21 @@
           `삭제 요청 ${data.deletion_request_id} · 분할 ${data.split_id} · ${note} ` +
             `(겹침 ${c.overlap_ids}개 · 빠진 이미지 없음 ${c.union_equals_train ? "예" : "아니오"} · 500장 맞음 ${c.episode_count_ok ? "예" : "아니오"})`,
         );
+      }
+
+      async function deleteDeletionRequest() {
+        const id = $("del-id").value.trim();
+        if (!id) throw new Error("삭제할 요청 ID를 먼저 골라 주세요.");
+        if (!window.confirm(`삭제 요청 ${id}의 DB 등록을 삭제할까요? 공유 CSV와 이미지 파일은 보관합니다.`)) return;
+        await api("DELETE", `/api/deletion-requests/${encodeURIComponent(id)}`);
+        if ($("del-id").value.trim() === id) $("del-id").value = "";
+        if (currentDeletionId === id) {
+          currentDeletionId = null;
+          episodeSamples = [];
+          $("deletion").classList.add("hidden");
+        }
+        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
+        setMsg("msg-del", `삭제 요청 ${id}의 등록을 삭제했습니다.`);
       }
 
       // S2(한 종류만 지우기)일 때만 '지울 클래스' 블록을 데이터 점검 옆에 붙입니다. S1 은 표시하지 않습니다.
@@ -611,11 +644,17 @@
       $("btn-split-get").addEventListener("click", (e) =>
         run(e.target, "msg-split", getSplit),
       );
+      $("btn-split-delete").addEventListener("click", (e) =>
+        run(e.currentTarget, "msg-split", deleteSplit),
+      );
       $("btn-del").addEventListener("click", (e) =>
         run(e.target, "msg-del", createDeletion),
       );
       $("btn-del-get").addEventListener("click", (e) =>
         run(e.target, "msg-del", () => getDeletion($("del-id").value)),
+      );
+      $("btn-del-delete").addEventListener("click", (e) =>
+        run(e.currentTarget, "msg-del", deleteDeletionRequest),
       );
       $("scenario").addEventListener("change", () =>
         $("target-wrap").classList.toggle(

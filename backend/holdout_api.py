@@ -528,6 +528,7 @@ def register(A):
         def post(self):
             """고른 CNN 모델·삭제 방법을 확정한다. 최종 모델을 다시 만들고 해시를 기록하는 작업을 시작한다 (202)"""
             payload = request.get_json()
+            A.lock_job_records()
             e = finished_experiment(payload["experiment_id"])
             run = None
             if payload.get("run_id"):
@@ -690,3 +691,4 @@ def register(A):
         return render_template("holdout.html")
 
     A.app.add_url_rule("/holdout", "holdout_page", holdout_page)
+    return Fin
