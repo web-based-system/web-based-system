@@ -1,6 +1,3 @@
-# 원본 -> 분할 명단/정답 CSV 6개 + Holdout PNG 1,000개를 만드는 생성기다.
-# 직접 실행은 SEED=21이며 CLI 인자 파서는 없다. API는 모듈의 경로/SEED를 바꿔 호출한다.
-# 상세 CSV 열 순서와 결정적 난수 호출 순서는 이 폴더 README의 재구현 계약을 따른다.
 import csv
 import random
 from collections import Counter
@@ -21,9 +18,6 @@ RAW_DIR = DATA_DIR / "raw"
 def save_csv(path, rows, fieldnames):
     """행 목록을 지정한 열만 포함하는 CSV 파일로 저장한다."""
 
-    # UTF-8(BOM 없음), csv 기본 excel dialect(행 끝 CRLF)로 기록한다.
-    # extrasaction=ignore이므로 메모리의 label/seed 등 추가 키는 지정 열 밖으로 새지 않는다.
-    # 이 함수 자체는 덮어쓰므로 호출 전 main()의 산출물 존재 검사가 보호 장치다.
     path.parent.mkdir(parents=True, exist_ok=True)
 
     with path.open("w", newline="", encoding="utf-8") as file:
@@ -39,8 +33,6 @@ def save_csv(path, rows, fieldnames):
 def select_indices(labels, split_sizes, rng):
     """클래스마다 정해진 수를 뽑아 서로 겹치지 않게 분할한다."""
 
-    # labels는 공식 원본 인덱스 순 배열이다. rng는 외부에서 전달된 동일 객체를 계속 소비한다.
-    # split_sizes의 삽입 순서가 선택 구간을 결정하므로 순서를 바꾸면 같은 seed도 결과가 달라진다.
     selected = {split: [] for split in split_sizes}
 
     for class_id in range(10):
@@ -77,8 +69,6 @@ def select_indices(labels, split_sizes, rng):
 def make_rows(dataset_name, sources, labels, seed):
     """한 데이터셋의 네 집합 명단을 만든다."""
 
-    # 데이터셋마다 RNG를 새로 만들되 train/test 처리 사이에는 다시 시드하지 않는다.
-    # sources 인자는 현재 함수 내부에서 사용하지 않는다(호출 인터페이스 유지용).
     rng = random.Random(seed)
     rows = []
 
@@ -123,8 +113,6 @@ def make_rows(dataset_name, sources, labels, seed):
 def validate_rows(rows):
     """분할 수량, 클래스 균형, 출처, ID 중복을 검사한다."""
 
-    # 한 데이터셋의 메모리 행을 검사한다. 실제 원본 라벨과 파일 대응은 validate_labels가 검사한다.
-    # seed 허용 범위나 sample_id 문자열 형식을 여기서 검사하지 않는 점을 구분한다.
     expected_counts = {
         "train": 10000,
         "validation": 2000,
@@ -172,8 +160,6 @@ def validate_rows(rows):
 
 
 def main():
-    # 실행 순서: 기존 CSV 차단 -> 공식 원본 로드 -> 각 데이터셋 생성/재생성/검사
-    # -> CSV 저장 -> Holdout PNG 저장. 여러 파일 쓰기는 원자적 트랜잭션이 아니다.
     # 기존 분할을 실수로 바꾸지 않도록 덮어쓰기를 막는다.
     output_files = [
         DATA_DIR / "manifests" / "split_manifest.csv",
@@ -184,7 +170,6 @@ def main():
         DATA_DIR / "holdout" / "holdout_labels.csv",
     ]
 
-    # PNG만 남은 폴더는 이 검사 대상이 아니며, 중간 실패 후 CSV가 하나라도 있으면 재실행이 막힌다.
     if any(path.exists() for path in output_files):
         raise FileExistsError(
             "분할 파일이 이미 있습니다. "
@@ -214,7 +199,6 @@ def main():
 
     all_rows = []
 
-    # 삽입 순서 cifar10 -> svhn을 유지해 전체 CSV의 데이터셋별 행 순서를 고정한다.
     for dataset_name, dataset_sources in sources.items():
         # CIFAR-10과 SVHN은 라벨을 저장하는 속성 이름이 다르다.
         if dataset_name == "cifar10":
@@ -275,7 +259,6 @@ def main():
             label_fields,
         )
 
-    # Train/Validation/Public Test 이미지는 복사하지 않으며 source_index로 원본을 찾아 읽는다.
     # Holdout 이미지를 실제 PNG로 저장한다.
     # 파일명에는 클래스 정답을 포함하지 않는다.
     holdout_rows = [

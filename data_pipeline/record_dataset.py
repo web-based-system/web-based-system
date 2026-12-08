@@ -1,6 +1,3 @@
-# 현재 원본/결과/소스의 바이트를 식별하는 JSON 증거 기록기다(데이터 생성기는 아니다).
-# 코드 주석·줄바꿈 변경도 해시를 바꾼다. 기존 기록을 보존한 뒤 새 기록을 만들어야 한다.
-# 모든 라벨/요청의 정합성을 재검사하지 않으므로 validate_labels/validate_requests를 먼저 실행한다.
 import csv
 import hashlib
 import json
@@ -21,7 +18,6 @@ OUTPUT_PATH = DATA_DIR / "manifests" / "dataset_manifest.json"
 def read_csv(path):
     """기존 CSV 파일을 읽는다."""
 
-    # 헤더/빈 값의 엄격한 검사는 별도 검증기에 맡기며 이 함수는 문자열 행 목록만 반환한다.
     with path.open("r", newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
@@ -47,7 +43,6 @@ def calculate_sha256(path):
 def describe_file(path):
     """프로젝트 기준 상대 경로, 크기, 해시를 반환한다."""
 
-    # PROJECT_DIR 밖의 파일은 relative_to에서 실패한다. 경로는 운영체제와 무관하게 /를 사용한다.
     return {
         "path": path.relative_to(PROJECT_DIR).as_posix(),
         "size_bytes": path.stat().st_size,
@@ -56,8 +51,6 @@ def describe_file(path):
 
 
 def main():
-    # 기록 순서: 기존 JSON 차단 -> 필수 파일 -> seed/수량/요청 설정 -> 원본/입력
-    # -> 실제 패키지 버전 -> 각 파일 해시 -> JSON 저장. 환경에 패키지가 없으면 version()이 실패한다.
     # 이전 기록을 실수로 덮어쓰지 않도록 한다.
     if OUTPUT_PATH.exists():
         raise FileExistsError(
@@ -77,8 +70,6 @@ def main():
     ]
 
     # 결과 재생성에 사용하는 코드도 함께 식별한다.
-    # verify_reproducibility.py, backend/frontend, README는 현재 해시 기록 범위에 없다.
-    # record_dataset.py 소스는 포함하지만 생성되는 dataset_manifest.json은 포함하지 않는다.
     code_names = [
         "load_dataset.py",
         "split_dataset.py",
@@ -329,7 +320,6 @@ def main():
         },
     }
 
-    # 여기서 "이 파일"은 출력 JSON이다. 위 code_names에 있는 Python 기록기 소스는 해시 대상이다.
     # 이 파일 자체의 해시는 포함하지 않는다.
     # 자신의 해시를 기록하면 파일 내용이 다시 바뀌기 때문이다.
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)

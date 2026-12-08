@@ -1,0 +1,1816 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>학습 이력과 Unlearning 결과 비교</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --text: #1d2330;
+        --muted: #677085;
+        --line: #dfe3ea;
+        --accent: #2f6fde;
+        --base: #8fb3ef;
+        --episode: #e2574c;
+        --fill: #f2b84b;
+        --ok: #1f8a4c;
+        --bad: #c62f2f;
+        /* 학습 시점 */
+        --early: #d9480f;
+        --late: #1c64c9;
+        /* 평가 집합 */
+        --forget: #e2574c;
+        --retain: #8fb3ef;
+        --test: #6b7280;
+        /* Unlearning 방법 */
+        --m0: #6b7280;
+        --m1: #f08c00;
+        --m2: #2f6fde;
+        --m3: #1f8a4c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          "Malgun Gothic",
+          sans-serif;
+        font-size: 14px;
+      }
+      header {
+        padding: 20px 24px 8px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      header p {
+        margin: 4px 0 0;
+        color: var(--muted);
+      }
+      header nav {
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      header nav a {
+        color: var(--accent);
+        margin-right: 12px;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 12px 16px 40px;
+        display: grid;
+        gap: 16px;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      section h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      h3 {
+        margin: 18px 0 8px;
+        font-size: 13px;
+      }
+      .step {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        line-height: 22px;
+        text-align: center;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 12px;
+        margin-right: 6px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      label.check {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--text);
+        font-size: 13px;
+      }
+      select,
+      input {
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        min-width: 110px;
+      }
+      input[type="checkbox"] {
+        min-width: 0;
+      }
+      button,
+      a.button {
+        font: inherit;
+        padding: 7px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button.ghost,
+      a.button.ghost {
+        background: #e9eef8;
+        color: var(--accent);
+      }
+      button.danger {
+        background: #fbe7e7;
+        color: var(--bad);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .msg {
+        margin-top: 10px;
+        color: var(--muted);
+        min-height: 18px;
+      }
+      .msg.error {
+        color: var(--bad);
+      }
+      .hidden {
+        display: none !important;
+      }
+      .cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 14px;
+        min-width: 120px;
+      }
+      .card .k {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .card .v {
+        font-size: 18px;
+        font-weight: 600;
+        margin-top: 2px;
+        word-break: break-all;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .legend i.dash {
+        height: 0;
+        border-top: 2px dashed currentColor;
+        border-radius: 0;
+        width: 16px;
+        vertical-align: 3px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .two > div {
+        min-width: 0;
+      }
+      @media (max-width: 760px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 작업 진행 막대 */
+      .progress {
+        height: 8px;
+        background: #eef1f5;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .progress div {
+        height: 100%;
+        background: var(--accent);
+        width: 0;
+        transition: width 0.3s;
+      }
+
+      /* 그래프 (SVG) */
+      .chart {
+        width: 100%;
+        overflow-x: auto;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        font-size: 11px;
+        font-family: inherit;
+      }
+      .chart svg text {
+        fill: var(--muted);
+      }
+      .chart .grid-line {
+        stroke: #eef1f5;
+      }
+      .chart .axis {
+        stroke: var(--line);
+      }
+      .chart .clickable {
+        cursor: pointer;
+      }
+
+      /* 표 */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 8px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 6px 8px;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      tbody tr.clickable {
+        cursor: pointer;
+      }
+      tbody tr.clickable:hover {
+        background: #f4f7fd;
+      }
+      tbody tr.selected {
+        background: #e9eef8;
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: 0;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        background: #eef1f5;
+        color: var(--muted);
+      }
+      .tag.ok {
+        background: #e3f4ea;
+        color: var(--ok);
+      }
+      .tag.bad {
+        background: #fbe7e7;
+        color: var(--bad);
+      }
+      td img {
+        width: 32px;
+        height: 32px;
+        image-rendering: pixelated;
+        background: #eef1f5;
+        vertical-align: middle;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>학습 이력과 Unlearning 결과 비교</h1>
+      <p>
+        Step 3 · 실험 실행 → 학습 이력(Early / Late) 확인 → Unlearning
+        방법(M0~M3) 결과 비교 순서로 진행합니다.
+      </p>
+      <nav>
+        <a href="/">← Step 1 데이터 및 삭제 요청</a>
+        <a href="/improve">Step 4 모델 개선 실험 →</a>
+        <a href="/api/docs" target="_blank">API 문서</a>
+      </nav>
+    </header>
+
+    <main>
+      <!-- 1. 실험 실행 / 불러오기 -->
+      <section>
+        <h2><span class="step">1</span>실험 실행 / 불러오기</h2>
+        <div class="row">
+          <label
+            >분할 ID
+            <input
+              id="split-id"
+              type="text"
+              placeholder="예: split_20835ba5092846d1"
+          /></label>
+          <label
+            >삭제 요청 ID
+            <input
+              id="del-id"
+              type="text"
+              placeholder="예: del_b82078ff561eaf12"
+          /></label>
+          <label
+            >Base 모델 ID (선택)
+            <input
+              id="model-id"
+              type="text"
+              placeholder="비우면 Base 부터 학습"
+          /></label>
+          <label
+            >시드
+            <select id="seed">
+              <option value="21">21</option>
+              <option value="42">42</option>
+            </select>
+          </label>
+          <label
+            >실행 모드
+            <select id="run-mode">
+              <option value="mock">mock (빠른 확인용)</option>
+              <option value="research">research (정식 결과)</option>
+            </select>
+          </label>
+          <button id="btn-run">실험 실행</button>
+        </div>
+        <div class="row" style="margin-top: 10px">
+          <label
+            >실험 ID
+            <input
+              id="exp-id"
+              type="text"
+              list="recent-exps"
+              placeholder="예: exp_3f2a..."
+          /></label>
+          <datalist id="recent-exps"></datalist>
+          <button class="ghost" id="btn-load">ID로 불러오기</button>
+          <button class="danger" id="btn-delete-exp">실험 삭제</button>
+        </div>
+        <div id="job" class="hidden">
+          <div class="progress"><div id="job-bar"></div></div>
+        </div>
+        <div id="msg-exp" class="msg" role="status"></div>
+        <div class="cards hidden" id="exp-cards"></div>
+        <p class="note">
+          한 실험은 같은 Base Checkpoint 에서 Early · Late · R_early · R_late
+          를 학습하고, Early / Late 각각에 M1 · M2 · M3 를 적용합니다. Base
+          모델 ID 에 학습이 끝난 M0 모델을 넣으면 그 체크포인트를 Base 로
+          씁니다.
+        </p>
+      </section>
+
+      <!-- 2. V2 학습 이력 -->
+      <section id="sec-history" class="hidden">
+        <h2><span class="step">2</span>학습 이력 (Early / Late)</h2>
+        <div class="row">
+          <div>
+            <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
+              비교할 학습
+            </div>
+            <div class="row" id="run-checks" style="gap: 14px"></div>
+          </div>
+          <label
+            >지표
+            <select id="hist-metric">
+              <option value="loss">학습 Loss</option>
+              <option value="forget_acc">Forget Accuracy</option>
+              <option value="retain_acc">Retain Accuracy</option>
+              <option value="test_acc">Public Test Accuracy</option>
+              <option value="gap_forget" selected>
+                Prediction Gap (Forget)
+              </option>
+              <option value="gap_retain">Prediction Gap (Retain)</option>
+              <option value="gap_test">Prediction Gap (Public Test)</option>
+            </select>
+          </label>
+          <label
+            >예측 기준
+            <select class="basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Training Timeline: 학습 구간별 Base/Episode 사용 -->
+        <h3>학습 타임라인 · 구간별 배치 구성</h3>
+        <div class="chart" id="timeline"></div>
+        <div class="legend">
+          <span><i style="background: var(--episode)"></i>E (Episode 40배치)</span>
+          <span><i style="background: var(--base)"></i>B_core (Base 160배치)</span>
+          <span><i style="background: var(--fill)"></i>B_fill (Base 40배치)</span>
+          <span>▼ 체크포인트</span>
+        </div>
+
+        <!-- Line Chart: Step별 Loss·Accuracy·Prediction Gap -->
+        <h3 id="line-title">Step 별 지표</h3>
+        <div class="chart" id="line"></div>
+        <div class="legend" id="line-legend"></div>
+
+        <!-- Step 선택 / Checkpoint 조회 -->
+        <div class="row" style="margin-top: 14px; align-items: center">
+          <label style="flex: 1; min-width: 200px"
+            >Step 선택 (그래프를 눌러도 됩니다)
+            <input id="step-range" type="range" min="0" max="200" value="200"
+          /></label>
+          <div id="checkpoint-buttons" class="row" style="gap: 6px"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>학습</th>
+                <th class="num">Step</th>
+                <th>이 구간 배치</th>
+                <th class="num">Loss</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap F / R / T</th>
+                <th>체크포인트</th>
+              </tr>
+            </thead>
+            <tbody id="step-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. V3 Unlearning 결과 비교 -->
+      <section id="sec-compare" class="hidden">
+        <h2><span class="step">3</span>Unlearning 결과 비교</h2>
+        <div class="row" style="gap: 18px">
+          <div>
+            <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
+              학습 시점
+            </div>
+            <div class="row" style="gap: 12px">
+              <label class="check"
+                ><input type="checkbox" name="hist" value="early" checked />Early</label
+              >
+              <label class="check"
+                ><input type="checkbox" name="hist" value="late" checked />Late</label
+              >
+            </div>
+          </div>
+          <div>
+            <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
+              방법
+            </div>
+            <div class="row" style="gap: 12px" id="method-checks"></div>
+          </div>
+          <label
+            >Gap · MIA 기준 집합
+            <select id="cmp-subset">
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
+            </select>
+          </label>
+          <label
+            >비용 축
+            <select id="cmp-cost">
+              <option value="seconds">실행 시간 (초)</option>
+              <option value="gradient_updates">Gradient Update 수</option>
+              <option value="checkpoint_bytes">Checkpoint 용량</option>
+            </select>
+          </label>
+          <label
+            >예측 기준
+            <select class="basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
+            </select>
+          </label>
+        </div>
+        <div class="msg" id="msg-cmp"></div>
+
+        <!-- Grouped Bar Chart: Accuracy -->
+        <h3>Accuracy (Forget / Retain / Public Test)</h3>
+        <div class="chart" id="bars"></div>
+        <div class="legend">
+          <span><i style="background: var(--forget)"></i>Forget</span>
+          <span><i style="background: var(--retain)"></i>Retain</span>
+          <span><i style="background: var(--test)"></i>Public Test</span>
+          <span>막대를 누르면 아래 표에서 그 결과를 선택합니다</span>
+        </div>
+
+        <div class="two">
+          <div>
+            <!-- Scatter Plot: 계산 비용 vs Prediction Gap -->
+            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+            <div class="chart" id="scatter"></div>
+            <div class="legend" id="method-legend"></div>
+          </div>
+          <div>
+            <!-- ROC Curve: MIA -->
+            <h3>MIA ROC 곡선 (Loss 기반)</h3>
+            <div class="chart" id="roc"></div>
+            <div class="legend" id="roc-legend"></div>
+          </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <h3>
+          모델 · 실험 조건별 지표
+          <span style="color: var(--muted); font-weight: 400"
+            >· Gap 은 각 학습의 Reference(R_early / R_late) 기준</span
+          >
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>학습 · 방법</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap F / R / T</th>
+                <th class="num">Gap 감소 (F)</th>
+                <th class="num">MIA AUC</th>
+                <th class="num">시간 (초)</th>
+                <th class="num">Grad Update</th>
+                <th>Rollback = Reference</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-table"></tbody>
+          </table>
+        </div>
+
+        <!-- Class-wise Accuracy (선택한 결과) -->
+        <div id="classwise" class="hidden">
+          <h3 id="classwise-title">클래스별 Public Test Accuracy</h3>
+          <div class="chart" id="classwise-chart"></div>
+        </div>
+
+        <!-- 결과 다운로드 -->
+        <div class="row" style="margin-top: 16px">
+          <button id="btn-csv">비교표 CSV 저장</button>
+        </div>
+      </section>
+
+      <!-- 4. 개별 이미지 예측 원자료 -->
+      <section id="sec-samples" class="hidden">
+        <h2><span class="step">4</span>개별 이미지 예측 변화</h2>
+        <div class="row">
+          <label
+            >학습 시점
+            <select id="s-history">
+              <option value="early">Early</option>
+              <option value="late">Late</option>
+            </select>
+          </label>
+          <label
+            >방법 (M0 대비)
+            <select id="s-method">
+              <option value="M1">M1</option>
+              <option value="M2" selected>M2</option>
+              <option value="M3">M3</option>
+            </select>
+          </label>
+          <label
+            >집합
+            <select id="s-subset">
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
+            </select>
+          </label>
+          <label
+            >정렬
+            <select id="s-sort">
+              <option value="gap_change">Gap 이 많이 줄어든 순 (개선)</option>
+              <option value="-gap_change">Gap 이 늘어난 순 (악화)</option>
+              <option value="-gap_after">Reference 와 가장 다른 순</option>
+              <option value="sample_id">sample_id 순</option>
+            </select>
+          </label>
+          <button id="btn-samples">불러오기</button>
+        </div>
+        <div class="msg" id="msg-samples"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>이미지</th>
+                <th>sample_id</th>
+                <th>정답</th>
+                <th>M0 예측</th>
+                <th>적용 후 예측</th>
+                <th class="num">Gap 전</th>
+                <th class="num">Gap 후</th>
+                <th class="num">변화</th>
+              </tr>
+            </thead>
+            <tbody id="s-table"></tbody>
+          </table>
+        </div>
+        <div class="row" style="justify-content: center; margin-top: 10px">
+          <button class="ghost" id="s-prev">이전</button>
+          <span id="s-page" style="color: var(--muted)"></span>
+          <button class="ghost" id="s-next">다음</button>
+        </div>
+      </section>
+
+      <!-- 5. (Step 4) 여러 실험 비교: Baseline 과 개선 모델, CIFAR-10 과 SVHN -->
+      <section id="sec-multi">
+        <h2><span class="step">5</span>여러 실험 함께 비교 (Baseline · 개선 모델)</h2>
+        <div class="row">
+          <label
+            >실험 ID (쉼표로 여러 개)
+            <input
+              id="multi-ids"
+              type="text"
+              list="recent-exps"
+              style="min-width: 320px"
+              placeholder="exp_... , exp_..."
+          /></label>
+          <button class="ghost" id="btn-multi-add">지금 실험 추가</button>
+          <button id="btn-multi">비교 불러오기</button>
+        </div>
+        <div class="row" style="margin-top: 10px; gap: 18px">
+          <label
+            >학습 시점
+            <select id="multi-history">
+              <option value="early">Early</option>
+              <option value="late">Late</option>
+            </select>
+          </label>
+          <label
+            >지표
+            <select id="multi-metric">
+              <option value="gap_forget">Prediction Gap (Forget) ↓</option>
+              <option value="acc_forget">Forget Accuracy</option>
+              <option value="acc_test">Public Test Accuracy ↑</option>
+              <option value="mia">MIA AUC (0.5 에 가까울수록 좋음)</option>
+              <option value="seconds">실행 시간 (초) ↓</option>
+            </select>
+          </label>
+        </div>
+        <div class="msg" id="msg-multi"></div>
+        <div class="chart" id="multi-chart"></div>
+        <div class="legend" id="multi-legend"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>모델 구분</th>
+                <th>실험</th>
+                <th>데이터셋 · 시나리오</th>
+                <th>방법</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap (F)</th>
+                <th class="num">MIA AUC</th>
+                <th class="num">시간 (초)</th>
+              </tr>
+            </thead>
+            <tbody id="multi-table"></tbody>
+          </table>
+        </div>
+        <p class="note">
+          B0 = 공개 Baseline, B1 = 직접 학습한 기본 CNN, B2 = 학습 설정을 바꾼 CNN,
+          B3 = 개선한 Fine-tuning 으로 다시 실행한 M2. 학습 설정과 B0 등록은
+          <a href="/improve">Step 4 모델 개선 실험</a> 화면에서 합니다.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      // ------------------------------------------------------------------ 공통
+      const RUNS = {
+        early: { name: "Early", color: "var(--early)", dash: "" },
+        late: { name: "Late", color: "var(--late)", dash: "" },
+        r_early: { name: "R_early", color: "var(--early)", dash: "5 4" },
+        r_late: { name: "R_late", color: "var(--late)", dash: "5 4" },
+      };
+      const BATCH_COLORS = {
+        E: "var(--episode)",
+        B_core: "var(--base)",
+        B_fill: "var(--fill)",
+      };
+      const METHODS = {
+        M0: { name: "M0 Original", color: "var(--m0)" },
+        M1: { name: "M1 Memory Deletion", color: "var(--m1)" },
+        M2: { name: "M2 Retain Fine-tuning", color: "var(--m2)" },
+        M3: { name: "M3 Rollback + Replay", color: "var(--m3)" },
+      };
+      const SUBSET_NAMES = {
+        forget: "Forget",
+        retain: "Retain",
+        test: "Public Test",
+      };
+      const HISTORY_NAMES = { early: "Early", late: "Late" };
+
+      let experiment = null; // GET /api/experiments/{id}
+      let history = null; // GET /api/experiments/{id}/history
+      let metrics = null; // GET /api/experiments/{id}/metrics
+      let selectedStep = 200;
+      let selectedRow = null; // "early-M2" 처럼 학습-방법
+      let sampleOffset = 0;
+      let savedExperiments = [];
+      const removedExperimentIds = new Set();
+      const SAMPLE_LIMIT = 20;
+
+      const $ = (id) => document.getElementById(id);
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      // API 를 부르고 JSON 을 돌려줍니다. 실패하면 서버가 보낸 message 를 에러로 던집니다.
+      async function api(method, url, body) {
+        const res = await fetch(url, {
+          method,
+          headers: body ? { "Content-Type": "application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detail = data.errors ? " " + JSON.stringify(data.errors) : "";
+          throw new Error(
+            `${res.status} · ${data.message || "요청 실패"}${detail}`,
+          );
+        }
+        return { status: res.status, data };
+      }
+
+      function setMsg(id, text, isError = false) {
+        $(id).textContent = text;
+        $(id).className = "msg" + (isError ? " error" : "");
+      }
+
+      // 버튼을 누르는 동안 비활성화하고, 에러는 그 구역의 메시지 칸에 보여 줍니다.
+      async function run(button, msgId, work) {
+        const buttons = msgId === "msg-exp"
+          ? ["btn-run", "btn-load", "btn-delete-exp"].map($)
+          : [button];
+        buttons.forEach((control) => (control.disabled = true));
+        try {
+          await work();
+        } catch (e) {
+          setMsg(msgId, e.message, true);
+        } finally {
+          buttons.forEach((control) => (control.disabled = false));
+        }
+      }
+
+      function card(k, v, cls = "") {
+        return `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+      }
+
+      const fmt = (n) => (n == null ? "–" : n.toLocaleString("ko-KR"));
+      const pct = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
+      const num = (x, d = 3) => (x == null ? "–" : Number(x).toFixed(d));
+      const bytes = (b) =>
+        b == null
+          ? "–"
+          : b >= 1048576
+            ? (b / 1048576).toFixed(1) + " MB"
+            : (b / 1024).toFixed(0) + " KB";
+      const rowKey = (r) => `${r.history}|${r.method}|${r.run_id || ""}`;
+      const rowName = (r) =>
+        `${HISTORY_NAMES[r.history]} · ${r.method}` +
+        (r.run_id ? ` (${r.run_id.slice(0, 10)})` : "");
+
+      // 예측 기준: 결합 예측(기본) 또는 CNN 만. 백엔드는 CNN 값을 cnn 아래에 따로 줍니다.
+      const cnnOnly = () => document.querySelector(".basis").value === "cnn";
+      const pv = (p, key) => (cnnOnly() ? (p.cnn || {})[key] : p[key]);
+      const accOf = (r, sub) =>
+        cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : r.accuracy[sub];
+      const gapOf = (r, sub) =>
+        cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : r.gap[sub];
+      const aucOf = (r) =>
+        cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc;
+      const className = (c) =>
+        metrics && metrics.class_names ? `${c} · ${metrics.class_names[c]}` : c;
+
+      // ------------------------------------------------------------------ SVG 도우미
+      // 선형 축척: [d0,d1] → [r0,r1]
+      const scale = (d0, d1, r0, r1) => (v) =>
+        d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+
+      function niceTicks(lo, hi, count = 5) {
+        if (hi === lo) return [lo];
+        const raw = (hi - lo) / count;
+        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step =
+          [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ||
+          raw;
+        const ticks = [];
+        for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step)
+          ticks.push(+v.toFixed(10));
+        return ticks;
+      }
+
+      // y 축 눈금과 가로 격자선
+      function yAxis(ticks, y, x0, x1, label) {
+        return ticks
+          .map(
+            (t) =>
+              `<line class="grid-line" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/>` +
+              `<text x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${label(t)}</text>`,
+          )
+          .join("");
+      }
+
+      const svgOpen = (w, h) =>
+        `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
+
+      // ------------------------------------------------------------------ 1. 실험
+      function browserExperiments() {
+        try {
+          const list = JSON.parse(localStorage.getItem("step3-exps") || "[]");
+          return Array.isArray(list)
+            ? list.filter((id) => typeof id === "string")
+            : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveBrowserExperiments(ids) {
+        try {
+          localStorage.setItem("step3-exps", JSON.stringify(ids));
+        } catch {}
+        showRecent();
+      }
+
+      function rememberExperiment(id) {
+        if (removedExperimentIds.has(id)) return;
+        const next = [id, ...browserExperiments().filter((value) => value !== id)];
+        saveBrowserExperiments(next.slice(0, 8));
+      }
+
+      function showRecent() {
+        const labels = new Map(savedExperiments.map((item) => {
+          const label = [item.deletion_request_id, item.run_mode, item.status]
+            .filter(Boolean)
+            .join(" · ");
+          return [item.experiment_id, label];
+        }));
+        const ids = new Set([...browserExperiments(), ...labels.keys()]);
+        const options = [...ids]
+          .filter((id) => !removedExperimentIds.has(id))
+          .map((id) => new Option(labels.get(id) || id, id));
+        $("recent-exps").replaceChildren(...options);
+      }
+
+      async function loadRecentExperiments() {
+        const { data } = await api("GET", "/api/experiments/");
+        savedExperiments = data.items;
+        showRecent();
+      }
+
+      async function deleteExperiment() {
+        const input = $("exp-id");
+        const id = input.value.trim();
+        if (!id) throw new Error("삭제할 실험 ID를 넣으십시오.");
+        if (!window.confirm(
+          `실험 ${id}의 DB 기록, 체크포인트, 예측 파일을 영구 삭제할까요?\n연결된 재실행의 기록과 결과 파일도 함께 삭제됩니다.`,
+        )) return;
+
+        setMsg("msg-exp", "실험을 삭제하는 중…");
+        const { data } = await api("DELETE", `/api/experiments/${encodeURIComponent(id)}`);
+        removedExperimentIds.add(id);
+        saveBrowserExperiments(browserExperiments().filter((value) => value !== id));
+
+        if (input.value.trim() === id) {
+          input.value = "";
+          input.focus();
+        }
+        if (experiment?.experiment_id === id) {
+          experiment = null;
+          history = null;
+          metrics = null;
+          selectedRow = null;
+          for (const section of ["exp-cards", "sec-history", "sec-compare", "sec-samples"])
+            $(section).classList.add("hidden");
+          $("exp-cards").replaceChildren();
+        }
+        const url = new URL(location.href);
+        if (url.searchParams.get("id") === id) {
+          url.searchParams.delete("id");
+          window.history.replaceState(window.history.state, "", url);
+        }
+
+        const compareInput = $("multi-ids");
+        const selected = compareInput.value.split(",").map((value) => value.trim()).filter(Boolean);
+        if (selected.includes(id))
+          compareInput.value = selected.filter((value) => value !== id).join(", ");
+        if (multi?.experiments.some((item) => item.experiment_id === id))
+          showMulti(multi);
+
+        let message = `실험 ${id}의 DB 기록을 삭제했습니다.`;
+        if (data.cleanup_pending)
+          message += ` ${data.cleanup_message || "일부 결과 파일 정리가 아직 완료되지 않았습니다."}`;
+        else if (data.deleted_files > 0)
+          message += ` 결과 파일 ${fmt(data.deleted_files)}개를 삭제했습니다.`;
+        setMsg("msg-exp", message, data.cleanup_pending);
+        loadRecentExperiments().catch(() => {});
+      }
+
+      async function createExperiment() {
+        const body = {
+          split_id: $("split-id").value.trim(),
+          deletion_request_id: $("del-id").value.trim(),
+          run_mode: $("run-mode").value,
+          config: { seed: Number($("seed").value) },
+        };
+        const modelId = $("model-id").value.trim();
+        if (modelId) body.model_id = modelId;
+        if (!body.split_id || !body.deletion_request_id)
+          throw new Error("분할 ID 와 삭제 요청 ID 를 넣으십시오.");
+        setMsg("msg-exp", "실험을 요청하는 중…");
+        const { data } = await api("POST", "/api/experiments/", body);
+        $("exp-id").value = data.experiment_id;
+        rememberExperiment(data.experiment_id);
+        await waitForJob(data.job_id);
+        await loadExperiment(data.experiment_id);
+      }
+
+      // 작업이 끝날 때까지 /api/jobs/{id} 를 1.5초마다 확인합니다.
+      async function waitForJob(jobId) {
+        $("job").classList.remove("hidden");
+        try {
+          for (;;) {
+            const { data: job } = await api("GET", `/api/jobs/${jobId}`);
+            const p = job.progress || {};
+            const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
+            $("job-bar").style.width = percent + "%";
+            setMsg(
+              "msg-exp",
+              `작업 ${job.job_id} · ${job.status}` +
+                (p.stage ? ` · ${p.stage}` : "") +
+                (p.message ? ` · ${p.message}` : "") +
+                ` (${Math.round(percent)}%)`,
+            );
+            if (job.status === "succeeded") return job;
+            if (job.status === "failed")
+              throw new Error(
+                `작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`,
+              );
+            await sleep(1500);
+          }
+        } finally {
+          $("job").classList.add("hidden");
+        }
+      }
+
+      async function loadExperiment(id) {
+        id = (id || "").trim();
+        if (!id) throw new Error("실험 ID 를 넣으십시오.");
+        setMsg("msg-exp", "실험을 불러오는 중…");
+        const { data } = await api("GET", `/api/experiments/${id}`);
+        experiment = data;
+        $("exp-id").value = data.experiment_id;
+        rememberExperiment(data.experiment_id);
+        const done = data.status === "succeeded";
+        $("exp-cards").innerHTML =
+          card("실험 ID", data.experiment_id) +
+          card(
+            "상태",
+            data.status,
+            done ? "ok" : data.status === "failed" ? "bad" : "",
+          ) +
+          card("분할", data.split_id) +
+          card("삭제 요청", data.deletion_request_id) +
+          (data.model_id ? card("Base 모델", data.model_id) : "") +
+          card("시드", (data.config && data.config.seed) ?? "–") +
+          card("실행 모드", data.run_mode);
+        $("exp-cards").classList.remove("hidden");
+
+        if (!done) {
+          if (data.status !== "failed" && data.job_id) {
+            await waitForJob(data.job_id);
+            return loadExperiment(id);
+          }
+          setMsg("msg-exp", "이 실험은 결과가 없습니다.", true);
+          return;
+        }
+
+        const [h, m] = await Promise.all([
+          api("GET", `/api/experiments/${id}/history`),
+          api("GET", `/api/experiments/${id}/metrics`),
+        ]);
+        history = h.data;
+        metrics = m.data;
+        selectedRow = null;
+        setupHistory();
+        drawCompare();
+        for (const s of ["sec-history", "sec-compare", "sec-samples"])
+          $(s).classList.remove("hidden");
+        setMsg(
+          "msg-exp",
+          `실험 ${id} 를 불러왔습니다.` +
+            (data.run_mode === "mock"
+              ? " (mock 결과는 정식 결과에 섞지 마십시오)"
+              : ""),
+        );
+        sampleOffset = 0;
+        loadSamples().catch((e) => setMsg("msg-samples", e.message, true));
+      }
+
+      // ------------------------------------------------------------------ 2. 학습 이력
+      const runsById = () =>
+        Object.fromEntries(history.runs.map((r) => [r.run, r]));
+      const maxStep = () =>
+        Math.max(
+          ...history.runs.flatMap((r) => r.points.map((p) => p.step)),
+          1,
+        );
+      const checkedRuns = () =>
+        [...document.querySelectorAll("input[name=run]:checked")].map(
+          (x) => x.value,
+        );
+
+      function setupHistory() {
+        $("run-checks").innerHTML = history.runs
+          .map((r) => {
+            const s = RUNS[r.run] || { name: r.run };
+            return `<label class="check"><input type="checkbox" name="run" value="${r.run}" checked />${s.name}</label>`;
+          })
+          .join("");
+        document
+          .querySelectorAll("input[name=run]")
+          .forEach((x) => x.addEventListener("change", drawHistory));
+        $("step-range").max = maxStep();
+        selectedStep = maxStep();
+        $("step-range").value = selectedStep;
+        $("checkpoint-buttons").innerHTML =
+          `<span style="color:var(--muted);font-size:12px">체크포인트</span>` +
+          history.checkpoint_steps
+            .map(
+              (s) =>
+                `<button class="ghost" data-step="${s}" style="padding:4px 10px">${s}</button>`,
+            )
+            .join("");
+        $("checkpoint-buttons")
+          .querySelectorAll("button")
+          .forEach((b) =>
+            b.addEventListener("click", () => selectStep(+b.dataset.step)),
+          );
+        drawHistory();
+      }
+
+      function selectStep(step) {
+        selectedStep = step;
+        $("step-range").value = step;
+        drawLine();
+        drawStepTable();
+      }
+
+      function drawHistory() {
+        drawTimeline();
+        drawLine();
+        drawStepTable();
+      }
+
+      // Training Timeline: 학습마다 한 줄, 구간을 배치 집합 색으로 칠합니다.
+      function drawTimeline() {
+        const runs = history.runs.filter((r) => checkedRuns().includes(r.run));
+        const W = 900,
+          L = 80,
+          R = 20,
+          rowH = 26,
+          T = 10;
+        const H = T + runs.length * rowH + 30;
+        const x = scale(0, maxStep(), L, W - R);
+        let s = svgOpen(W, H);
+        runs.forEach((r, i) => {
+          const y = T + i * rowH;
+          s += `<text x="${L - 8}" y="${y + 15}" text-anchor="end" style="fill:var(--text)">${(RUNS[r.run] || { name: r.run }).name}</text>`;
+          for (const seg of r.segments) {
+            const w = x(seg.end) - x(seg.start);
+            s += `<rect x="${x(seg.start)}" y="${y + 2}" width="${w}" height="${rowH - 8}" rx="3" fill="${BATCH_COLORS[seg.batch_set] || "#ccc"}"><title>${r.run} · Step ${seg.start}–${seg.end} · ${seg.batch_set}</title></rect>`;
+            if (w > 34)
+              s += `<text x="${x(seg.start) + w / 2}" y="${y + 15}" text-anchor="middle" style="fill:#fff;font-weight:600">${seg.batch_set}</text>`;
+          }
+          for (const c of r.checkpoints || [])
+            s += `<text x="${x(c.step)}" y="${y + 3}" text-anchor="middle" style="fill:var(--text);font-size:9px">▼</text>`;
+        });
+        const ay = T + runs.length * rowH + 4;
+        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${ay}" y2="${ay}"/>`;
+        for (const t of history.checkpoint_steps)
+          s += `<text x="${x(t)}" y="${ay + 16}" text-anchor="middle">${t}</text>`;
+        s += `<line x1="${x(selectedStep)}" x2="${x(selectedStep)}" y1="${T}" y2="${ay}" stroke="var(--text)" stroke-width="1.5"/>`;
+        $("timeline").innerHTML = s + "</svg>";
+      }
+
+      // Line Chart: 고른 지표를 학습마다 선으로 그립니다. 체크포인트는 세로 점선.
+      function drawLine() {
+        const metric = $("hist-metric").value;
+        const isAcc = metric.endsWith("_acc");
+        $("line-title").textContent =
+          "Step 별 " +
+          $("hist-metric").selectedOptions[0].textContent.trim() +
+          (cnnOnly() ? " · CNN 만" : " · 결합 예측");
+        const runs = history.runs.filter(
+          (r) =>
+            checkedRuns().includes(r.run) &&
+            r.points.some((p) => pv(p, metric) != null),
+        );
+        const W = 900,
+          H = 300,
+          L = 56,
+          R = 20,
+          T = 14,
+          B = 34;
+        const vals = runs.flatMap((r) =>
+          r.points.map((p) => pv(p, metric)).filter((v) => v != null),
+        );
+        let lo = Math.min(...vals, isAcc ? 1 : Infinity),
+          hi = Math.max(...vals, 0);
+        if (!vals.length) (lo = 0), (hi = 1);
+        if (metric.startsWith("gap") || metric === "loss") lo = 0;
+        if (isAcc) {
+          lo = Math.max(0, Math.floor(lo * 10) / 10);
+          hi = Math.min(1, Math.ceil(hi * 10) / 10);
+        }
+        const x = scale(0, maxStep(), L, W - R);
+        const y = scale(lo, hi || 1, H - B, T);
+        const label = isAcc ? (t) => Math.round(t * 100) + "%" : (t) => t;
+        let s = svgOpen(W, H);
+        s += yAxis(niceTicks(lo, hi || 1), y, L, W - R, label);
+        for (const t of history.checkpoint_steps) {
+          s += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="#b9c0cc" stroke-dasharray="2 3"/>`;
+          s += `<text x="${x(t)}" y="${H - B + 16}" text-anchor="middle">${t}</text>`;
+        }
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
+        for (const r of runs) {
+          const st = RUNS[r.run] || { color: "#888", dash: "" };
+          const pts = r.points.filter((p) => pv(p, metric) != null);
+          const d = pts
+            .map((p, i) => `${i ? "L" : "M"}${x(p.step)},${y(pv(p, metric))}`)
+            .join(" ");
+          s += `<path d="${d}" fill="none" stroke="${st.color}" stroke-width="2" stroke-dasharray="${st.dash}"/>`;
+          // 체크포인트 위치의 점
+          const ck = new Set((r.checkpoints || []).map((c) => c.step));
+          for (const p of pts.filter((p) => ck.has(p.step)))
+            s += `<circle cx="${x(p.step)}" cy="${y(pv(p, metric))}" r="3.5" fill="${st.color}"><title>${st.name || r.run} · Step ${p.step} · ${isAcc ? pct(pv(p, metric)) : num(pv(p, metric))}</title></circle>`;
+        }
+        s += `<line x1="${x(selectedStep)}" x2="${x(selectedStep)}" y1="${T}" y2="${H - B}" stroke="var(--text)" stroke-width="1.5"/>`;
+        // 그래프를 누르면 그 위치의 Step 을 고릅니다.
+        s += `<rect id="line-hit" class="clickable" x="${L}" y="${T}" width="${W - R - L}" height="${H - B - T}" fill="transparent"/>`;
+        $("line").innerHTML = s + "</svg>";
+        const svg = $("line").querySelector("svg");
+        $("line-hit").addEventListener("click", (e) => {
+          const pt = svg.createSVGPoint();
+          pt.x = e.clientX;
+          pt.y = e.clientY;
+          const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+          const step = Math.round(((p.x - L) / (W - R - L)) * maxStep());
+          selectStep(nearestStep(Math.max(0, Math.min(maxStep(), step))));
+        });
+        $("line-legend").innerHTML = runs
+          .map((r) => {
+            const st = RUNS[r.run] || { color: "#888", name: r.run };
+            return st.dash
+              ? `<span style="color:${st.color}"><i class="dash"></i><span style="color:var(--muted)">${st.name} (Reference)</span></span>`
+              : `<span><i style="background:${st.color}"></i>${st.name}</span>`;
+          })
+          .join("");
+      }
+
+      // 기록된 Step 중 가장 가까운 것
+      function nearestStep(step) {
+        const steps = [
+          ...new Set(history.runs.flatMap((r) => r.points.map((p) => p.step))),
+        ];
+        return steps.reduce(
+          (a, b) => (Math.abs(b - step) < Math.abs(a - step) ? b : a),
+          steps[0],
+        );
+      }
+
+      function pointAt(r, step) {
+        let best = null;
+        for (const p of r.points) if (p.step <= step) best = p;
+        return best;
+      }
+
+      function drawStepTable() {
+        const rows = history.runs.filter((r) => checkedRuns().includes(r.run));
+        $("step-table").innerHTML = rows
+          .map((r) => {
+            const p = pointAt(r, selectedStep) || {};
+            const seg = r.segments.find(
+              (g) => selectedStep > g.start && selectedStep <= g.end,
+            ) || r.segments[0];
+            const ck = (r.checkpoints || []).find(
+              (c) => c.step === selectedStep,
+            );
+            const st = RUNS[r.run] || { color: "#888", name: r.run };
+            return (
+              `<tr><td><span class="dot" style="background:${st.color}"></span>${st.name}</td>` +
+              `<td class="num">${p.step ?? "–"}</td>` +
+              `<td><span class="tag" style="background:${BATCH_COLORS[seg.batch_set]};color:#fff">${seg.batch_set}</span></td>` +
+              `<td class="num">${num(p.loss)}</td><td class="num">${pct(pv(p, "forget_acc"))}</td>` +
+              `<td class="num">${pct(pv(p, "retain_acc"))}</td><td class="num">${pct(pv(p, "test_acc"))}</td>` +
+              `<td class="num">${num(pv(p, "gap_forget"))} / ${num(pv(p, "gap_retain"))} / ${num(pv(p, "gap_test"))}</td>` +
+              `<td>${ck ? `<span class="tag ok">저장됨 · ${bytes(ck.size_bytes)}</span>` : `<span class="tag">없음</span>`}</td></tr>`
+            );
+          })
+          .join("");
+      }
+
+      // ------------------------------------------------------------------ 3. 결과 비교
+      function setupMethodChecks() {
+        $("method-checks").innerHTML = Object.keys(METHODS)
+          .map(
+            (m) =>
+              `<label class="check"><input type="checkbox" name="method" value="${m}" checked /><span class="dot" style="background:${METHODS[m].color}"></span>${m}</label>`,
+          )
+          .join("");
+        document
+          .querySelectorAll("input[name=method], input[name=hist]")
+          .forEach((x) => x.addEventListener("change", drawCompare));
+        $("method-legend").innerHTML = Object.entries(METHODS)
+          .map(
+            ([, v]) => `<span><i style="background:${v.color}"></i>${v.name}</span>`,
+          )
+          .join("") + `<span>● Early ◆ Late</span>`;
+      }
+
+      function shownRows() {
+        const hs = [
+          ...document.querySelectorAll("input[name=hist]:checked"),
+        ].map((x) => x.value);
+        const ms = [
+          ...document.querySelectorAll("input[name=method]:checked"),
+        ].map((x) => x.value);
+        return metrics.rows.filter(
+          (r) => hs.includes(r.history) && ms.includes(r.method),
+        );
+      }
+
+      function selectRow(key) {
+        selectedRow = selectedRow === key ? null : key;
+        drawCompare();
+        if (selectedRow) {
+          const [h, m] = selectedRow.split("|");
+          $("s-history").value = h;
+          if (m !== "M0") $("s-method").value = m;
+          sampleOffset = 0;
+          loadSamples().catch((e) => setMsg("msg-samples", e.message, true));
+        }
+      }
+
+      function drawCompare() {
+        const rows = shownRows();
+        setMsg(
+          "msg-cmp",
+          rows.length ? "" : "학습 시점과 방법을 하나 이상 고르십시오.",
+        );
+        drawGroupedBars(rows);
+        drawScatter(rows);
+        drawRoc(rows);
+        drawCompareTable(rows);
+        drawClasswise();
+      }
+
+      // Grouped Bar Chart: 학습·방법마다 Forget / Retain / Test 막대 3개
+      function drawGroupedBars(rows) {
+        const W = 900,
+          H = 260,
+          L = 46,
+          R = 10,
+          T = 12,
+          B = 42;
+        const y = scale(0, 1, H - B, T);
+        const gw = (W - L - R) / Math.max(rows.length, 1);
+        const bw = Math.min(22, (gw - 14) / 3);
+        let s = svgOpen(W, H);
+        s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
+        rows.forEach((r, i) => {
+          const key = rowKey(r);
+          const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
+          const sel = selectedRow === key;
+          if (sel)
+            s += `<rect x="${L + i * gw + 2}" y="${T}" width="${gw - 4}" height="${H - B - T}" fill="#e9eef8" rx="4"/>`;
+          ["forget", "retain", "test"].forEach((sub, j) => {
+            const v = accOf(r, sub);
+            if (v == null) return;
+            s += `<rect class="clickable" data-key="${key}" x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${sub})"><title>${rowName(r)} · ${SUBSET_NAMES[sub]} ${pct(v)}</title></rect>`;
+          });
+          s += `<text class="clickable" data-key="${key}" x="${L + i * gw + gw / 2}" y="${H - B + 15}" text-anchor="middle" style="fill:${sel ? "var(--accent)" : "var(--text)"}">${HISTORY_NAMES[r.history]}</text>`;
+          s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 30}" text-anchor="middle" style="fill:${METHODS[r.method] ? METHODS[r.method].color : "#888"};font-weight:600">${r.method}</text>`;
+        });
+        $("bars").innerHTML = s + "</svg>";
+        bindClicks($("bars"));
+      }
+
+      function bindClicks(el) {
+        el.querySelectorAll("[data-key]").forEach((n) =>
+          n.addEventListener("click", () => selectRow(n.dataset.key)),
+        );
+      }
+
+      // Scatter Plot: x = 계산 비용, y = Reference 대비 Prediction Gap
+      function drawScatter(rows) {
+        const sub = $("cmp-subset").value;
+        const costKey = $("cmp-cost").value;
+        const costLabel = $("cmp-cost").selectedOptions[0].textContent;
+        $("scatter-title").textContent =
+          `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
+        const pts = rows.filter(
+          (r) => r.cost && r.cost[costKey] != null && gapOf(r, sub) != null,
+        );
+        const W = 440,
+          H = 300,
+          L = 52,
+          R = 16,
+          T = 14,
+          B = 40;
+        const xs = pts.map((r) => r.cost[costKey]);
+        const ys = pts.map((r) => gapOf(r, sub));
+        const xhi = Math.max(...xs, 1) * 1.1;
+        const yhi = Math.max(...ys, 0.01) * 1.15;
+        const x = scale(0, xhi, L, W - R);
+        const y = scale(0, yhi, H - B, T);
+        const xl =
+          costKey === "checkpoint_bytes" ? (t) => bytes(t) : (t) => fmt(t);
+        let s = svgOpen(W, H);
+        s += yAxis(niceTicks(0, yhi, 4), y, L, W - R, (t) => t);
+        for (const t of niceTicks(0, xhi, 4))
+          s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${xl(t)}</text>`;
+        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${costLabel}</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
+        for (const r of pts) {
+          const key = rowKey(r);
+          const cx = x(r.cost[costKey]),
+            cy = y(gapOf(r, sub));
+          const c = METHODS[r.method] ? METHODS[r.method].color : "#888";
+          const sel = selectedRow === key;
+          const size = sel ? 8 : 6;
+          const stroke = sel ? `stroke="var(--text)" stroke-width="2"` : "";
+          s +=
+            r.history === "early"
+              ? `<circle class="clickable" data-key="${key}" cx="${cx}" cy="${cy}" r="${size}" fill="${c}" ${stroke}>`
+              : `<rect class="clickable" data-key="${key}" x="${cx - size}" y="${cy - size}" width="${size * 2}" height="${size * 2}" transform="rotate(45 ${cx} ${cy})" fill="${c}" ${stroke}>`;
+          s += `<title>${rowName(r)} · ${costLabel} ${xl(r.cost[costKey])} · Gap ${num(gapOf(r, sub))}</title>`;
+          s += r.history === "early" ? "</circle>" : "</rect>";
+          s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${r.history === "early" ? "E" : "L"}·${r.method}</text>`;
+        }
+        $("scatter").innerHTML = s + "</svg>";
+        bindClicks($("scatter"));
+      }
+
+      // ROC Curve: MIA. 대각선(AUC 0.5)에 가까울수록 Episode 를 구별하기 어렵습니다.
+      function drawRoc(rows) {
+        const pts = rows.filter((r) => r.mia && r.mia.fpr && r.mia.fpr.length);
+        const W = 440,
+          H = 300,
+          L = 46,
+          R = 16,
+          T = 14,
+          B = 40;
+        const S = Math.min(W - L - R, H - T - B);
+        const x = scale(0, 1, L, L + S);
+        const y = scale(0, 1, T + S, T);
+        let s = svgOpen(W, H);
+        s += yAxis([0, 0.5, 1], y, L, L + S, (t) => t);
+        for (const t of [0, 0.5, 1])
+          s += `<text x="${x(t)}" y="${T + S + 15}" text-anchor="middle">${t}</text>`;
+        s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#b9c0cc" stroke-dasharray="4 4"/>`;
+        s += `<text x="${L + S / 2}" y="${H - 4}" text-anchor="middle">FPR (Non-member 를 Member 로)</text>`;
+        s += `<text transform="translate(12 ${T + S / 2}) rotate(-90)" text-anchor="middle">TPR</text>`;
+        for (const r of pts) {
+          const key = rowKey(r);
+          const c = METHODS[r.method] ? METHODS[r.method].color : "#888";
+          const d = r.mia.fpr
+            .map((f, i) => `${i ? "L" : "M"}${x(f)},${y(r.mia.tpr[i])}`)
+            .join(" ");
+          const sel = selectedRow === key;
+          const dim = selectedRow && !sel ? 0.25 : 1;
+          s += `<path class="clickable" data-key="${key}" d="${d}" fill="none" stroke="${c}" stroke-width="${sel ? 3 : 2}" stroke-opacity="${dim}" stroke-dasharray="${r.history === "late" ? "6 3" : ""}"><title>${rowName(r)} · AUC ${num(r.mia.auc)}</title></path>`;
+        }
+        $("roc").innerHTML = s + "</svg>";
+        bindClicks($("roc"));
+        $("roc-legend").innerHTML =
+          pts
+            .map(
+              (r) =>
+                `<span><i style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></i>${rowName(r)} AUC ${num(r.mia.auc)}</span>`,
+            )
+            .join("") +
+          `<span>실선 Early · 점선 Late · 대각선 = AUC 0.5` +
+          (cnnOnly() ? " · 곡선은 결합 예측 기준 (CNN AUC 는 표에)" : "") +
+          `</span>`;
+      }
+
+      function drawCompareTable(rows) {
+        $("cmp-table").innerHTML = rows
+          .map((r) => {
+            const key = rowKey(r);
+            const rc = r.rollback_check;
+            const rcCell = rc
+              ? `<span class="tag ${rc.passed ? "ok" : "bad"}">${rc.passed ? "일치" : "불일치"} · 최대 차 ${Number(rc.max_abs_diff).toExponential(1)}</span>`
+              : `<span class="tag">해당 없음</span>`;
+            const gr = gapReduction(r);
+            return (
+              `<tr class="clickable ${selectedRow === key ? "selected" : ""}" data-key="${key}">` +
+              `<td><span class="dot" style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></span>${HISTORY_NAMES[r.history]} · ${METHODS[r.method] ? METHODS[r.method].name : r.method}${r.run_id ? ` <span class="tag">${r.run_id.slice(0, 10)}</span>` : ""}</td>` +
+              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
+              `<td class="num">${num(gapOf(r, "forget"))} / ${num(gapOf(r, "retain"))} / ${num(gapOf(r, "test"))}</td>` +
+              `<td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>` +
+              `<td class="num">${num(aucOf(r))}</td>` +
+              `<td class="num">${r.cost ? num(r.cost.seconds, 1) : "–"}</td>` +
+              `<td class="num">${r.cost ? fmt(r.cost.gradient_updates) : "–"}</td>` +
+              `<td>${rcCell}</td></tr>`
+            );
+          })
+          .join("");
+        bindClicks($("cmp-table"));
+      }
+
+      // Gap 감소 = M0 의 Forget Gap − 이 방법의 Forget Gap. CNN 만 볼 때는 cnn 값으로 계산합니다.
+      function gapReduction(r) {
+        if (r.method === "M0") return null;
+        if (!cnnOnly()) return r.gap_reduction ? r.gap_reduction.forget : null;
+        const m0 = metrics.rows.find(
+          (x) => x.history === r.history && x.method === "M0" && !x.run_id,
+        );
+        const a = m0 && gapOf(m0, "forget"),
+          b = gapOf(r, "forget");
+        return a == null || b == null ? null : a - b;
+      }
+
+      // 선택한 결과의 클래스별 Public Test Accuracy 를 M0 과 나란히 보여 줍니다.
+      function drawClasswise() {
+        const r = metrics.rows.find((r) => rowKey(r) === selectedRow);
+        if (!r || !r.class_accuracy) {
+          $("classwise").classList.add("hidden");
+          return;
+        }
+        const base = metrics.rows.find(
+          (x) => x.history === r.history && x.method === "M0",
+        );
+        $("classwise").classList.remove("hidden");
+        $("classwise-title").textContent =
+          `클래스별 Public Test Accuracy · ${rowName(r)}` +
+          (base && r.method !== "M0" ? " (회색 = M0)" : "");
+        const n = r.class_accuracy.length;
+        const W = 900,
+          H = 220,
+          L = 46,
+          R = 10,
+          T = 12,
+          B = 34;
+        const y = scale(0, 1, H - B, T);
+        const gw = (W - L - R) / n;
+        const bw = Math.min(26, (gw - 10) / 2);
+        const c = METHODS[r.method] ? METHODS[r.method].color : "#888";
+        let s = svgOpen(W, H);
+        s += yAxis([0, 0.5, 1], y, L, W - R, (t) => t * 100 + "%");
+        r.class_accuracy.forEach((v, i) => {
+          const gx = L + i * gw + gw / 2;
+          if (base && r.method !== "M0") {
+            const b = base.class_accuracy[i];
+            s += `<rect x="${gx - bw}" y="${y(b)}" width="${bw - 2}" height="${H - B - y(b)}" fill="#c9ced8"><title>M0 ${pct(b)}</title></rect>`;
+            s += `<rect x="${gx}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="${c}"><title>${r.method} ${pct(v)}</title></rect>`;
+          } else {
+            s += `<rect x="${gx - bw / 2}" y="${y(v)}" width="${bw}" height="${H - B - y(v)}" fill="${c}"><title>${pct(v)}</title></rect>`;
+          }
+          s += `<text x="${gx}" y="${H - B + 15}" text-anchor="middle">${metrics.class_names ? metrics.class_names[i] : i}</text>`;
+        });
+        $("classwise-chart").innerHTML = s + "</svg>";
+      }
+
+      // 화면의 비교표를 CSV 로 저장합니다.
+      function downloadCsv() {
+        const head = [
+          "basis",
+          "run_id",
+          "history",
+          "method",
+          "forget_acc",
+          "retain_acc",
+          "test_acc",
+          "gap_forget",
+          "gap_retain",
+          "gap_test",
+          "gap_reduction_forget",
+          "mia_auc",
+          "seconds",
+          "gradient_updates",
+          "checkpoint_bytes",
+          "rollback_passed",
+        ];
+        const lines = shownRows().map((r) =>
+          [
+            cnnOnly() ? "cnn" : "combined",
+            r.run_id,
+            r.history,
+            r.method,
+            accOf(r, "forget"),
+            accOf(r, "retain"),
+            accOf(r, "test"),
+            gapOf(r, "forget"),
+            gapOf(r, "retain"),
+            gapOf(r, "test"),
+            gapReduction(r),
+            aucOf(r),
+            r.cost ? r.cost.seconds : "",
+            r.cost ? r.cost.gradient_updates : "",
+            r.cost ? r.cost.checkpoint_bytes : "",
+            r.rollback_check ? r.rollback_check.passed : "",
+          ]
+            .map((v) => (v == null ? "" : v))
+            .join(","),
+        );
+        const blob = new Blob([[head.join(","), ...lines].join("\n")], {
+          type: "text/csv",
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${experiment.experiment_id}_comparison.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      // ------------------------------------------------------------------ 4. 개별 이미지
+      async function loadSamples() {
+        const id = experiment?.experiment_id;
+        if (!id) return;
+        const q = new URLSearchParams({
+          history: $("s-history").value,
+          method: $("s-method").value,
+          subset: $("s-subset").value,
+          sort: $("s-sort").value,
+          limit: SAMPLE_LIMIT,
+          offset: sampleOffset,
+        });
+        setMsg("msg-samples", "불러오는 중…");
+        const { data } = await api(
+          "GET",
+          `/api/experiments/${id}/samples?${q}`,
+        );
+        if (experiment?.experiment_id !== id) return;
+        const pred = (p, label) =>
+          p == null
+            ? "–"
+            : `<span class="${p === label ? "ok" : "bad"}">${className(p)}</span>`;
+        $("s-table").innerHTML = data.items
+          .map((it) => {
+            const ch = it.gap_change ?? it.gap_after - it.gap_before;
+            return (
+              `<tr><td><img loading="lazy" src="/api/samples/${it.sample_id}/image" alt=""></td>` +
+              `<td>${it.sample_id}</td><td>${className(it.label)}</td>` +
+              `<td>${pred(it.pred_before, it.label)}</td><td>${pred(it.pred_after, it.label)}</td>` +
+              `<td class="num">${num(it.gap_before)}</td><td class="num">${num(it.gap_after)}</td>` +
+              `<td class="num ${ch < 0 ? "ok" : ch > 0 ? "bad" : ""}">${(ch > 0 ? "+" : "") + num(ch)}</td></tr>`
+            );
+          })
+          .join("");
+        const end = Math.min(data.offset + data.items.length, data.total);
+        $("s-page").textContent = data.total
+          ? `${fmt(data.offset + 1)}–${fmt(end)} / ${fmt(data.total)}`
+          : "결과 없음";
+        $("s-prev").disabled = data.offset === 0;
+        $("s-next").disabled = end >= data.total;
+        setMsg(
+          "msg-samples",
+          `${HISTORY_NAMES[$("s-history").value]} · M0 → ${$("s-method").value} · ${SUBSET_NAMES[$("s-subset").value]} 집합. Gap 은 Reference 와의 확률 차이이며 줄어들수록(초록) Reference 에 가까워진 것입니다.`,
+        );
+      }
+
+      // ------------------------------------------------------------------ 버튼 연결
+      $("btn-run").addEventListener("click", (e) =>
+        run(e.target, "msg-exp", createExperiment),
+      );
+      $("btn-load").addEventListener("click", (e) =>
+        run(e.target, "msg-exp", () => loadExperiment($("exp-id").value)),
+      );
+      $("btn-delete-exp").addEventListener("click", (e) =>
+        run(e.target, "msg-exp", deleteExperiment),
+      );
+      $("hist-metric").addEventListener("change", drawLine);
+      $("step-range").addEventListener("input", (e) =>
+        selectStep(nearestStep(+e.target.value)),
+      );
+      $("cmp-subset").addEventListener("change", drawCompare);
+      $("cmp-cost").addEventListener("change", drawCompare);
+      $("btn-csv").addEventListener("click", downloadCsv);
+      // 두 구역의 "예측 기준" 선택을 같은 값으로 맞춥니다.
+      document.querySelectorAll(".basis").forEach((sel) =>
+        sel.addEventListener("change", () => {
+          document
+            .querySelectorAll(".basis")
+            .forEach((o) => (o.value = sel.value));
+          if (history) drawHistory();
+          if (metrics) drawCompare();
+        }),
+      );
+      $("btn-samples").addEventListener("click", (e) => {
+        sampleOffset = 0;
+        run(e.target, "msg-samples", loadSamples);
+      });
+      $("s-prev").addEventListener("click", (e) => {
+        sampleOffset = Math.max(0, sampleOffset - SAMPLE_LIMIT);
+        run(e.target, "msg-samples", loadSamples);
+      });
+      $("s-next").addEventListener("click", (e) => {
+        sampleOffset += SAMPLE_LIMIT;
+        run(e.target, "msg-samples", loadSamples);
+      });
+
+      // ------------------------------------------------------------------ 5. 여러 실험 비교 (Step 4)
+      const TAG_COLORS = { B0: "#6b7280", B1: "#f08c00", B2: "#2f6fde", B3: "#1f8a4c" };
+      let multi = null; // GET /api/improvements/compare
+
+      async function loadMulti() {
+        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
+        if (!ids.length) throw new Error("실험 ID 를 하나 이상 넣으십시오.");
+        setMsg("msg-multi", "불러오는 중…");
+        const { data } = await api(
+          "GET",
+          `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`,
+        );
+        data.experiments
+          .filter((item) => item.status !== "not_found")
+          .forEach((item) => rememberExperiment(item.experiment_id));
+        showMulti(data);
+      }
+
+      function showMulti(data) {
+        const experiments = data.experiments.filter((item) => !removedExperimentIds.has(item.experiment_id));
+        const datasets = new Set(experiments.map((item) => item.dataset_id));
+        const baselines = data.baselines.filter((item) => datasets.has(item.dataset_id));
+        multi = { ...data, experiments, baselines };
+        if (!experiments.length) {
+          for (const section of ["multi-table", "multi-chart", "multi-legend"])
+            $(section).replaceChildren();
+          setMsg("msg-multi", "");
+          return;
+        }
+        const notDone = experiments.filter((e) => e.status !== "succeeded");
+        setMsg(
+          "msg-multi",
+          `실험 ${experiments.length}개 · B0 ${baselines.length}개` +
+            (notDone.length
+              ? ` · 결과 없음: ${notDone.map((e) => `${e.experiment_id.slice(0, 12)}(${e.status})`).join(", ")}`
+              : ""),
+          notDone.length > 0,
+        );
+        drawMulti();
+      }
+
+      // 비교할 행: 실험마다 고른 학습 시점의 M0~M3 (+ 다시 실행한 M2 = B3) 와 B0
+      function multiRows() {
+        if (!multi) return [];
+        const hist = $("multi-history").value;
+        const rows = multi.baselines
+          .filter((b) => !b.history || b.history === hist)
+          .map((b) => ({
+            model_tag: "B0", exp: b.name, data: `${b.dataset_id}${b.scenario ? " · " + b.scenario : ""}`,
+            method: "Baseline", accuracy: b.metrics.accuracy, gap: b.metrics.gap || {},
+            mia: { auc: b.metrics.mia_auc }, cost: b.cost || {},
+          }));
+        for (const e of multi.experiments)
+          for (const r of e.rows || [])
+            if (r.history === hist)
+              rows.push({
+                ...r,
+                exp: e.experiment_id.slice(0, 12) + (e.run_mode === "mock" ? " (mock)" : ""),
+                data: `${e.dataset_id} · ${e.scenario || ""}`,
+                method: r.method + (r.run_id ? ` · ${r.run_id.slice(0, 10)}` : ""),
+              });
+        return rows;
+      }
+
+      function multiValue(r) {
+        const k = $("multi-metric").value;
+        if (k === "gap_forget") return gapOf(r, "forget");
+        if (k === "acc_forget") return accOf(r, "forget");
+        if (k === "acc_test") return accOf(r, "test");
+        if (k === "mia") return aucOf(r);
+        return r.cost ? r.cost.seconds : null;
+      }
+
+      function drawMulti() {
+        const rows = multiRows();
+        $("multi-table").innerHTML = rows
+          .map(
+            (r) =>
+              `<tr><td><span class="tag" style="background:${TAG_COLORS[r.model_tag] || "#888"};color:#fff">${r.model_tag || "?"}</span></td>` +
+              `<td>${r.exp}</td><td>${r.data}</td><td>${r.method}</td>` +
+              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td>` +
+              `<td class="num">${pct(accOf(r, "test"))}</td><td class="num">${num(gapOf(r, "forget"))}</td>` +
+              `<td class="num">${num(aucOf(r))}</td><td class="num">${r.cost && r.cost.seconds != null ? num(r.cost.seconds, 1) : "–"}</td></tr>`,
+          )
+          .join("");
+        // Bar Chart: 행마다 막대 하나 (모델 구분 색)
+        const pts = rows.filter((r) => multiValue(r) != null);
+        const W = 900, H = 240, L = 52, R = 10, T = 12, B = 46;
+        const hi = Math.max(...pts.map(multiValue), 0.01) * 1.15;
+        const isRatio = $("multi-metric").value.startsWith("acc");
+        const y = scale(0, isRatio ? 1 : hi, H - B, T);
+        const gw = (W - L - R) / Math.max(pts.length, 1);
+        const bw = Math.min(28, gw - 6);
+        let s = svgOpen(W, H);
+        s += yAxis(niceTicks(0, isRatio ? 1 : hi, 4), y, L, W - R, isRatio ? (t) => Math.round(t * 100) + "%" : (t) => t);
+        pts.forEach((r, i) => {
+          const v = multiValue(r);
+          const cx = L + i * gw + gw / 2;
+          s += `<rect x="${cx - bw / 2}" y="${y(v)}" width="${bw}" height="${H - B - y(v)}" fill="${TAG_COLORS[r.model_tag] || "#888"}"><title>${r.model_tag} · ${r.exp} · ${r.method} · ${num(v)}</title></rect>`;
+          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:var(--text)">${r.method.split(" ")[0]}</text>`;
+          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${r.model_tag}</text>`;
+        });
+        $("multi-chart").innerHTML = s + "</svg>";
+        $("multi-legend").innerHTML = Object.entries(TAG_COLORS)
+          .map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`)
+          .join("");
+      }
+
+      $("btn-multi").addEventListener("click", (e) => run(e.target, "msg-multi", loadMulti));
+      $("btn-multi-add").addEventListener("click", () => {
+        if (!experiment) return setMsg("msg-multi", "먼저 1번에서 실험을 불러오십시오.", true);
+        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
+        if (!ids.includes(experiment.experiment_id)) ids.push(experiment.experiment_id);
+        $("multi-ids").value = ids.join(", ");
+      });
+      $("multi-history").addEventListener("change", drawMulti);
+      $("multi-metric").addEventListener("change", drawMulti);
+      document.querySelectorAll(".basis").forEach((sel) => sel.addEventListener("change", () => multi && drawMulti()));
+
+      setupMethodChecks();
+      showRecent();
+      loadRecentExperiments().catch(() => {});
+      // /experiments?id=exp_... 로 열면 바로 불러옵니다.
+      const params = new URLSearchParams(location.search);
+      for (const [k, el] of [
+        ["split_id", "split-id"],
+        ["deletion_request_id", "del-id"],
+      ])
+        if (params.get(k)) $(el).value = params.get(k);
+      if (params.get("id"))
+        run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
+    </script>
+  </body>
+</html>

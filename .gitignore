@@ -1,6 +1,3 @@
-# A output and Flask local databases are generated, not source.
-artifacts/
-**/instance/
 venv/
 .venv/
 __pycache__/
@@ -9,3 +6,4 @@ __pycache__/
 backend/data/
 data/
 instance/
+artifacts/

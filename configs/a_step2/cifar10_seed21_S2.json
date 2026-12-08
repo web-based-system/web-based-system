@@ -1,8 +1,0 @@
-{
-  "schema_version": "1.1",
-  "run_mode": "research",
-  "dataset_id": "cifar10",
-  "dataset_version": "v1",
-  "seed": 21,
-  "scenario": "S2"
-}

@@ -1,5 +1,0 @@
-# These fixtures record byte-level SHA-256 hashes. Keep JSON LF and CSV CRLF
-# exactly as authored, regardless of the receiving computer's core.autocrlf.
-fixtures/step2/** -text
-# A CSV record intentionally ends with CRLF; continue checking other whitespace.
-fixtures/step2/**/*.csv whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

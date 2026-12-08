@@ -1,256 +1,218 @@
-# 프런트엔드 동작 및 재구현 명세
+# 프론트엔드 (Flask render_template 화면)
 
-이 문서는 `templates/index.html`의 현재 동작을 설명한다. 기준은 `8582a52`의 프로그램에 설명 주석을 추가한 코드다. 새로운 화면이나 수정안을 구현한 문서가 아니다. 아래의 “현재 제약”도 현재 구현을 이해하는 데 필요한 사실이며, 개선해야 할 동작과 이미 구현된 동작을 혼동하지 않는다.
+화면은 `backend/app.py`가 `render_template(...)`으로 보여 줍니다. 따로 켤 서버나 설치, 빌드가 없습니다.
+각 화면은 `templates/` 안의 HTML 파일 하나에 HTML, CSS, 자바스크립트가 모두 들어 있고, 자바스크립트가 같은 서버의 `/api`를 부릅니다.
+그래프 라이브러리도 쓰지 않아서(막대는 CSS로 그림) 인터넷 없이 동작합니다.
 
-전체 실행 순서는 [프로젝트 README](../README.md), 서버의 전체 응답·저장 구조는 [Backend README](../backend/README.md), 데이터 생성 규칙은 [데이터 파이프라인 README](../data_pipeline/README.md)를 함께 읽는다.
+| 주소 | 파일 | 화면 |
+|---|---|---|
+| `/` | `templates/index.html` | Step 1 · 데이터 및 삭제 요청 (데이터셋 → 분할 → 삭제 요청) |
+| `/predictions` | `templates/predictions.html` | Step 2 · 개별 이미지 예측 (CNN / Memory Bank / 결합 예측, M1 삭제 전후 비교) |
+| `/experiments` | `templates/experiments.html` | Step 3 · 학습 이력과 Unlearning 결과 비교 |
 
-## 파일과 실행 환경
+Step 1 화면 위쪽에 다른 화면으로 가는 링크가 있습니다.
 
-| 파일 | 역할 |
-| --- | --- |
-| `templates/index.html` | HTML 구조, `<style>`의 전체 CSS, `<script>`의 전체 JavaScript를 포함한 단일 페이지 |
-| `README.md` | 화면 구조, API 연결, 상태 전이, 재구현 조건을 설명하는 이 문서 |
+## Step 2 화면 (`/predictions`)
 
-Flask의 `GET /`가 이 템플릿을 반환한다. 별도 `npm install`, 번들러, Node 서버, React, 외부 차트 라이브러리, 프런트엔드 정적 자산은 없다. 브라우저의 `fetch`, DOM, 템플릿 문자열, `async/await`를 사용한다. `<script>`가 `<body>` 끝에 있어 요소 생성 이후 이벤트를 연결하고 초기 조회를 실행한다. 템플릿 안에 Jinja 변수나 서버 렌더링 데이터 주입은 없다.
+명세서 11장 Step 2의 완료 기준 **"웹에서 이미지를 선택해 CNN·Memory Bank·결합 예측을 확인하고 삭제 전후 차이를 볼 수 있다"** 를 화면으로 만든 것입니다.
+14장 V4(개별 이미지)의 Image Grid, Probability Bar Chart, Prediction Difference, Nearest-neighbor Gallery를 담았습니다.
 
-저장소 루트에서 서버를 실행한 후 같은 서버의 `/`에 접속한다.
+### 사용 순서
 
-```powershell
-python backend/app.py
-# 기본 개발 서버: http://127.0.0.1:5000/
-# API 문서: http://127.0.0.1:5000/api/docs
-```
+1. **Step 1 화면(`/`)** 에서 분할과 삭제 요청을 만들고, 삭제 요청 ID(예: `cifar10_seed21_S1`)를 확인합니다.
+2. **① 모델과 Memory Bank**: 삭제 요청 ID와 epochs를 넣고 "M0 학습 시작"
+   → 진행 막대가 1.5초마다 올라가고, 끝나면 Base 1000 / Episode 500 / 전체 1500 카드가 나옵니다.
+   이미 학습한 모델은 "모델 ID"에 넣고 "불러오기"로 다시 볼 수 있습니다.
+3. **② 이미지 고르기**: "Episode (삭제 대상)" 또는 "Base (남는 데이터)" 썸네일을 누릅니다. 40장씩 "더 보기".
+   Memory Bank 밖의 이미지(예: public_test)는 sample_id(예: `cifar10_test_000012`)를 직접 넣고 "예측 보기".
+4. **③ 예측 결과**: 큰 이미지, 정답, Base/Episode 여부, 그리고 CNN / k-NN / 결합 예측의 클래스별 확률 막대 (★ = 정답 클래스)
+5. **④ 최근접 이웃 5개**: Memory Bank에서 가장 가까운 이미지 5장 (빨간 테두리 = Episode 항목)
+6. **⑤ M1 실행**: Memory Bank에서 Episode 500개를 지웁니다. 끝나면
+   - 남은 항목 수와 필수 검증(`episode_items_after_is_0`, `cnn_unchanged` 등)
+   - Episode / Public Test 정확도의 삭제 전후 표
+   - ③에 삭제 전(회색)/후(파랑) 막대와 변화(%p), ④에 삭제 전/후 이웃 갤러리가 나란히 나옵니다.
 
-API 경로는 전부 `/api/...` 형태의 상대 URL이므로 페이지를 파일로 직접 열거나 다른 포트의 정적 서버에서 열면 현재 연결 방식이 성립하지 않는다. 프런트엔드는 CSV, 원본 데이터, DB 파일을 직접 읽거나 쓰지 않는다. 목록 API는 메타데이터만 반환하고, 원본 다운로드는 별도로 `python data_pipeline/load_dataset.py`를 실행해야 한다. 요약 대기 메시지에는 다운로드 표현이 남아 있지만, 현재 Backend의 조회는 자동 다운로드하지 않는다.
+M1은 모델마다 한 번만 실행됩니다. 이미 M1을 한 모델을 불러오면 처음부터 삭제 전후가 함께 보입니다.
+마지막에 본 모델 ID는 브라우저에 기억돼서 다음에 열면 자동으로 불러옵니다.
 
-## 화면 구성과 DOM 계약
+### 코드 읽는 법 (`predictions.html`의 `<script>`)
 
-화면 제목은 “데이터 및 삭제 요청”이며 1. 데이터셋 선택·요약, 2. 데이터 분할, 3. 삭제 요청의 순서로 세 개의 `<section>`을 배치한다. 아래 ID는 JavaScript에서 직접 조회하므로 이름을 바꾸면 연결 코드도 바꿔야 한다.
+위에서 아래로, 화면 순서와 같은 순서로 쓰여 있습니다. `api()`, `setMsg()`, `run()`, `card()`는 `index.html`과 같은 함수입니다.
 
-| 구역 | 요소 ID | 종류·초기값 | 사용처 |
-| --- | --- | --- | --- |
-| 데이터셋 | `dataset` | 빈 `<select>` | 초기 목록으로 채움; 브라우저가 첫 항목을 선택 |
-| 데이터셋 | `btn-summary` | 조회 버튼 | 선택 데이터셋의 공식 원본 요약 조회 |
-| 데이터셋 | `dataset-info` | 메시지 `<div>` | 목적, `32×32×3`, 클래스 수 |
-| 데이터셋 | `summary` | `.hidden` 결과 구역 | 요약 성공 때 표시 |
-| 데이터셋 | `summary-cards` | `.cards` | 전체·공식 Train·공식 Test·클래스 수 |
-| 데이터셋 | `bars-train`, `bars-test` | `.bars` | 공식 원본의 클래스별 개수 |
-| 데이터셋 | `msg-summary` | `.msg` | 시작/실패 메시지 |
-| 분할 | `split-seed` | 숫자 입력, `21` | 생성 요청의 `Number(value)` |
-| 분할 | `btn-split` | 생성 버튼 | POST 분할 생성·등록 |
-| 분할 | `split-id` | 텍스트 입력 | 조회 입력이며 성공한 분할 ID의 출력 위치 |
-| 분할 | `btn-split-get` | 조회 버튼 | ID로 분할 조회 |
-| 분할 | `split` | `.hidden` 결과 구역 | 분할 성공 때 표시 |
-| 분할 | `split-cards` | `.cards` | ID, 데이터셋·버전, 시드, 중복 ID 수, 수량 검증 |
-| 분할 | `split-table` | `<tbody>` | 각 분할의 원본, 개수, 클래스 0~9 개수 |
-| 분할 | `msg-split` | `.msg` | 생성/조회 결과, manifest 해시 앞 12자리, 오류 |
-| 삭제 | `scenario` | `<select>`, 첫 항목 `S1` | `S1` 균형 추출 / `S2` 단일 클래스 추출 |
-| 삭제 | `del-seed` | 숫자 입력, `21` | 삭제 생성 요청의 `Number(value)` |
-| 삭제 | `target-wrap` | `.hidden`인 `<label>` | 시나리오가 `S2`일 때만 표시 |
-| 삭제 | `target-class` | 빈 `<select>` | 선택 데이터셋의 0~9 클래스; 기본 선택은 3 |
-| 삭제 | `btn-del` | 생성 버튼 | 현재 메모리 분할을 사용해 삭제 요청 등록 |
-| 삭제 | `del-id` | 텍스트 입력 | 직접 조회 입력이며 성공한 삭제 ID의 출력 위치 |
-| 삭제 | `btn-del-get` | 조회 버튼 | 삭제 요청 상세 조회 |
-| 삭제 | `msg-del` | `.msg` | 진행/성공/오류와 검증 수치 |
-| 삭제 | `deletion` | `.hidden` 결과 구역 | 삭제 상세 성공 때 표시 |
-| 삭제 | `del-cards` | `.cards` | Episode·Base 수, 시나리오·시드, S2 대상 클래스, 검사 결과 |
-| 삭제 | `bars-deletion` | `.bars` | 클래스별 Base/Episode 누적 막대 |
-| 삭제 | `grid-count` | `<span>` | `현재 표시 수 / 필터 결과 수` |
-| 삭제 | `grid-filter` | `<select>`, 기본 빈 문자열 | 전체 또는 라벨 0~9로 클라이언트 필터링 |
-| 삭제 | `grid` | `.grid` | 삭제 대상 이미지 목록 |
-| 삭제 | `btn-more` | `.ghost.hidden` 버튼 | 표시 한도를 100씩 증가 |
+| 화면 | 함수 | 부르는 API | 하는 일 |
+|---|---|---|---|
+| 공통 | `api(method, url, body)` | – | `fetch`로 서버 호출. 실패하면 서버의 `message`를 에러로 던짐 |
+|   | `waitJob(jobId, ...)` | `GET /api/jobs/<id>` | 학습·M1이 끝날 때까지 1.5초마다 진행률 확인 |
+| ① | `btn-train` 클릭 | `GET /api/deletion-requests/<id>`, `POST /api/models/train` | 삭제 요청의 분할로 M0 학습 + Memory Bank 생성 |
+|   | `loadModel(id)` | `GET /api/models/<id>`, `GET /api/deletion-requests/<id>` | Memory Bank 개수, Base 목록, 삭제 대상 목록 |
+| ② | `selectTab()`, `showMore()` | `GET /api/samples/<sample_id>/image` | 썸네일 그리드 (이미지 주소를 `<img>`에 넣기만 함) |
+| ③④ | `predict()` | `GET /api/predictions/<sample_id>?model_id=...` | 예측 받아오기 |
+|   | `drawPrediction(p)`, `probBars()` | – | 3가지 예측의 확률 막대 (삭제 후가 있으면 전/후 둘 다) |
+|   | `drawNeighbors(p)` | – | 최근접 이웃 5개 갤러리 |
+| ⑤ | `btn-m1` 클릭 | `POST /api/unlearning {"method": "M1"}` | M1 시작 (202 + job_id) |
+|   | `drawM1Result(r)` | – | 남은 개수, 검증, 정확도 전후 표 |
 
-분할 ID 입력의 예시는 `split_20835ba5092846d1`이다. 삭제 ID 입력에는 예전 `del_b82078ff561eaf12` 예시가 남아 있지만, 현재 서버의 실제 삭제 ID 형식은 `cifar10_seed21_S1` 또는 `svhn_seed42_S2`처럼 `{dataset}_seed{seed}_{scenario}`이다. 입력 예시를 실제 데이터나 존재가 보장된 ID로 해석하지 않는다.
-
-## 스타일 계약
-
-스타일의 전체 숫자·선언 순서는 템플릿의 `<style>`이 기준이다. 같은 외형이 필요하면 해당 블록을 그대로 보존한다. 주요 규칙은 다음과 같다.
-
-| 대상 | 현재 규칙 |
-| --- | --- |
-| 색 | 배경 `#f6f7f9`, 카드 `#fff`, 본문 `#1d2330`, 보조 글 `#677085`, 경계 `#dfe3ea` |
-| 의미 색 | accent `#2f6fde`, Base `#8fb3ef`, Episode `#e2574c`, 검증 성공 `#1f8a4c`, 실패 `#c62f2f` |
-| 글꼴 | `system-ui`, `-apple-system`, `Segoe UI`, `Malgun Gothic`, `sans-serif`; 기본 14px |
-| 큰 구조 | `main` 최대 폭 1100px, 가운데 정렬, 세로 grid와 16px 간격 |
-| 섹션 | 흰 배경, 1px 경계, 10px 둥근 모서리, 16px 18px 안쪽 여백 |
-| 입력 행 | flex, wrap, gap 10px, 아래 정렬; 입력 최소 폭 110px |
-| 결과 숨김 | `.hidden { display: none; }` |
-| 요약 카드 | flex wrap, gap 10px, 최소 폭 120px; 값 20px/굵기 600 |
-| 막대 | 이름 90px / 남은 폭 / 수치 60px의 grid; 트랙 높이 16px, 세그먼트 flex 배치 |
-| 공식 분포 | Train/Test 두 열; 뷰포트 760px 이하에서 한 열 |
-| 분할 표 | 폭 100%, 경계 병합, 행 하단 1px 경계, 수치 tabular-nums |
-| 이미지 그리드 | `repeat(auto-fill, minmax(76px, 1fr))`, gap 8px |
-| 이미지 | 표시 크기 64×64px, `image-rendering: pixelated`; 원본 PNG 크기는 API 기준 32×32 |
-| 비활성 버튼 | opacity 0.5, cursor wait; 클릭한 버튼만 대상 |
-
-## 메모리 상태
-
-| 변수 | 초기값 | 갱신 시점 | 의미 |
-| --- | --- | --- | --- |
-| `datasets` | `[]` | `loadDatasets()` 성공 | 데이터셋 목록 응답 전체 |
-| `currentSplit` | `null` | `showSplit()` | 마지막 분할 응답 전체; 삭제 생성의 `split_id` 출처 |
-| `episodeSamples` | `[]` | `getDeletion()` 성공 | 마지막 삭제 상세의 표본 전체 배열 |
-| `gridLimit` | `100` | 삭제 상세/필터 시 100으로 초기화, 더 보기 시 +100 | 현재 필터 결과에서 표시할 앞부분 길이 |
-
-로컬 스토리지, 쿠키 기반 상태 저장, URL 라우팅, 뒤로 가기 상태, 자동 목록 복원은 없다. 새로고침하면 위 네 값이 초기화되고 다시 데이터셋 목록만 가져온다. 서버 DB에 남은 분할·삭제 요청은 ID 조회로 다시 불러올 수 있지만 UI가 저장 목록을 자동 조회하는 기능은 없다.
-
-`split-seed` 요소의 `dataset.posted`는 별도의 안내 상태다. 생성 직전에 문자열 `"1"`을 설정하고 ID 조회 직전에 삭제한다. 생성 오류가 나도 지우지 않는다. 분할 결과의 HTTP 200을 “기존 결과 재사용” 또는 “조회 성공” 중 어느 문구로 표시할지 결정하며 데이터 생성 자체에는 관여하지 않는다.
-
-## API 계약과 프런트엔드가 읽는 필드
-
-모든 JSON 호출은 `api(method, url, body)`를 거친다. 본문이 truthy일 때 `Content-Type: application/json`과 `JSON.stringify(body)`를 사용하고, 없으면 별도 본문이나 Content-Type을 보내지 않는다. 네트워크 호출 후 `res.json()`이 실패하면 `{}`로 대체한다. HTTP 상태가 실패이면 다음 형태의 메시지로 `Error`를 던진다.
-
-```text
-{status} · {data.message 또는 "요청 실패"}{errors가 있으면 " " + JSON.stringify(data.errors)}
-```
-
-HTTP 성공은 `{status: res.status, data}`로 반환한다. `api()`는 JSON 필드의 타입이나 스키마를 검증하지 않는다. 따라서 성공 상태인데 JSON이 없거나 필드가 잘못되면 렌더러에서 TypeError 등이 발생할 수 있으며 같은 구역의 오류 메시지로 표시된다. 이미지 `<img>` 요청은 이 함수와 `run()`을 거치지 않는다.
-
-| 조작 | 메서드·경로 | 요청 본문 | 응답에서 사용하는 값 |
-| --- | --- | --- | --- |
-| 최초 목록 | `GET /api/datasets/` | 없음 | 배열의 `dataset_id`, `name`, `purpose`, `image_shape`, `num_classes`, `class_names` |
-| 원본 요약 | `GET /api/datasets/{선택값}/summary` | 없음 | `total`, `num_classes`, `train/test.count`, `train/test.class_counts` |
-| 분할 생성 | `POST /api/splits/generate` | `dataset_id`, `dataset_version: "v1"`, 숫자 `seed` | 아래 분할 응답과 HTTP 201/200 |
-| 분할 조회 | `GET /api/splits/{split-id 입력값}` | 없음 | 아래 분할 응답 |
-| 삭제 등록 | `POST /api/deletion-requests/` | `split_id: currentSplit.split_id`, `scenario`, 숫자 `seed`; S2일 때만 숫자 `target_class` | `deletion_request_id`와 HTTP 201/200 |
-| 삭제 상세 | `GET /api/deletion-requests/{id}` | 없음 | 아래 삭제 상세 응답 |
-| 이미지 | `GET /api/samples/{sample_id}/image` | 없음 | PNG; 브라우저 이미지 로딩으로 표시 |
-
-목록은 객체로 감싼 `{datasets: [...]}`가 아닌 **배열 자체**다. 클래스 배열의 순서는 0~9 라벨과 대응한다. 요약 `class_counts`의 각 원소는 `{class_id: number, class_name: string, count: number}`다. 분할·삭제의 `class_counts` 계열은 이 객체 배열과 다르게 **숫자 배열**이다.
-
-분할 렌더러에 필요한 최소 형태는 다음과 같다. 해시·ID 예시는 실제 실행 결과가 아니라 형식 설명이다.
+`GET /api/predictions/...` 응답에서 화면이 쓰는 부분은 이것뿐입니다.
 
 ```json
-{
-  "split_id": "split_<해시 앞 16자리>",
-  "dataset_id": "cifar10",
-  "dataset_version": "v1",
-  "seed": 21,
-  "manifest_sha256": "<64자리 SHA-256>",
-  "checks": {"duplicate_ids": 0, "sizes_ok": true},
-  "splits": [
-    {"split": "train", "source_split": "train", "count": 10000, "class_counts": [1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]},
-    {"split": "validation", "source_split": "train", "count": 2000, "class_counts": [200,200,200,200,200,200,200,200,200,200]},
-    {"split": "public_test", "source_split": "test", "count": 2000, "class_counts": [200,200,200,200,200,200,200,200,200,200]},
-    {"split": "holdout", "source_split": "test", "count": 500, "class_counts": [50,50,50,50,50,50,50,50,50,50]}
-  ]
-}
+{ "sample_id": "cifar10_train_000327", "label": 9, "role": "episode",
+  "class_names": ["airplane", "..."],
+  "before": { "cnn": {"probs": [10개], "pred": 9},
+              "knn": {"probs": [10개], "pred": 9, "neighbors": [{"sample_id", "label", "role", "distance"} x5]},
+              "combined": {"probs": [10개], "pred": 9} },
+  "after": null }
+```
+`after`는 M1 전에는 `null`, M1 뒤에는 `before`와 같은 모양입니다.
+
+### 화면을 하나 더 만들 때
+
+1. `templates/새화면.html`을 만들고 (`predictions.html`을 복사해서 시작하면 편함)
+2. `backend/app.py`의 화면 부분에 함수 하나를 추가합니다.
+
+```python
+@app.route("/새주소")
+def new_page():
+    return render_template("새화면.html")
 ```
 
-삭제 상세에서 읽는 값은 다음과 같다. `episode_samples` 예시는 첫 표본의 형식만 보여 주며 실제 정상 응답은 500개다. S1의 `target_class`는 필드가 존재하는 `null`이어야 현재 조건식과 맞는다.
+---
 
-```json
-{
-  "deletion_request_id": "cifar10_seed21_S1",
-  "dataset_id": "cifar10",
-  "split_id": "split_<해시 앞 16자리>",
-  "scenario": "S1",
-  "scenario_name": "Balanced Random",
-  "seed": 21,
-  "target_class": null,
-  "base_count": 9500,
-  "episode_count": 500,
-  "base_class_counts": [950,950,950,950,950,950,950,950,950,950],
-  "episode_class_counts": [50,50,50,50,50,50,50,50,50,50],
-  "checks": {"overlap_ids": 0, "union_equals_train": true, "episode_count_ok": true, "reproduced": true},
-  "episode_samples": [{"sample_id": "cifar10_train_000123", "label": 3}]
-}
-```
+## Step 3 화면 (`/experiments`)
 
-현재 서버는 시드 21/42를 지원하고 삭제 시드는 분할 시드와 같아야 하며 S2 대상 클래스는 3만 지원한다. 화면의 숫자 입력에는 범위/정수 제한이 없고 S2 클래스 선택에도 0~9가 모두 표시된다. 화면이 미리 차단하는 조건은 `currentSplit`이 없다는 것뿐이다. 그 밖의 거절은 서버 오류로 표시한다. 실제 서버의 세부 상태 코드와 형식은 Backend README가 기준이다.
+명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당합니다.
+화면은 위에서 아래로 1~4 구역이고(5 구역은 Step 4에서 추가, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
+여기서는 **"이걸 누르면 무엇이 나오고, 그게 무엇을 보여 주는지"** 순서로 설명합니다.
 
-## 함수별 처리 순서
+### ① 실험 실행 / 불러오기
 
-| 함수 | 입력 | 처리·반환·부작용 |
-| --- | --- | --- |
-| `$` | 요소 ID | `document.getElementById(id)` 반환; 요소가 반드시 존재한다는 전제 |
-| `api` | 메서드, URL, 선택 본문 | fetch → JSON 파싱 → 실패 시 Error, 성공 시 `{status, data}` |
-| `setMsg` | ID, 문자열, 오류 여부 | `textContent` 설정 후 클래스를 `msg` 또는 `msg error`로 교체 |
-| `run` | 클릭 버튼, 메시지 ID, 비동기 작업 | 버튼 비활성 → await 작업 → 오류 메시지 → finally 버튼 활성 |
-| `className` | 클래스 번호 | **현재 선택 데이터셋**의 `class_names[c]`; 데이터셋을 못 찾으면 `String(c)` |
-| `card` | 제목, 값, 선택 값 클래스 | 공통 카드 HTML 문자열 반환; 값에 별도 HTML escaping 없음 |
-| `fmt` | 숫자 | `n.toLocaleString("ko-KR")` 문자열 반환 |
-| `drawBars` | 대상 요소, 행 배열 | 아래 공통 막대 알고리즘으로 innerHTML 교체 |
-| `loadDatasets` | 없음 | 목록 GET → `datasets` 저장 → 선택 option 생성 → `showDatasetInfo()` |
-| `showDatasetInfo` | 없음 | 선택 메타데이터 표시 → 대상 클래스 옵션 재생성(3 선택) → 그리드 필터 옵션 재생성 → 요약 숨김 |
-| `loadSummary` | 없음 | 대기 메시지 → 선택 데이터셋 GET → 수량 카드와 두 원본 분포 렌더링 → 요약 표시 → 메시지 지움 |
-| `showSplit` | 분할 응답, HTTP 상태 | `currentSplit` 저장 → ID 입력 갱신 → 필요 시 선택 데이터셋 맞춤 → 카드·표 렌더링 → 결과 표시 → 상태별 메시지 |
-| `createSplit` | 없음 | 진행 메시지 → data-posted 설정 → 선택 데이터셋/v1/숫자 시드 POST → `showSplit()` |
-| `getSplit` | 없음 | data-posted 삭제 → ID 입력값 GET → `showSplit()` |
-| `createDeletion` | 없음 | 분할 존재 확인 → 본문 구성 → POST → 반환 ID로 `getDeletion()` await |
-| `getDeletion` | ID, 선택 안내 문구 | 상세 GET → ID/데이터셋 맞춤 → 카드·분포 생성 → 전체 표본 저장 → 필터와 100장 제한 초기화 → 그리드 생성 → 삭제 결과 표시 |
-| `drawGrid` | 없음 | 전체 표본 필터 → 표시 수/버튼 갱신 → 앞 `gridLimit`개 figure를 생성 |
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| 분할 ID, 삭제 요청 ID, (선택) Base 모델 ID, 시드, 실행 모드를 넣고 **"실험 실행"** | 진행 막대와 작업 상태(`queued` → `running` → `succeeded`), 끝나면 요약 카드와 아래 2~4 구역 | 같은 Base Checkpoint에서 Early · Late · R_early · R_late 4개를 학습하고, Early/Late 각각에 M1 · M2 · M3를 적용한 **한 번의 실험**. 모든 결과가 같은 데이터·같은 설정에서 나왔다는 것을 보여 줍니다 |
+| 실험 ID를 넣고 **"ID로 불러오기"** | 저장된 실험의 요약 카드와 2~4 구역 | 이미 끝난 실험을 다시 보기. 입력 칸에서 최근 실험 ID를 고를 수 있고, `/experiments?id=exp_...`로 열어도 바로 불러옵니다 |
 
-### 카드와 검증 결과
+실행 모드 `mock`은 빠른 확인용, `research`는 정식 결과용입니다. Base 모델 ID에 Step 4에서 학습한 B1/B2 모델을 넣으면 그 모델로 실험이 돌아갑니다.
 
-분할 카드의 통과 판단은 `duplicate_ids === 0 && sizes_ok`다. 중복 카드의 색은 중복 수가 0인지로 결정한다. “개수 확인” 문구 자체는 `sizes_ok`만 보지만 색은 앞의 AND 결과를 사용한다. 검사 실패여도 `currentSplit`은 저장되고 후속 삭제 요청 버튼은 그대로 작동한다.
+### ② 학습 이력 (Early / Late) — V2
 
-삭제 “필수 데이터 검증” 카드의 통과 판단은 `overlap_ids === 0 && union_equals_train && episode_count_ok`다. 서버의 `checks.reproduced`는 현재 화면에서 이 통과 여부에 포함하지 않고 따로 표시하지도 않는다. Episode 수 카드는 검사 실패 여부와 관계없이 항상 `bad` 색으로 표현한다. S1의 `target_class === null`이면 대상 클래스 카드를 생략한다.
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| **"비교할 학습"** 체크박스 (Early, Late, R_early, R_late) | 아래 타임라인 · 선 그래프 · 표에 고른 학습만 나옴 | 보고 싶은 학습만 골라서 비교 |
+| (자동으로 보임) **학습 타임라인 · 구간별 배치 구성** | 학습마다 한 줄, 200 Step을 빨강 E / 파랑 B_core / 노랑 B_fill 색으로 칠한 띠, ▼ = 체크포인트 | Early는 처음 40 Step, Late는 마지막 40 Step에 Episode를 학습했고, Reference는 Episode를 한 번도 안 봤다는 **실험 조건** |
+| **"지표"** 선택 (학습 Loss, Forget/Retain/Public Test Accuracy, Prediction Gap 3가지) | **Step 별 지표** 선 그래프 (실선 = Early 주황 / Late 파랑, 점선 = Reference) | Episode를 **언제** 학습했는지에 따라 기억이 어떻게 남는지. 예: Prediction Gap (Forget)에서 최종 Gap이 Late > Early면 "최근에 배운 걸 더 강하게 기억한다"는 뜻 |
+| **"예측 기준"** (결합 / CNN 만) | 그래프와 표 값이 결합 예측(CNN 0.8 + Memory 0.2) 또는 CNN만 기준으로 바뀜 | Memory Bank가 결과에 얼마나 영향을 주는지 (3 구역의 같은 선택과 함께 바뀜) |
+| 슬라이더를 움직이거나, 선 그래프를 누르거나, **체크포인트 버튼**(0 / 40 / 100 / 160 / 200) | 타임라인에 검은 세로선, 아래 표에 그 Step의 값 | 그 시점의 Loss, Forget/Retain/Test 정확도, Reference와의 Gap, 체크포인트 저장 여부(파일 크기) |
 
-### 공통 막대 알고리즘
+### ③ Unlearning 결과 비교 — V3
 
-`drawBars(el, rows)`의 행 형식은 `{name, values: [{n, color}, ...]}`이다.
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| **학습 시점**(Early/Late) · **방법**(M0~M3) 체크박스 | 아래 모든 그림·표에 고른 결과만 나옴 | 비교할 조합 고르기 |
+| (자동으로 보임) **Accuracy (Forget / Retain / Public Test)** 막대 | 결과마다 빨강 Forget · 하늘색 Retain · 회색 Test 막대 | 잘 지웠으면 Forget 정확도가 Retain·Test 수준으로 내려오고, Retain·Test는 유지돼야 함 |
+| **"비용 축"** 선택 (실행 시간 / Gradient Update 수 / Checkpoint 용량) | **계산 비용 vs Prediction Gap** 산점도 (색 = 방법, ● Early / ◆ Late) | **왼쪽 아래일수록 좋음**: 적은 비용으로 Reference에 가까워진 방법. 보통 M1은 비용 0이지만 Gap이 그대로, M3는 Gap ≈ 0 대신 비용 큼, M2는 그 사이 |
+| **"Gap · MIA 기준 집합"** (Forget / Retain / Public Test) | 산점도의 세로축과 표의 Gap 기준이 바뀜 | 어느 집합에서 Reference와 얼마나 다른지 |
+| (자동으로 보임) **MIA ROC 곡선 (Loss 기반)** | 결과별 ROC 곡선과 AUC 범례, 회색 대각선 = AUC 0.5 | 곡선이 대각선에 붙을수록(AUC ≈ 0.5) 공격자가 Episode를 못 알아봄 = 잘 지움 |
+| (자동으로 보임) **비교표** | 학습·방법별 Forget/Retain/Test Acc, Gap F/R/T, Gap 감소(F), MIA AUC, 시간, Grad Update, Rollback = Reference | 모든 지표를 한눈에. Gap 감소가 초록 +면 M0보다 Reference에 가까워진 것, M3의 "일치"는 되돌리기 구현이 맞다는 검증 |
+| 막대 · 점 · 곡선 · 표의 줄 중 하나를 **클릭** | 그 결과(예: Early · M2)가 모든 그림에서 강조되고 **클래스별 Public Test Accuracy** 막대가 나옴, 4 구역도 그 결과로 맞춰짐 | 그 방법이 특정 클래스만 망가뜨리지 않았는지 (같은 시점 M0 회색 막대와 비교). 다시 누르면 선택 해제 |
+| **"비교표 CSV 저장"** | 지금 보이는 비교표가 CSV 파일로 내려받아짐 | 보고서 표·그래프 만들 때 사용 |
 
-1. 각 행의 `values` 합계를 구한다.
-2. 모든 행 합계의 최댓값과 1 중 큰 값을 `max`로 둔다.
-3. 각 값의 세그먼트 폭을 `n / max * 100`%로 만든다. **각 행을 무조건 100%로 정규화하지 않는다.**
-4. 단일 값이면 합계만, 복수 값이면 배열 순서대로 `값 / 값`을 오른쪽 수치로 표시한다.
-5. 행마다 이름·트랙·수치의 세 요소를 이어 붙여 대상의 `innerHTML`을 교체한다.
+### ④ 개별 이미지 예측 변화
 
-공식 원본 분포는 클래스의 개수 하나와 accent 색을 사용한다. 삭제 분포는 클래스 0~9마다 Base를 첫 세그먼트, Episode를 두 번째 세그먼트로 사용한다. Base/Episode 클래스 배열은 같은 순서·길이라는 전제다.
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| 학습 시점 · 방법(M1/M2/M3) · 집합(Forget/Retain/Public Test) · 정렬을 고르고 **"불러오기"** | 이미지 20장씩 표: 이미지, sample_id, 정답, M0 예측, 적용 후 예측, Gap 전/후, 변화 | 이미지 한 장 단위로 지우기 전후 예측이 어떻게 바뀌었는지. 초록 = 정답 / 빨강 = 오답, 변화가 초록(−)이면 Reference에 가까워진 것(개선), 빨강(+)이면 멀어진 것(악화) |
+| 정렬 **"Gap 이 많이 줄어든 순 (개선)"** / **"Gap 이 늘어난 순 (악화)"** | 가장 잘 지워진 이미지부터 / 오히려 나빠진 이미지부터 | 성공 사례와 **실패 사례** 찾기 |
+| **"이전" / "다음"** | 다음 20장 | 페이지 넘기기 |
 
-### 이미지 필터와 더 보기
+---
 
-`episodeSamples` 전체를 서버 상세 응답에서 한 번 받는다. `grid-filter.value === ""`이면 전체를 사용하고, 아니면 `im.label === Number(filter)`로 필터링한다. 따라서 API `label`은 숫자여야 하며 문자열 `"3"`은 숫자 3 필터와 일치하지 않는다.
+## Step 4 화면 (`/improve`) + `/experiments` 5 구역
 
-필터링한 배열을 `shown`이라고 할 때 개수는 `min(gridLimit, shown.length) / shown.length`다. `shown.length <= gridLimit`이면 더 보기 버튼을 숨긴다. `shown.slice(0, gridLimit)`만 원래 응답 순서대로 렌더링한다. 더 보기는 네트워크 목록 요청 없이 `gridLimit += 100` 후 전체 그리드 HTML을 다시 만든다. 필터 변경은 제한을 100으로 되돌린다.
+명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, Step 3 화면 맨 아래에 추가된 **5 구역 "여러 실험 함께 비교"** 두 곳입니다.
+`/experiments` 위쪽의 **"Step 4 모델 개선 실험 →"** 링크로 들어갈 수 있습니다.
 
-각 표본은 `<figure>` 안의 `<img loading="lazy">`와 `<figcaption>`이다. 이미지 URL은 `/api/samples/${sample_id}/image`, alt는 sample_id, 캡션은 `label · 현재 데이터셋 클래스명`, 줄바꿈, sample_id다. lazy loading은 브라우저가 각 이미지 로드 시점을 결정하며 정확히 100장 모두가 즉시 다운로드된다는 뜻은 아니다. 이미지 오류 전용 대체 요소나 JavaScript 오류 처리는 없다.
+먼저 모델 구분(태그)의 뜻입니다. 화면 곳곳에서 이 색으로 표시됩니다.
 
-## 이벤트와 상태 전이
+| 구분 | 색 | 뜻 |
+|---|---|---|
+| B0 | 회색 | 공개 Baseline (팀원이 NeurIPS Starting Kit로 얻은 결과를 직접 등록) |
+| B1 | 주황 | 직접 학습한 기본 CNN (명세서 7장 기본 설정) |
+| B2 | 파랑 | 학습 설정(구조·Optimizer·학습률·정규화·증강·조기 종료)을 바꾼 CNN |
+| B3 | 초록 | B1/B2 실험에서 Fine-tuning 설정을 바꿔 **M2를 다시 실행**한 결과 |
 
-| 이벤트 | 호출 | 메시지 영역·상태 변화 |
-| --- | --- | --- |
-| 스크립트 시작 | `loadDatasets()` | 초기 오류는 `msg-summary` |
-| `dataset` change | `showDatasetInfo()` | 메타데이터·클래스 옵션 갱신, 요약만 숨김 |
-| `btn-summary` click | `run(button, "msg-summary", loadSummary)` | 클릭한 버튼만 잠금 |
-| `btn-split` click | `run(button, "msg-split", createSplit)` | 성공하면 현재 분할 저장 |
-| `btn-split-get` click | `run(button, "msg-split", getSplit)` | 성공하면 현재 분할 저장 |
-| `btn-del` click | `run(button, "msg-del", createDeletion)` | 등록 POST 뒤 상세 GET까지 같은 버튼 잠금 |
-| `btn-del-get` click | `run(button, "msg-del", () => getDeletion(del-id))` | 기존 삭제 상세 표시 |
-| `scenario` change | `target-wrap`의 hidden 토글 | S2일 때 대상 클래스 표시; 이미 표시된 결과는 유지 |
-| `grid-filter` change | `gridLimit=100`, `drawGrid()` | 새 목록 API 호출 없음 |
-| `btn-more` click | `gridLimit+=100`, `drawGrid()` | 새 목록 API 호출 없음 |
+### 사용 순서
 
-정상 사용 흐름은 목록 로드 → 필요하면 공식 요약 조회 → 시드 21 또는 42 분할 만들기 → 동일한 삭제 시드로 S1 또는 클래스 3의 S2 등록 → 카드/분포/삭제 표본 확인이다. 기존 분할 ID 조회는 생성 단계를 대체할 수 있다. 삭제 ID 직접 조회는 그 분할을 `currentSplit`으로 설정하는 단계를 대체하지 않는다.
+1. `/improve` ①에서 B1, B2 모델을 학습합니다 (같은 분할·삭제 요청으로).
+2. ②에서 두 모델의 학습 곡선과 Validation 정확도를 비교합니다.
+3. `/experiments` ①의 **"Base 모델 ID"** 에 B1, B2 모델 ID를 각각 넣고 실험을 실행합니다.
+4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④에서 M2 설정을 바꿔 B3를 만들고, ⑤에서 B0를 등록합니다.
 
-POST의 201은 새 등록 메시지, 200은 같은 설정 결과 재사용 메시지로 구분한다. 생성 후 삭제 상세 GET이 실패하면 서버에는 이미 등록됐더라도 화면에는 오류가 표시될 수 있다. UI가 서버 트랜잭션을 취소하는 기능은 없다.
+### `/improve` ① CNN 학습 설정과 실행
 
-## 현재 제약과 재구현 시 구분할 사항
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| **"미리 채우기"** → `B1 기본 (명세서 7장)` | 아래 칸이 spec 구조, Adam, lr 0.001, 증강 없음, 에폭 5, Batch 50으로 채워짐 | 명세서 기본 설정 = B1 |
+| **"미리 채우기"** → `B2 개선 예시` | wide 구조 + BatchNorm + Dropout 0.3, AdamW, Cosine 감소, Weight decay 0.0005, Label smoothing 0.05, 자르기 + 뒤집기, 에폭 15, Batch 64, 조기 종료(Validation 정확도, 3 에폭) | 개선 설정의 한 예. 칸을 직접 바꿔도 됨 |
+| 아무 설정 칸이나 바꿈 | "학습 시작" 버튼 옆에 **"기본값과 다른 설정: ..."** 문구 | 명세서 기본값에서 무엇을 바꿨는지 (아무것도 안 바꿨으면 "명세서 7장 기본 설정 (B1)") |
+| **"모델 구분"** | 자동 / B1 / B2 | 자동이면 구조·Optimizer·학습률·정규화·증강·조기 종료 중 하나라도 바꿨을 때 B2. 에폭이나 Batch만 바꾸면 B1으로 남음 |
+| 설정 칸 3묶음: **CNN 계층 · 채널** / **학습률 · Optimizer · Regularization** / **데이터 증강 · 학습 설정 · 학습 중단 조건** | – | 구조(spec Conv 32→64, wide 64→128, deep 32→64→128), BatchNorm, Dropout / Optimizer, 학습률, 학습률 일정, Weight decay, Label smoothing / 증강, 에폭, Batch, 조기 종료 기준(Validation 정확도 또는 Loss)과 참는 에폭 |
+| **"학습 시작"** | 진행 막대, 끝나면 "`model_...` (B2) 학습 완료 · 걸린 시간 · Val Acc" (조기 종료면 몇 에폭에서 멈췄고 최고 에폭이 언제인지) | 학습 시간과 Validation 정확도. 설정은 **Validation 결과로만** 고르고 Public Test는 기록용 |
 
-이 항목은 이번 주석·문서 작업에서 동작을 수정하지 않고 기록한 내용이다.
+SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어 "자르기"만 권합니다.
 
-1. 데이터셋을 바꿔도 `currentSplit`, `episodeSamples`, 기존 분할·삭제 결과는 초기화하지 않는다. 예를 들어 CIFAR-10 분할 조회 후 SVHN을 선택해도 삭제 생성은 여전히 메모리의 CIFAR-10 분할 ID를 보낸다. 클래스명 표시도 현재 선택값에 의존하므로 이전 표본과 어긋날 수 있다.
-2. API 작업 중에는 해당 버튼만 잠근다. 데이터셋 변경이나 다른 버튼 클릭을 막지 않고 AbortController/요청 번호/응답 데이터셋 검사가 없어 늦게 도착한 응답이 현재 화면을 덮을 수 있다. 원본 요약 조회 중 데이터셋을 바꾸는 경우가 한 예다.
-3. 조회 결과를 표시해도 시드·시나리오·대상 클래스 입력을 응답 값으로 모두 동기화하지 않는다. 다른 시드의 분할을 불러온 뒤 삭제 시드 입력이 21로 남아 있으면 현재 서버에서 시드 불일치 오류가 날 수 있다.
-4. 삭제 상세 조회는 `currentSplit` 또는 분할 ID 입력을 변경하지 않는다. 직접 불러온 삭제 요청의 분할과 이후 생성에 쓰이는 분할이 다를 수 있다.
-5. 프런트엔드에는 ID 존재 여부·숫자 범위·정수 여부 사전 검증이 없다. 숫자 입력은 `Number()`로 바꾸며 빈 문자열은 0, 유효하지 않은 수는 JSON 직렬화에서 null이 될 수 있다. GET ID를 trim하거나 URL 인코딩하지 않는다.
-6. 기존 성공 결과는 후속 오류가 나도 자동으로 숨기지 않는다. 메시지만 오류로 바뀌어 이전 결과가 함께 남을 수 있다. 새 분할 성공도 이전 삭제 결과를 숨기지 않는다.
-7. 화면의 S2 대상 클래스 선택은 0~9를 제공하지만 Backend는 3만 허용한다. 자동 다운로드 안내와 삭제 ID placeholder에도 현재 서버와 다른 이전 표현이 남아 있다.
-8. `card()`, 옵션, 표, 막대, 그리드 등에서 `innerHTML`과 템플릿 문자열을 사용하고 별도 escape를 수행하지 않는다. 현재 서버의 제어된 메타데이터·ID·수치 형식을 전제로 하며 임의 외부 문자열을 넣는 용도로 확장한 구현은 아니다.
-9. 서버 응답의 `schema_version`, `reproduced`, 파일 해시 전체, DB 저장 시각은 화면에서 모두 표시하지 않는다. 숨겨진 필드가 없다고 가정하여 API 스키마를 축소하지 않는다.
+### `/improve` ② 학습한 모델 · 에폭별 학습 곡선
 
-“동일 구현”이 목표라면 현재 상태 전이와 API 계약을 기준으로 재현하고, 위 제약을 고치는 작업은 별도의 변경으로 구분한다. 예를 들어 데이터셋 변경 시 결과를 지우는 편이 사용성에는 도움이 되더라도 현재 코드와 같은 상태 전이는 아니다.
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| **"이 분할의 모델 불러오기"** | 모델 표: 구분(B1/B2), 모델 ID, 설정 요약, 에폭(최고, ⏹ = 조기 종료), 학습 시간, Val Acc, Test Acc(회색), 파라미터 수, 상태 | 같은 분할에서 학습한 모델들을 나란히 비교. 파라미터 수로 모델 크기도 비교 |
+| 표의 **"곡선"** 칸 체크박스 | **에폭별 학습 곡선** 선 그래프. 모델마다 색 하나, 실선 = Validation, 점선 = Train, ★ = 가장 좋았던 Validation 에폭 | 학습이 잘 됐는지, 과적합인지. Train 점선은 계속 오르는데 Validation 실선이 꺾이면 과적합. 조기 종료는 ★ 근처에서 멈춤. 점에 마우스를 올리면 에폭별 값과 시간 |
+| **"곡선 지표"** (Accuracy / Loss) | 같은 그래프가 정확도 또는 Loss로 바뀜 | 두 관점에서 학습 곡선 확인 |
 
-## 재구현 확인 절차
+### `/improve` ③ B0 ~ B3 모델 비교
 
-자동화 검사를 새로 추가한 목록이 아니라 현재 화면의 수동 확인 기준이다. 실제 원본과 서버가 준비된 환경에서 수행한다.
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| 실험 ID를 쉼표로 여러 개 넣고 **"비교 불러오기"** | "실험 N개 · B0 N개" 문구와 아래 그림·표 (mock 실험이 섞이면 경고) | B1/B2 모델로 돌린 실험들과 등록한 B0를 한 곳에 모음. `/improve?experiment_ids=a,b`로 열어도 바로 불러옴 |
+| (자동으로 보임) **Accuracy · Prediction Gap · MIA AUC** 막대 | 행마다 Forget/Retain/Test 정확도 막대 + ◆ Prediction Gap + ● MIA AUC (오른쪽 축), 아래에 B0~B3 태그 | 모델을 바꿨을 때 **정확도와 지우기 성능이 함께** 좋아졌는지 |
+| (자동으로 보임) **비교표** | 구분, 실험/결과, 방법·설정, Forget/Retain/Test Acc, Gap, MIA AUC, Unlearning 시간, Grad Update, CNN 학습 시간 | **B1 행과 비교해서 좋아진 값은 초록, 나빠진 값은 빨강**. 개선·악화를 모두 보고하기 위한 표 |
+| **"학습 시점"** (Early / Late) · **"방법 (B1·B2 행)"** (M0~M3, 기본 M2) | B1/B2 행이 고른 시점·방법의 결과로 바뀜 (B3 행은 항상 다시 실행한 M2) | 같은 조건끼리 비교 |
+| **"Gap · 비용 기준 집합"** · **"예측 기준"** | Gap 값과 그림이 Forget/Retain/Test, 결합/CNN 만 기준으로 바뀜 | Step 3 화면과 같은 의미 |
+| **학습 시간 대비 성능**의 **"x 축"** (CNN 학습 시간 / Unlearning 시간 / Gradient Update 수) · **"y 축"** (Public Test Accuracy / Prediction Gap / MIA AUC) | 산점도, 점 색 = 모델 구분 | 개선한 모델이 **시간을 더 쓴 만큼** 성능이 올랐는지 (학습 시간 대비 성능 변화) |
 
-1. `/`를 열면 세 단계가 나타나고 데이터셋 옵션이 CIFAR-10/SVHN 순서로 채워지는지 확인한다. 요약·분할·삭제 결과와 S2 클래스 입력은 처음에 숨겨져 있어야 한다.
-2. 요약을 누르면 공식 원본의 전체 수와 Train/Test 분포가 나오고, 분할 수량인 10,000/2,000/2,000/500과 혼동되지 않는지 확인한다.
-3. 시드 21의 분할을 생성해 ID가 표시되고 각 클래스 수량이 서버 응답과 같은지 확인한다. 같은 설정을 다시 보내면 200 재사용 안내가 나타나야 한다.
-4. S1과 동일 시드로 등록하면 Episode 500, Base 9,500, 클래스별 50/950을 표시해야 한다. S2 클래스 3은 Episode 클래스 3에 500, Base 클래스 3에 500, 나머지 Base에 각 1,000을 표시해야 한다.
-5. 상세 첫 표시가 100/500이며, 더 보기 후 200/500, 필터 변경 후 100 한도로 초기화되는지 확인한다. S1 특정 클래스는 50/50이므로 더 보기 버튼이 없어야 한다.
-6. 존재하는 분할·삭제 ID를 직접 조회하고 해당 결과가 렌더링되는지 확인한다. 존재하지 않는 ID는 해당 구역에 오류를 표시하며 이미 보이는 성공 결과는 유지된다.
-7. 원본이 없는 서버, 시드 불일치, S2 대상 클래스 3 이외 입력의 오류가 `run()`을 통해 표시되고 클릭 버튼이 다시 활성화되는지 확인한다.
-8. 코드 주석만 바꾼 작업은 HTML 속성·텍스트·CSS 선언·JS 실행문이 달라지면 안 된다. 화면의 새 기능을 구현하거나 위 제약을 고치려면 별도의 동작 변경으로 검토한다.
+### `/improve` ④ Fine-tuning 설정별 비교 (B3)
+
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| 실험 ID · 학습 시점을 고르고 Step 수, 학습률, **계층 범위**(전체 / 마지막 특징 층 + 분류기 / 분류기만), **Retain 선택**(무작위 / 클래스 균형 / Episode 클래스 절반), **조기 종료**(확인 간격, 참는 횟수)를 바꾼 뒤 **"M2 다시 실행"** | 진행 막대, 끝나면 "`unl_...` 완료 · 아래 표에 추가되었습니다." ③ 비교도 자동으로 다시 불러옴 | 같은 Original 모델에 Fine-tuning 설정만 바꿔 M2를 다시 실행 = **B3** |
+| (자동으로 보임) 설정별 표 | M0(Unlearning 전), 실험 기본 M2, 다시 실행한 M2들. Forget/Test Acc, Gap (F), MIA AUC, Step(계획), 시간, 조기 종료 결과("Step N 로 되돌림" 또는 "끝까지") | Fine-tuning 설정마다 지우기 성능과 비용이 어떻게 달라지는지. 조기 종료면 Validation이 가장 좋았던 Step으로 되돌린 것 |
+| (자동으로 보임) **설정별 Forget Gap · Public Test Accuracy** 막대 | 설정마다 빨강 Forget Gap(왼쪽 축, 낮을수록 좋음)과 회색 Test Accuracy(오른쪽 축, 높을수록 좋음) | Gap은 줄이면서 Test 정확도는 지키는 설정이 좋은 설정 |
+
+③에서 실험을 먼저 불러와야 표가 채워집니다 ("위 3번에서 이 실험을 불러오면…" 안내가 나옴).
+
+### `/improve` ⑤ 공개 Baseline(B0) 결과 등록
+
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| 이름, 데이터셋, 시나리오, 학습 시점, 공개 코드 URL, commit hash, 지표(Forget/Retain/Test Acc, Gap (F), MIA AUC, Unlearning 초, 학습 초)를 넣고 **"B0 등록"** | "`b0_...` 를 B0 로 등록했습니다." ③ 비교에 회색 B0 행이 추가됨 | 팀원의 Starting Kit 결과를 학생 모델과 **따로 저장**하고, 같은 표·그림에서 비교 |
+
+### `/experiments` ⑤ 여러 실험 함께 비교 (Baseline · 개선 모델)
+
+Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지만, 고른 시점의 **M0~M3 모든 방법**을 한 번에 펼쳐 봅니다.
+
+| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
+|---|---|---|
+| **"지금 실험 추가"** | ①에서 불러온 실험 ID가 입력 칸에 덧붙음 | 실험을 하나씩 보면서 비교 목록 만들기 |
+| 실험 ID를 쉼표로 넣고 **"비교 불러오기"** | "실험 N개 · B0 N개" 문구, 막대 그래프, 표 | 여러 실험(예: B1 실험 vs B2 실험, CIFAR-10 vs SVHN)을 한 화면에서 비교 |
+| **"학습 시점"** (Early / Late) | 그 시점의 행만 보임 | 같은 시점끼리 비교 |
+| **"지표"** (Prediction Gap (Forget) ↓ / Forget Accuracy / Public Test Accuracy ↑ / MIA AUC / 실행 시간 ↓) | 행마다 막대 하나, 막대 색 = 모델 구분(B0 회색 · B1 주황 · B2 파랑 · B3 초록), 아래 글자 = 방법과 구분 | 고른 지표 하나로 모든 모델·방법을 줄 세워 비교 (↓는 낮을수록, ↑는 높을수록 좋음) |
+| (자동으로 보임) 표 | 모델 구분, 실험(mock 표시), 데이터셋·시나리오, 방법, Forget/Retain/Test Acc, Gap (F), MIA AUC, 시간 | 그래프 값의 원자료 |
+
+### Step 4 코드 읽는 법 (`improve.html`의 `<script>`)
+
+| 화면 | 함수 | 부르는 API |
+|---|---|---|
+| ① | `fillForm()`, `readForm()`, `showPreview()`, `startTraining()` | `POST /api/models/train`, `GET /api/jobs/<id>` |
+| ② | `loadModels()`, `drawModelTable()`, `drawCurve()` | `GET /api/models/?split_id=...`, `GET /api/models/<id>` |
+| ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
+| ④ | `readFt()`, `runFineTuning()`, `drawFineTuning()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
+| ⑤ | `registerB0()` | `POST /api/baselines/` |
+| `/experiments` ⑤ | `loadMulti()`, `multiRows()`, `drawMulti()` (`experiments.html`) | `GET /api/improvements/compare?experiment_ids=...` |

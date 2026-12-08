@@ -1,6 +1,3 @@
-# 저장된 Train/Manifest -> 요청 4개(총 2,000행)의 forget_requests.csv를 만든다.
-# Base 파일은 만들지 않는다. 각 요청의 Base는 해당 Train ID 집합 - Episode ID 집합이다.
-# Episode는 실제 파일/학습 정보를 삭제하는 동작이 아니라 이후 삭제 실험에 쓸 선택 명단이다.
 import csv
 import random
 from collections import Counter
@@ -19,8 +16,6 @@ OUTPUT_PATH = DATA_DIR / "forget_requests.csv"
 def read_csv(path):
     """CSV 파일을 읽어 행별 딕셔너리 목록으로 반환한다."""
 
-    # DictReader의 값은 모두 문자열이다. 정수 비교가 필요한 호출부에서 int()로 변환한다.
-    # 이 보조 함수에는 열/빈 값 검사가 없으며 별도 validate_* 스크립트가 이를 보완한다.
     with path.open("r", newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
@@ -28,7 +23,6 @@ def read_csv(path):
 def validate_train(train_rows, dataset_name):
     """데이터셋별 Train의 개수, 클래스 분포, ID를 검사한다."""
 
-    # 데이터셋 하나만 필터한 행을 받는 전제다. 원본 정답의 진위는 이 함수가 확인하지 않는다.
     if len(train_rows) != 10000:
         raise ValueError(
             f"{dataset_name}: Train은 10,000장이어야 합니다."
@@ -59,8 +53,6 @@ def validate_train(train_rows, dataset_name):
 def select_episode(train_rows, scenario, seed):
     """시나리오에 맞게 Train에서 Episode 500개 ID를 선택한다."""
 
-    # 호출마다 RNG를 재생성하므로 데이터셋/시나리오 간 난수 상태를 공유하지 않는다.
-    # 결과는 set이라 순서가 없다. CSV로 저장할 때 별도로 ID를 사전순 정렬한다.
     # 전역 난수 상태를 바꾸지 않는 독립적인 난수 생성기다.
     rng = random.Random(seed)
 
@@ -84,7 +76,6 @@ def select_episode(train_rows, scenario, seed):
             raise ValueError("시나리오는 S1 또는 S2여야 합니다.")
 
         # sample은 같은 ID를 중복 선택하지 않는다.
-        # S2도 0~9 모든 클래스에서 sample을 호출한다. count=0 호출을 포함한 현재 흐름을 유지한다.
         selected = rng.sample(candidates, count)
         episode_ids.update(selected)
 
@@ -94,8 +85,6 @@ def select_episode(train_rows, scenario, seed):
 def validate_partition(train_rows, episode_ids, scenario):
     """Base/Episode의 수량, 합집합, 교집합, 클래스 분포를 검사한다."""
 
-    # 유효한 Train과 S1/S2를 받는 내부 계약이다. 여기서는 S1 이외를 S2 분포로 판단한다.
-    # 실제 생성 호출에서는 select_episode가 먼저 시나리오 이름을 검사한다.
     train_ids = {
         row["sample_id"]
         for row in train_rows
@@ -142,8 +131,6 @@ def validate_partition(train_rows, episode_ids, scenario):
 
 
 def main():
-    # seed는 함수 인자/환경변수가 아니라 split_manifest.csv 전체 행에서 도출한다.
-    # 파일 생성 전 모든 요청을 메모리에서 검사하지만, 최종 CSV 쓰기 자체는 원자적이지 않다.
     # 앞 단계의 분할 파일이 있어야 실행할 수 있다.
     if not TRAIN_PATH.exists() or not MANIFEST_PATH.exists():
         raise FileNotFoundError(
@@ -173,7 +160,6 @@ def main():
         raise ValueError("명세서의 시드 21 또는 42를 사용하세요.")
 
     # Train 정답 파일과 Manifest가 같은 Train을 가리키는지 확인한다.
-    # 이 dict는 Manifest의 중복 Train ID를 덮을 수 있으므로 전체 파일 검사는 validate_labels도 실행한다.
     manifest_train = {
         row["sample_id"]: row
         for row in manifest_rows

@@ -1,15 +1,9 @@
-# 원본 확보 전용 진입점이다. 분할 CSV, 삭제 요청, 모델, DB는 만들지 않는다.
-# import 시 torchvision이 필요하지만 네트워크/파일 저장은 load_datasets() 호출 때 시작한다.
-# 함수 안에서 경로를 계산하므로 CWD가 아니라 이 파일의 실제 위치가 기준이다.
 from pathlib import Path
 from torchvision.datasets import CIFAR10, SVHN
 
 
 def load_datasets():
-    # 반환 계약: datasets["cifar10"|"svhn"]["train"|"test"]는 torchvision Dataset.
-    # transform을 지정하지 않아 각 __getitem__은 (PIL 이미지, 정수 라벨)을 반환한다.
-    # download=True의 재사용/무결성 검사는 각 torchvision 로더에 위임한다.
-    # 현재 Python 파일의 부모의 부모를 프로젝트 최상위 폴더로 사용한다.
+    # 현재 Python 파일이 있는 폴더를 프로젝트 최상위 폴더로 사용한다.
     # 터미널을 어느 위치에서 실행하더라도 데이터 저장 위치를 일정하게 유지한다.
     project_dir = Path(__file__).resolve().parent.parent
 
@@ -65,8 +59,6 @@ def load_datasets():
         },
     }
 
-    # 출력 순서는 cifar10 train/test 다음 svhn train/test이다.
-    # 이 출력은 로딩 확인용이며 파일 기반 검증을 대신하지 않는다.
     # 각 데이터셋의 개수와 첫 번째 샘플을 확인한다.
     print("\n========== 로딩 결과 ==========")
 
