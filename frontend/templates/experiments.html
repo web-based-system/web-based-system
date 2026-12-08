@@ -1835,8 +1835,12 @@
       for (const [k, el] of [
         ["split_id", "split-id"],
         ["deletion_request_id", "del-id"],
+        ["model_id", "model-id"],
       ])
         if (params.get(k)) $(el).value = params.get(k);
+      // 저장소의 "실험하기" 버튼으로 들어오면 무엇이 채워졌는지 알려 줍니다.
+      if (params.get("from") === "library" && !params.get("id"))
+        setMsg("msg-exp", `저장소에서 고른 "${params.get("name") || ""}"(으)로 칸을 채웠습니다. 시드와 실행 모드를 고르고 '실험 실행'을 눌러 주세요.`);
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
     </script>
