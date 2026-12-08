@@ -596,6 +596,12 @@ def experiments_page():
     return render_template("experiments.html")
 
 
+@app.route("/compare")
+def compare_page():
+    """결과 비교 화면 (여러 실험을 한 표·그래프로 비교). /api/improvements/compare 를 부릅니다."""
+    return render_template("compare.html")
+
+
 # ----------------------------------------------------------------- API
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 

@@ -44,7 +44,7 @@
         ["unlearning", "삭제 방법 다시 실행 (M1~M3)"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-      // "실험하기": 삭제 실험 · 결과 비교 화면을 이 항목으로 채운 채 엽니다.
+      // "실험하기": 삭제 실험 화면을 이 항목으로 채운 채 엽니다.
       //   분할+삭제 → 분할 ID, 삭제 요청 ID / 모델 → + 시작 모델 / 실험 → 그 실험 열기 / 재실행 → 원래 실험 열기
       // "내보내기": 분할·정답·예측·설정 zip 화면을 이 항목으로 채운 채 엽니다
       function exportLink(i) {
@@ -69,7 +69,7 @@
           if (i.kind === "model") q.set("model_id", i.ref_id);
         }
         const tip = i.kind === "experiment" || i.kind === "unlearning"
-          ? "이 실험을 결과 비교 화면에서 엽니다" : "이 항목으로 실험 칸을 채운 채 엽니다";
+          ? "이 실험을 삭제 실험 화면에서 엽니다" : "이 항목으로 실험 칸을 채운 채 엽니다";
         return `<a class="go" href="/experiments?${q}" title="${tip}">실험하기</a>` + exportLink(i);
       }
       async function load() {

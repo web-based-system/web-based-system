@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>삭제 실험과 결과 비교</title>
+    <title>삭제 실험</title>
     <style>
       :root {
         --bg: #f6f7f9;
@@ -355,10 +355,11 @@
   <body>
     {% include "_nav.html" %}
     <header>
-      <h1>삭제 실험과 결과 비교</h1>
+      <h1>삭제 실험</h1>
       <p>
         삭제 요청을 넣고 실험을 실행하면, 모델이 학습하면서 어떻게 변했는지 보고
         여러 삭제 방법(M0~M3) 중 무엇이 데이터를 가장 깔끔하게 잊었는지 비교할 수 있습니다.
+        여러 실험을 한꺼번에 나란히 비교하려면 <a href="/compare">결과 비교</a> 화면을 이용하세요.
       </p>
     </header>
 
@@ -701,70 +702,6 @@
         </div>
       </section>
 
-      <!-- 5. (Step 4) 여러 실험 비교: Baseline 과 개선 모델, CIFAR-10 과 SVHN -->
-      <section id="sec-multi">
-        <h2><span class="step">5</span>여러 실험 한눈에 비교</h2>
-        <div class="row">
-          <label
-            >비교할 실험 (쉼표로 여러 개)
-            <input
-              id="multi-ids"
-              type="text"
-              list="recent-exps"
-              style="min-width: 320px"
-              placeholder="exp_... , exp_..."
-          /></label>
-          <button class="ghost" id="btn-multi-add">지금 연 실험 추가</button>
-          <button id="btn-multi">비교 불러오기</button>
-        </div>
-        <div class="row" style="margin-top: 10px; gap: 18px">
-          <label
-            >학습 시점
-            <select id="multi-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label
-            >지표
-            <select id="multi-metric">
-              <option value="gap_forget">Prediction Gap (Forget) ↓</option>
-              <option value="acc_forget">Forget Accuracy</option>
-              <option value="acc_test">Public Test Accuracy ↑</option>
-              <option value="mia">MIA AUC (0.5 에 가까울수록 좋음)</option>
-              <option value="seconds">실행 시간 (초) ↓</option>
-            </select>
-          </label>
-        </div>
-        <div class="msg" id="msg-multi"></div>
-        <div class="chart" id="multi-chart"></div>
-        <div class="legend" id="multi-legend"></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>모델 구분</th>
-                <th>실험</th>
-                <th>데이터셋 · 시나리오</th>
-                <th>방법</th>
-                <th class="num">Forget Acc</th>
-                <th class="num">Retain Acc</th>
-                <th class="num">Test Acc</th>
-                <th class="num">Gap (F)</th>
-                <th class="num">MIA AUC</th>
-                <th class="num">시간 (초)</th>
-              </tr>
-            </thead>
-            <tbody id="multi-table"></tbody>
-          </table>
-        </div>
-        <p class="note">
-          모델 종류: B0 = 외부에 공개된 기준 결과, B1 = 기본 설정으로 학습한 모델,
-          B2 = 학습 설정을 바꿔 개선한 모델, B3 = 재학습(M2) 방식을 개선한 결과.
-          학습 설정을 바꾸거나 B0 결과를 등록하려면
-          <a href="/improve">모델 개선</a> 화면으로 가세요.
-        </p>
-      </section>
     </main>
 
     <script>
@@ -1646,110 +1583,6 @@
         sampleOffset += SAMPLE_LIMIT;
         run(e.target, "msg-samples", loadSamples);
       });
-
-      // ------------------------------------------------------------------ 5. 여러 실험 비교 (Step 4)
-      const TAG_COLORS = { B0: "#6b7280", B1: "#f08c00", B2: "#2f6fde", B3: "#1f8a4c" };
-      let multi = null; // GET /api/improvements/compare
-
-      async function loadMulti() {
-        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.length) throw new Error("비교할 실험을 하나 이상 골라 주세요.");
-        setMsg("msg-multi", "불러오는 중…");
-        const { data } = await api(
-          "GET",
-          `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`,
-        );
-        multi = data;
-        ids.forEach(rememberExperiment);
-        const notDone = data.experiments.filter((e) => e.status !== "succeeded");
-        setMsg(
-          "msg-multi",
-          `실험 ${data.experiments.length}개 · B0 ${data.baselines.length}개` +
-            (notDone.length
-              ? ` · 결과 없음: ${notDone.map((e) => `${e.experiment_id.slice(0, 12)}(${e.status})`).join(", ")}`
-              : ""),
-          notDone.length > 0,
-        );
-        drawMulti();
-      }
-
-      // 비교할 행: 실험마다 고른 학습 시점의 M0~M3 (+ 다시 실행한 M2 = B3) 와 B0
-      function multiRows() {
-        if (!multi) return [];
-        const hist = $("multi-history").value;
-        const rows = multi.baselines
-          .filter((b) => !b.history || b.history === hist)
-          .map((b) => ({
-            model_tag: "B0", exp: b.name, data: `${b.dataset_id}${b.scenario ? " · " + b.scenario : ""}`,
-            method: "Baseline", accuracy: b.metrics.accuracy, gap: b.metrics.gap || {},
-            mia: { auc: b.metrics.mia_auc }, cost: b.cost || {},
-          }));
-        for (const e of multi.experiments)
-          for (const r of e.rows || [])
-            if (r.history === hist)
-              rows.push({
-                ...r,
-                exp: e.experiment_id.slice(0, 12) + (e.run_mode === "mock" ? " (mock)" : ""),
-                data: `${e.dataset_id} · ${e.scenario || ""}`,
-                method: r.method + (r.run_id ? ` · ${r.run_id.slice(0, 10)}` : ""),
-              });
-        return rows;
-      }
-
-      function multiValue(r) {
-        const k = $("multi-metric").value;
-        if (k === "gap_forget") return gapOf(r, "forget");
-        if (k === "acc_forget") return accOf(r, "forget");
-        if (k === "acc_test") return accOf(r, "test");
-        if (k === "mia") return aucOf(r);
-        return r.cost ? r.cost.seconds : null;
-      }
-
-      function drawMulti() {
-        const rows = multiRows();
-        $("multi-table").innerHTML = rows
-          .map(
-            (r) =>
-              `<tr><td><span class="tag" style="background:${TAG_COLORS[r.model_tag] || "#888"};color:#fff">${r.model_tag || "?"}</span></td>` +
-              `<td>${r.exp}</td><td>${r.data}</td><td>${r.method}</td>` +
-              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td>` +
-              `<td class="num">${pct(accOf(r, "test"))}</td><td class="num">${num(gapOf(r, "forget"))}</td>` +
-              `<td class="num">${num(aucOf(r))}</td><td class="num">${r.cost && r.cost.seconds != null ? num(r.cost.seconds, 1) : "–"}</td></tr>`,
-          )
-          .join("");
-        // Bar Chart: 행마다 막대 하나 (모델 구분 색)
-        const pts = rows.filter((r) => multiValue(r) != null);
-        const W = 900, H = 240, L = 52, R = 10, T = 12, B = 46;
-        const hi = Math.max(...pts.map(multiValue), 0.01) * 1.15;
-        const isRatio = $("multi-metric").value.startsWith("acc");
-        const y = scale(0, isRatio ? 1 : hi, H - B, T);
-        const gw = (W - L - R) / Math.max(pts.length, 1);
-        const bw = Math.min(28, gw - 6);
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(0, isRatio ? 1 : hi, 4), y, L, W - R, isRatio ? (t) => Math.round(t * 100) + "%" : (t) => t);
-        pts.forEach((r, i) => {
-          const v = multiValue(r);
-          const cx = L + i * gw + gw / 2;
-          s += `<rect x="${cx - bw / 2}" y="${y(v)}" width="${bw}" height="${H - B - y(v)}" fill="${TAG_COLORS[r.model_tag] || "#888"}"><title>${r.model_tag} · ${r.exp} · ${r.method} · ${num(v)}</title></rect>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:var(--text)">${r.method.split(" ")[0]}</text>`;
-          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${r.model_tag}</text>`;
-        });
-        $("multi-chart").innerHTML = s + "</svg>";
-        $("multi-legend").innerHTML = Object.entries(TAG_COLORS)
-          .map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`)
-          .join("");
-      }
-
-      $("btn-multi").addEventListener("click", (e) => run(e.target, "msg-multi", loadMulti));
-      $("btn-multi-add").addEventListener("click", () => {
-        if (!experiment) return setMsg("msg-multi", "먼저 위 1번에서 실험을 열어 주세요.", true);
-        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.includes(experiment.experiment_id)) ids.push(experiment.experiment_id);
-        $("multi-ids").value = ids.join(", ");
-      });
-      $("multi-history").addEventListener("change", drawMulti);
-      $("multi-metric").addEventListener("change", drawMulti);
-      document.querySelectorAll(".basis").forEach((sel) => sel.addEventListener("change", () => multi && drawMulti()));
 
       setupMethodChecks();
       showRecent();
