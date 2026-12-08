@@ -451,6 +451,7 @@
       </p>
       <nav>
         <a href="/">← 데이터 준비</a>
+        <a href="/cases">이미지별 결과 · 실패 사례</a>
         <a href="/improve">모델 개선 →</a>
         <a href="/library">저장소</a>
         <a href="/api/docs" target="_blank">API 문서</a>
@@ -747,6 +748,8 @@
       <!-- 4. 개별 이미지 예측 원자료 -->
       <section id="sec-samples" class="hidden">
         <h2><span class="step">5</span>이미지 하나하나의 예측 변화</h2>
+        <p class="note" style="margin-top: 0">지울/남길 데이터를 나눠 골라 보고, 잘 잊었는지·잘 유지됐는지 판정과 실패 사례 순위를 보려면
+          <a href="/cases" id="cases-link">이미지별 결과 · 실패 사례</a> 화면을 여세요.</p>
         <div class="row">
           <label
             >지울 데이터를 본 시점
@@ -1078,6 +1081,7 @@
         if (!id) throw new Error("열 실험을 골라 주세요.");
         setMsg("msg-exp", "실험을 불러오는 중…");
         const { data } = await api("GET", `/api/experiments/${id}`);
+        $("cases-link").href = `/cases?exp=${encodeURIComponent(id)}`;
         experiment = data;
         $("exp-id").value = data.experiment_id;
         rememberExperiment(data.experiment_id);

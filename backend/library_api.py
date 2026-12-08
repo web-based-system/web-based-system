@@ -21,6 +21,7 @@ kind
 """
 from flask import render_template, request
 from flask_restx import Resource, fields
+from sqlalchemy.exc import IntegrityError
 
 KINDS = ("pair", "model", "experiment", "unlearning")
 
@@ -87,7 +88,10 @@ def register(A):
                 None, None, f"{r.run_id} ← {r.experiment_id}", r.created_at)
         if new:
             db.session.add_all(new)
-            db.session.commit()
+            try:
+                db.session.commit()
+            except IntegrityError:  # 두 요청이 동시에 같은 항목을 넣으면 먼저 넣은 쪽을 그대로 씁니다
+                db.session.rollback()
 
     def view(i):
         return {

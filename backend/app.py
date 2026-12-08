@@ -2241,6 +2241,11 @@ import library_api  # noqa: E402
 
 library_api.register(sys.modules[__name__])
 
+# 개별 이미지 및 실패 사례(V4, /cases)는 cases_api.py 에 있습니다.
+import cases_api  # noqa: E402
+
+cases_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
