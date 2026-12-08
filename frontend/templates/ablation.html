@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ablation</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677085; --line: #dfe3ea; --accent: #2f6fde;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px;
+        font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+      header { padding: 20px 24px 8px; max-width: 1100px; margin: 0 auto; }
+      header h1 { margin: 0; font-size: 20px; }
+      header p { margin: 4px 0 0; color: var(--muted); line-height: 1.55; }
+      main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 16px; }
+      section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+      section h2 { margin: 0 0 12px; font-size: 16px; }
+      .step { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%;
+        background: var(--accent); color: #fff; font-size: 12px; margin-right: 6px; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+      label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 300px; }
+      .note { color: var(--muted); font-size: 12px; margin: 6px 0 0; line-height: 1.55; }
+      .defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+      .defs div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: #fafbfd; font-size: 13px; line-height: 1.55; }
+    </style>
+  </head>
+  <body>
+    {% include "_nav.html" %}
+    <header>
+      <h1>Ablation (M4 의 어떤 요소가 효과를 냈나)</h1>
+      <p>
+        끝난 실험의 M4 를 설정 하나씩만 바꿔 같은 조건에서 다시 계산해, 학습 이력을 쓰는 것·Update 배분·최적 Step 복원이
+        각각 Prediction Gap 과 정확도에 얼마나 기여했는지 비교합니다. M4 방법은
+        <a href="/unlearning-improve">Unlearning 개선</a>에서 만들고, 실험은 <a href="/experiments">삭제 실험</a>에서 'Unlearning 방법 ID' 를 넣어 실행한 것을 쓰면 됩니다.
+      </p>
+    </header>
+    <main>
+      <section>
+        <h2><span class="step">1</span>실험 · 방법 고르기</h2>
+        <div class="row">
+          <label>실험 ID<input id="um-exp" type="text" placeholder="exp_..." /></label>
+          <label>Unlearning 방법 ID (M4)<input id="um-pick" type="text" placeholder="um_..." /></label>
+        </div>
+        <div class="defs">
+          <div><b>M4 전체</b> — 설정한 M4 그대로 (기준)</div>
+          <div><b>이력 제거</b> — older·recent 구분 없이 공통 설정 하나 (lr 0.0001, Update 횟수는 M4 와 같게)</div>
+          <div><b>배정 뒤집기</b> — older 와 recent 의 설정을 서로 바꿈</div>
+          <div><b>Update 50 균등</b> — Update 횟수를 M2 와 같은 50 회로 (lr · 복원은 그대로)</div>
+          <div><b>복원 끔</b> — 최적 Step 복원 없이 끝까지 학습</div>
+        </div>
+        <p class="note">모든 변형은 Episode 가 실제로 해당한 쪽(older 또는 recent)의 설정만 바꿉니다. 설정이 M4 와 같아지는 변형은 다시 계산하지 않고 같은 결과를 씁니다.</p>
+      </section>
+      <section>
+        <h2><span class="step">2</span>Ablation 결과</h2>
+        <div id="panel"></div>
+      </section>
+    </main>
+    {% include "_ablation.html" %}
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const panel = Ablation.create($("panel"));
+      const sync = () => panel.setContext({ exp: $("um-exp").value, mid: $("um-pick").value });
+      for (const id of ["um-exp", "um-pick"]) { $(id).addEventListener("input", sync); $(id).addEventListener("change", sync); }
+      const params = new URLSearchParams(location.search);
+      if (params.get("exp")) $("um-exp").value = params.get("exp");
+      if (params.get("unlearning_method_id")) $("um-pick").value = params.get("unlearning_method_id");
+      sync();
+    </script>
+    {% include "_library.html" %}
+  </body>
+</html>

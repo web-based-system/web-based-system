@@ -2301,6 +2301,11 @@ import model_links_api  # noqa: E402
 
 model_links_api.register(sys.modules[__name__])
 
+# Ablation(M4 의 요소별 효과 비교, /ablation)은 ablation_api.py (+ ablation.py) 에 있습니다.
+import ablation_api  # noqa: E402
+
+ablation_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 

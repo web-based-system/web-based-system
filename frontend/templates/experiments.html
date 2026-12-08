@@ -713,6 +713,14 @@
         </div>
       </section>
 
+      <!-- 5. Ablation (Unlearning 방법 ID 가 있는 실험일 때만) -->
+      <section id="sec-ablation" class="hidden">
+        <h2><span class="step">5</span>Ablation 결과 (M4 의 요소별 효과)</h2>
+        <p class="note" style="margin-top: 0">'Unlearning 방법 ID' 가 있는 실험이라 M4 를 변형(이력 제거 · 배정 뒤집기 · Update 균등 · 복원 끔)으로 다시 계산해 비교할 수 있습니다.
+          저장된 결과가 있으면 바로 보이고, 없으면 'Ablation 실행'을 누르세요. 전체 화면은 <a href="/ablation" id="ablation-link">Ablation</a> 메뉴에서도 볼 수 있습니다.</p>
+        <div id="ablation-panel"></div>
+      </section>
+
     </main>
 
     <script>
@@ -965,6 +973,7 @@
         drawCompare();
         for (const s of ["sec-history", "sec-compare", "sec-samples"])
           $(s).classList.remove("hidden");
+        syncAblation();
         setMsg(
           "msg-exp",
           `실험 ${id} 를 불러왔습니다.` +
@@ -1630,6 +1639,20 @@
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
     </script>
+      {% include "_ablation.html" %}
+      <script>
+        // Ablation 섹션: 불러온(끝난) 실험에 Unlearning 방법 ID 가 있을 때만 보입니다. 방법 ID 가 없으면 아무것도 바뀌지 않습니다.
+        const ablationPanel = Ablation.create($("ablation-panel"));
+        function syncAblation() {
+          const mid = $("um-id").value.trim();
+          const on = !!(experiment && experiment.status === "succeeded" && mid);
+          $("sec-ablation").classList.toggle("hidden", !on);
+          if (!on) return;
+          $("ablation-link").href = `/ablation?exp=${encodeURIComponent(experiment.experiment_id)}&unlearning_method_id=${encodeURIComponent(mid)}`;
+          ablationPanel.setContext({ exp: experiment.experiment_id, mid });
+        }
+        $("um-id").addEventListener("input", syncAblation);
+      </script>
       {% include "_library.html" %}
   </body>
 </html>
