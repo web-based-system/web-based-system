@@ -311,16 +311,9 @@
         결과로 판단하세요. 평가용 데이터 결과는 최종 기록용입니다.
       </p>
       <nav>
-<<<<<<< HEAD
-        <a href="/">← Step 1 데이터 및 삭제 요청</a>
-        <a href="/experiments">Step 3 학습 이력 · 결과 비교</a>
-        <a href="/library">저장소 (닉네임)</a>
-=======
         <a href="/">← 데이터 준비</a>
-        <a href="/predictions">이미지별 예측</a>
         <a href="/experiments">삭제 실험 · 결과 비교</a>
         <a href="/library">저장소</a>
->>>>>>> a0c9344 (화면 문구를 일반 사용자 눈높이로 다듬기 (Step N·M0~M3·Checkpoint 등 과제용 표현 정리))
         <a href="/api/docs" target="_blank">API 문서</a>
       </nav>
     </header>
@@ -509,8 +502,8 @@
           <label
             >예측 기준
             <select id="cmp-basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
+              <option value="combined">최종 예측 (모델 80% + 메모리 20%)</option>
+              <option value="cnn">모델(CNN)만</option>
             </select>
           </label>
         </div>
@@ -959,7 +952,7 @@
           .filter((s) => s.d && s.d.result && s.d.result.history);
         $("curve-title").textContent = `에폭별 ${isAcc ? "정확도" : "오차"} · 실선 검증, 점선 학습`;
         if (!series.length) {
-          $("curve").innerHTML = `<p class="note">표의 "곡선" 칸을 눌러 모델을 고르십시오.</p>`;
+          $("curve").innerHTML = `<p class="note">표의 "곡선" 칸을 눌러 볼 모델을 골라 주세요.</p>`;
           $("curve-legend").innerHTML = "";
           return;
         }
