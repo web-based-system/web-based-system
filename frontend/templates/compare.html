@@ -345,6 +345,13 @@
         background: #eef1f5;
         vertical-align: middle;
       }
+      .exp-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+      .exp-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+        border-radius: 8px; padding: 6px 10px; background: #fafbfd; }
+      .exp-list li.empty { color: var(--muted); border-style: dashed; background: none; }
+      .exp-list .nm { font-weight: 600; }
+      .exp-list .eid { color: var(--muted); font-size: 12px; word-break: break-all; }
+      .exp-list button { margin-left: auto; padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
       .note {
         color: var(--muted);
         font-size: 12px;
@@ -369,17 +376,23 @@
         <h2><span class="step">1</span>여러 실험 한눈에 비교</h2>
         <div class="row">
           <label
-            >비교할 실험 (쉼표로 여러 개)
-            <input
-              id="multi-ids"
-              type="text"
-              list="recent-exps"
-              style="min-width: 320px"
-              placeholder="exp_... , exp_..."
-          /></label>
+            >비교할 실험 (하나씩 목록에 추가)
+            <span style="display: flex; gap: 6px">
+              <input
+                id="multi-new"
+                type="text"
+                list="recent-exps"
+                style="min-width: 280px"
+                placeholder="실험 ID 하나를 넣고 추가 (Enter)"
+              />
+              <button type="button" class="ghost" id="btn-multi-new">추가</button>
+            </span>
+            <input id="multi-ids" type="hidden" />
+          </label>
           <button class="ghost" id="btn-multi-add" title="삭제 실험 화면에서 가장 최근에 연 실험을 목록에 넣습니다">최근에 연 실험 추가</button>
           <button id="btn-multi">비교 불러오기</button>
         </div>
+        <ul id="multi-list" class="exp-list"></ul>
         <div class="row" style="margin-top: 10px; gap: 18px">
           <label
             >학습 시점
@@ -545,8 +558,58 @@
       const TAG_COLORS = { B0: "#6b7280", B1: "#f08c00", B2: "#2f6fde", B3: "#1f8a4c" };
       let multi = null; // GET /api/improvements/compare
 
+      // ---- 비교할 실험 목록 (한 줄에 하나씩). 값은 숨은 입력칸 #multi-ids 에도 쉼표로 이어 둡니다.
+      let expList = [];
+      let expNames = {}; // 실험 ID → 저장소 별명
+      async function loadNames() {
+        try {
+          const r = await fetch("/api/library/?kind=experiment");
+          const items = (await r.json()).items || [];
+          expNames = Object.fromEntries(items.map((i) => [i.ref_id, i.display_name]));
+        } catch (e) {}
+        renderList();
+      }
+      function renderList() {
+        $("multi-ids").value = expList.join(", ");
+        $("multi-list").innerHTML = expList.length
+          ? expList
+              .map(
+                (id, i) =>
+                  `<li><span class="nm">${expNames[id] || "(이름 없음)"}</span><span class="eid">${id}</span>` +
+                  `<button type="button" data-rm="${i}" title="목록에서 뺍니다">삭제</button></li>`,
+              )
+              .join("")
+          : '<li class="empty">아직 추가한 실험이 없습니다. 아래에서 저장소의 실험을 고르거나 ID 를 넣어 하나씩 추가하세요.</li>';
+      }
+      function addExp(raw) {
+        const id = (raw || "").trim();
+        if (!id) return;
+        if (!expList.includes(id)) expList.push(id);
+        renderList();
+      }
+      $("multi-list").addEventListener("click", (e) => {
+        const i = e.target.dataset && e.target.dataset.rm;
+        if (i == null) return;
+        expList.splice(+i, 1);
+        renderList();
+      });
+      $("btn-multi-new").addEventListener("click", () => {
+        addExp($("multi-new").value);
+        $("multi-new").value = "";
+      });
+      $("multi-new").addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        $("btn-multi-new").click();
+      });
+      // 저장소 선택 위젯(_library.html)이 숨은 입력칸 값을 바꾸면 목록에 합칩니다.
+      $("multi-ids").addEventListener("input", () => {
+        $("multi-ids").value.split(",").forEach((x) => { x = x.trim(); if (x && !expList.includes(x)) expList.push(x); });
+        renderList();
+      });
+
       async function loadMulti() {
-        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
+        const ids = expList.slice();
         if (!ids.length) throw new Error("비교할 실험을 하나 이상 골라 주세요.");
         setMsg("msg-multi", "불러오는 중…");
         const { data } = await api(
@@ -639,20 +702,20 @@
         // 삭제 실험 화면에서 열었던 실험은 브라우저에 기억해 둔 목록(step3-exps)에 있습니다.
         let recent = [];
         try { recent = JSON.parse(localStorage.getItem("step3-exps") || "[]"); } catch (e) {}
-        if (!recent.length) return setMsg("msg-multi", "최근에 연 실험이 없습니다. 위 '저장소에서 실험 고르기'를 쓰거나 ID 를 입력해 주세요.", true);
-        const ids = $("multi-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.includes(recent[0])) ids.push(recent[0]);
-        $("multi-ids").value = ids.join(", ");
+        if (!recent.length) return setMsg("msg-multi", "최근에 연 실험이 없습니다. 위 '저장소에서 실험 고르기'를 쓰거나 ID 를 넣어 추가해 주세요.", true);
+        addExp(recent[0]);
       });
       $("multi-history").addEventListener("change", drawMulti);
       $("multi-metric").addEventListener("change", drawMulti);
       document.querySelectorAll(".basis").forEach((sel) => sel.addEventListener("change", () => multi && drawMulti()));
 
       showRecent();
+      renderList();
+      loadNames();
       // /compare?ids=exp_a,exp_b 로 열면 바로 불러옵니다.
       const qids = new URLSearchParams(location.search).get("ids");
       if (qids) {
-        $("multi-ids").value = qids;
+        qids.split(",").forEach(addExp);
         run($("btn-multi"), "msg-multi", loadMulti);
       }
     </script>
