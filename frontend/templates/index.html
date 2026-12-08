@@ -307,6 +307,10 @@
           <label
             >나누기 번호 (같은 번호면 같은 결과) <input id="split-seed" type="number" value="21"
           /></label>
+          <label
+            >닉네임 (선택, 비워도 됨)
+            <input id="split-nick" type="text" maxlength="80" placeholder="예: CIFAR 첫 실험용"
+          /></label>
           <button id="btn-split">분할 만들기</button>
           <label
             >분할 ID
@@ -590,6 +594,12 @@
           seed: Number($("split-seed").value),
         });
         showSplit(data, status);
+        // 닉네임을 적었으면 저장소에 붙입니다. 이 분할의 삭제 요청에도 같은 닉네임이 자동으로 붙습니다.
+        const nick = $("split-nick").value.trim();
+        if (nick && data.split_id) {
+          await api("PUT", `/api/library/split-nickname/${data.split_id}`, { nickname: nick });
+          setMsg("msg-split", `분할 ${data.split_id} · 닉네임 "${nick}" 저장됨 (삭제 요청에도 자동으로 붙습니다)`);
+        }
       }
 
       async function getSplit() {
@@ -734,5 +744,6 @@
 
       loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
     </script>
+      {% include "_library.html" %}
   </body>
 </html>
