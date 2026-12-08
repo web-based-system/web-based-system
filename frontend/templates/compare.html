@@ -525,6 +525,7 @@
 
         <div class="row" style="margin-top: 16px">
           <button id="btn-csv">비교표 내려받기 (CSV)</button>
+          <span id="srv-export" style="align-self:center;font-size:13px;margin-left:10px"></span>
         </div>
       </section>
     </main>
@@ -749,6 +750,9 @@
           return;
         }
         drawCompare(rows);
+        $("srv-export").innerHTML = expIds.length
+          ? "서버 전체 지표(CSV): " + expIds.map((id) => `<a href="/api/experiments/${encodeURIComponent(id)}/export?format=csv">${esc(expName(id) || id.slice(0, 14))}</a>`).join(" · ")
+          : "";
       }
 
       function drawCompare(rows) {

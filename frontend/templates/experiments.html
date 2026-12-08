@@ -653,6 +653,7 @@
         <!-- 결과 다운로드 -->
         <div class="row" style="margin-top: 16px">
           <button id="btn-csv">비교표 내려받기 (CSV)</button>
+          <a id="srv-export" class="hidden" style="align-self:center;font-size:13px;margin-left:10px"></a>
         </div>
       </section>
 
@@ -944,6 +945,12 @@
         const { data } = await api("GET", `/api/experiments/${id}`);
         $("cases-link").href = `/cases?exp=${encodeURIComponent(id)}`;
         experiment = data;
+        {
+          const a = $("srv-export"); // 서버가 만드는 전체 지표 파일 (GET /api/experiments/{id}/export)
+          a.href = `/api/experiments/${data.experiment_id}/export?format=csv`;
+          a.textContent = "서버 전체 지표 내려받기 (CSV · Early/Late × M0~M4 전부)";
+          a.classList.remove("hidden");
+        }
         $("exp-id").value = data.experiment_id;
         $("um-id").value = (data.config && data.config.unlearning_method_id) || "";
         rememberExperiment(data.experiment_id);

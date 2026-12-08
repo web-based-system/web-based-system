@@ -44,9 +44,10 @@ from sklearn.metrics import f1_score
 import cnn
 import history
 import improve
+import m4
 import memory_bank
 
-METHODS = ("M0", "M1", "M2", "M3")
+METHODS = ("M0", "M1", "M2", "M3", "M4")
 KINDS = ("model", "knn", "combined")
 REPRO_TOLERANCE = 1e-3  # 다시 만든 최종 모델의 지울 데이터 확률이 저장된 실험 결과와 이 이내로 같아야 함
 
@@ -146,7 +147,7 @@ def register(A):
         if run is not None:
             return np.load(A.ARTIFACTS_DIR / "unlearning" / run.run_id / "predictions.npz")["cnn_forget"]
         pred = np.load(A.experiment_dir(e.experiment_id) / "predictions.npz")
-        if method in ("M2", "M3"):
+        if method in ("M2", "M3", "M4"):
             return pred[f"cnn_{hist}_{method}_forget"]
         return pred[f"cnn_{hist}_step{final_step:03d}_forget"]
 
@@ -227,6 +228,9 @@ def register(A):
                     model, _ = improve.fine_tune(final_ckpt, batches, store, config, seed, validation)
                     report("finalize", 0.7, "기준 모델에도 같은 추가 학습")
                     ref_ft, _ = improve.fine_tune(ref_ckpt, batches, store, config, seed, validation)
+                elif method == "M4":  # Unlearning 개선(M4): 실험 때 복사해 둔 config.m4 설정 그대로 다시 만듭니다
+                    model, ref_ft, _, _ = m4.run(hist, ckpt_dir, batches, store, config, seed,
+                                                 config["m4"]["params"], validation, final_step)
                 else:
                     model, _ = history.rollback_replay(hist, ckpt_dir, base_path, batches, store, config, seed)
 
@@ -480,6 +484,7 @@ def register(A):
             return {"schema_version": V, "experiments": items, "methods": {
                 "M0": "원래 모델 (삭제 전) — 비교용", "M1": "메모리에서만 삭제",
                 "M2": "남길 데이터로 재학습", "M3": "되돌린 뒤 다시 학습",
+                "M4": "Unlearning 개선 방법 (웹에서 만든 M4 설정. 오프라인 공식 M4 v2 체크포인트는 불러올 수 없음)",
                 "B3": "M2 를 개선한 설정으로 다시 실행한 결과 (모델 개선 화면에서 만든 것)"}}
 
     @ns.route("/files/<string:split_id>")
@@ -537,7 +542,9 @@ def register(A):
                 if hist not in ("early", "late"):
                     ns.abort(400, "history 에 early 또는 late 를 넣어 주세요")
                 if method not in METHODS:
-                    ns.abort(400, "method 에 M0 / M1 / M2 / M3 중 하나를 넣어 주세요")
+                    ns.abort(400, "method 에 M0 / M1 / M2 / M3 / M4 중 하나를 넣어 주세요")
+            if method == "M4" and not (config or {}).get("m4"):
+                ns.abort(400, "이 실험에는 M4 설정(Unlearning 개선 방법)이 없습니다. Unlearning 개선 화면에서 M4 를 먼저 실행하세요")
             v = A.experiment_context_values(e)
             f = Fin(finalization_id=A.new_id("fin"), job_id=A.new_id("job"), experiment_id=e.experiment_id,
                     run_id=run.run_id if run else None, history=hist, method=method,

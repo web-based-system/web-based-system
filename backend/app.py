@@ -2306,6 +2306,20 @@ import ablation_api  # noqa: E402
 
 ablation_api.register(sys.modules[__name__])
 
+# 실험 지표 내려받기(GET /api/experiments/{id}/export)는 experiment_export_api.py 에 있습니다.
+import experiment_export_api  # noqa: E402
+
+experiment_export_api.register(sys.modules[__name__])
+
+# Holdout 정답 파일 올리기·교체(V6)와 Holdout 추가 평가(MIA)는 holdout_files_api.py / holdout_extra_api.py 에 있습니다.
+import holdout_files_api  # noqa: E402
+
+holdout_files_api.register(sys.modules[__name__])
+
+import holdout_extra_api  # noqa: E402
+
+holdout_extra_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
