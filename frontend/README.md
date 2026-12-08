@@ -99,7 +99,7 @@ def new_page():
 1. `/improve` ①에서 B1, B2 모델을 학습합니다 (같은 분할·삭제 요청으로).
 2. ②에서 두 모델의 학습 곡선과 Validation 정확도를 비교합니다.
 3. `/experiments` ①의 **"Base 모델 ID"** 에 B1, B2 모델 ID를 각각 넣고 실험을 실행합니다.
-4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④에서 M2 설정을 바꿔 B3를 만들고, ⑤에서 B0를 등록합니다.
+4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④의 링크로 `/unlearning-improve`의 **일반 M2 설정 바꾸기 (B3)** 로 가서 M2 설정을 바꿔 B3를 만듭니다. (B0 등록 구역은 화면에서 뺐습니다. 이미 등록된 B0는 ③ 비교에 계속 나옵니다.)
 
 ### `/improve` ① CNN 학습 설정과 실행
 
@@ -133,21 +133,17 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 | **"Gap · 비용 기준 집합"** · **"예측 기준"** | Gap 값과 그림이 Forget/Retain/Test, 결합/CNN 만 기준으로 바뀜 | Step 3 화면과 같은 의미 |
 | **학습 시간 대비 성능**의 **"x 축"** (CNN 학습 시간 / Unlearning 시간 / Gradient Update 수) · **"y 축"** (Public Test Accuracy / Prediction Gap / MIA AUC) | 산점도, 점 색 = 모델 구분 | 개선한 모델이 **시간을 더 쓴 만큼** 성능이 올랐는지 (학습 시간 대비 성능 변화) |
 
-### `/improve` ④ Fine-tuning 설정별 비교 (B3)
+### `/improve` ④ → `/unlearning-improve` 일반 M2 설정 바꾸기 (B3)
+
+`/improve` ④는 안내 문구와 **"일반 M2 설정 바꾸기 (B3) 열기"** 링크만 남았습니다. 링크는 `/unlearning-improve?mode=b3&exp=<실험 ID>&history=<early|late>` 로 열려서, ③에서 고른 실험이 바로 채워집니다. 기능은 그대로 **Unlearning 개선** 화면의 "일반 M2 설정 바꾸기 (B3)" 탭으로 옮겼습니다 (같은 `POST /api/unlearning`, `method: "M2"` + `ft_*` 설정이라 결과는 전과 똑같이 B3 행으로 저장되어 ③ 비교, `/compare`, 저장소, 내보내기에서 그대로 보입니다).
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
-| 실험 ID · 학습 시점을 고르고 Step 수, 학습률, **계층 범위**(전체 / 마지막 특징 층 + 분류기 / 분류기만), **Retain 선택**(무작위 / 클래스 균형 / Episode 클래스 절반), **조기 종료**(확인 간격, 참는 횟수)를 바꾼 뒤 **"M2 다시 실행"** | 진행 막대, 끝나면 "`unl_...` 완료 · 아래 표에 추가되었습니다." ③ 비교도 자동으로 다시 불러옴 | 같은 Original 모델에 Fine-tuning 설정만 바꿔 M2를 다시 실행 = **B3** |
-| (자동으로 보임) 설정별 표 | M0(Unlearning 전), 실험 기본 M2, 다시 실행한 M2들. Forget/Test Acc, Gap (F), MIA AUC, Step(계획), 시간, 조기 종료 결과("Step N 로 되돌림" 또는 "끝까지") | Fine-tuning 설정마다 지우기 성능과 비용이 어떻게 달라지는지. 조기 종료면 Validation이 가장 좋았던 Step으로 되돌린 것 |
-| (자동으로 보임) **설정별 Forget Gap · Public Test Accuracy** 막대 | 설정마다 빨강 Forget Gap(왼쪽 축, 낮을수록 좋음)과 회색 Test Accuracy(오른쪽 축, 높을수록 좋음) | Gap은 줄이면서 Test 정확도는 지키는 설정이 좋은 설정 |
-
-③에서 실험을 먼저 불러와야 표가 채워집니다 ("위 3번에서 이 실험을 불러오면…" 안내가 나옴).
-
-### `/improve` ⑤ 공개 Baseline(B0) 결과 등록
-
-| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
-|---|---|---|
-| 이름, 데이터셋, 시나리오, 학습 시점, 공개 코드 URL, commit hash, 지표(Forget/Retain/Test Acc, Gap (F), MIA AUC, Unlearning 초, 학습 초)를 넣고 **"B0 등록"** | "`b0_...` 를 B0 로 등록했습니다." ③ 비교에 회색 B0 행이 추가됨 | 팀원의 Starting Kit 결과를 학생 모델과 **따로 저장**하고, 같은 표·그림에서 비교 |
+| 실험 ID · 학습 시점을 고르고 Step 수, 학습률, **계층 범위**(전체 / 마지막 특징 층 + 분류기 / 분류기만), **Retain 선택**(무작위 / 클래스 균형 / Episode 클래스 절반), **조기 종료**(확인 간격, 참는 횟수)를 바꾼 뒤 **"이 설정으로 재학습"** | 진행 막대, 끝나면 "재학습을 마쳤습니다 (`unl_...`). 아래 표에 B3 행으로 추가했습니다." | 같은 Original 모델에 Fine-tuning 설정만 바꿔 M2를 다시 실행 = **B3** |
+| **"이 실험의 결과 불러오기"** | 설정별 표 | 이미 한 B3 결과를 다시 보기 |
+| (자동으로 보임) 설정별 표 | M0(Unlearning 전), 실험 기본 M2, 다시 실행한 M2들. Forget/Test Acc, Gap (F), MIA AUC, Step(계획), 시간, 조기 종료 결과 | Fine-tuning 설정마다 지우기 성능과 비용이 어떻게 달라지는지 |
+| (자동으로 보임) **설정별 Forget Gap · Public Test Accuracy** 막대 | 설정마다 빨강 Forget Gap(낮을수록 좋음)과 회색 Test Accuracy(높을수록 좋음) | Gap은 줄이면서 Test 정확도는 지키는 설정이 좋은 설정 |
+| **"예측 기준"** | 결합 / CNN 만 | 표와 그림의 기준 바꾸기 |
 
 ### `/compare` 여러 실험 함께 비교 (Baseline · 개선 모델)
 
@@ -168,6 +164,5 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 | ① | `fillForm()`, `readForm()`, `showPreview()`, `startTraining()` | `POST /api/models/train`, `GET /api/jobs/<id>` |
 | ② | `loadModels()`, `drawModelTable()`, `drawCurve()` | `GET /api/models/?split_id=...`, `GET /api/models/<id>` |
 | ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
-| ④ | `readFt()`, `runFineTuning()`, `drawFineTuning()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
-| ⑤ | `registerB0()` | `POST /api/baselines/` |
+| ④ | `updateB3Link()` (링크만. B3 실행 코드는 `unlearning_improve.html`의 `readB3()`, `runB3()`, `drawB3()`) | `POST /api/unlearning {"method": "M2", "config": {...}}` |
 | `/compare` | `loadMulti()`, `multiRows()`, `drawMulti()` (`compare.html`) | `GET /api/improvements/compare?experiment_ids=...` |
