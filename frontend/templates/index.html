@@ -271,7 +271,7 @@
     </header>
 
     <main>
-      <!-- 1. 데이터셋 선택과 요약 -->
+      <!-- 1. 데이터셋 선택 -->
       <section>
         <h2><span class="step">1</span>데이터 고르기</h2>
         <div class="row">
@@ -279,22 +279,8 @@
             >데이터셋
             <select id="dataset"></select
           ></label>
-          <button id="btn-summary">요약 보기</button>
         </div>
         <div id="dataset-info" class="msg"></div>
-        <div id="summary" class="hidden">
-          <div class="cards" id="summary-cards"></div>
-          <div class="two">
-            <div>
-              <h3>학습용 데이터 · 종류별 개수</h3>
-              <div class="bars" id="bars-train"></div>
-            </div>
-            <div>
-              <h3>테스트용 데이터 · 종류별 개수</h3>
-              <div class="bars" id="bars-test"></div>
-            </div>
-          </div>
-        </div>
         <div id="msg-summary" class="msg"></div>
       </section>
 
@@ -513,34 +499,6 @@
           d.class_names
             .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
             .join("");
-        $("summary").classList.add("hidden");
-      }
-
-      async function loadSummary() {
-        setMsg(
-          "msg-summary",
-          "불러오는 중… 처음이면 데이터를 내려받느라 몇 분 걸릴 수 있습니다.",
-        );
-        const { data } = await api(
-          "GET",
-          `/api/datasets/${$("dataset").value}/summary`,
-        );
-        $("summary-cards").innerHTML =
-          card("전체 이미지", fmt(data.total)) +
-          card("학습용", fmt(data.train.count)) +
-          card("테스트용", fmt(data.test.count)) +
-          card("종류 수", data.num_classes);
-        for (const sourceSplit of ["train", "test"]) {
-          drawBars(
-            $(`bars-${sourceSplit}`),
-            data[sourceSplit].class_counts.map((c) => ({
-              name: `${c.class_id} · ${c.class_name}`,
-              values: [{ n: c.count, color: "var(--accent)" }],
-            })),
-          );
-        }
-        $("summary").classList.remove("hidden");
-        setMsg("msg-summary", "");
       }
 
       // ------------------------------------------------------------------ 2. 분할
@@ -712,9 +670,6 @@
 
       // ------------------------------------------------------------------ 버튼 연결
       $("dataset").addEventListener("change", showDatasetInfo);
-      $("btn-summary").addEventListener("click", (e) =>
-        run(e.target, "msg-summary", loadSummary),
-      );
       $("btn-split").addEventListener("click", (e) =>
         run(e.target, "msg-split", createSplit),
       );
