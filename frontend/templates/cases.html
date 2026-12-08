@@ -111,16 +111,16 @@
           <label>실험 ID<input id="exp-id" type="text" placeholder="예: exp_3f2a…" /></label>
           <label>학습 시점
             <select id="hist">
-              <option value="early">초반에 배운 경우 (Early)</option>
-              <option value="late">후반에 배운 경우 (Late)</option>
+              <option value="early">Early</option>
+              <option value="late">Late</option>
             </select>
           </label>
-          <label>삭제 방법
+          <label>방법
             <select id="method">
-              <option value="M1">M1 메모리에서만 삭제</option>
-              <option value="M2" selected>M2 남길 데이터로 재학습</option>
-              <option value="M3">M3 되돌린 뒤 다시 학습</option>
-              <option value="M0">M0 원래 모델 (삭제 전)</option>
+              <option value="M1">M1 Memory Deletion</option>
+              <option value="M2" selected>M2 Retain Fine-tuning</option>
+              <option value="M3">M3 Rollback + Replay</option>
+              <option value="M0">M0 Original</option>
             </select>
           </label>
           <button id="btn-load">불러오기</button>
@@ -231,9 +231,9 @@
       const PAGE = 24;
 
       const SUBSETS = {
-        forget: { name: "지울 데이터", color: "var(--forget)", goal: "삭제 후 기준 모델처럼 예측하면 잘 잊은 것입니다." },
-        retain: { name: "남길 데이터", color: "var(--retain)", goal: "삭제 전과 예측이 그대로면 잘 유지된 것입니다." },
-        test: { name: "처음 보는 데이터", color: "var(--test)", goal: "학습에 안 쓴 이미지입니다. 삭제 후에도 성능이 그대로인지 봅니다." },
+        forget: { name: "Forget", color: "var(--forget)", goal: "삭제 후 기준 모델처럼 예측하면 잘 잊은 것입니다." },
+        retain: { name: "Retain", color: "var(--retain)", goal: "삭제 전과 예측이 그대로면 잘 유지된 것입니다." },
+        test: { name: "Public Test", color: "var(--test)", goal: "학습에 안 쓴 이미지입니다. 삭제 후에도 성능이 그대로인지 봅니다." },
       };
       const VERDICT = {
         forgotten: { color: "#1f8a4c", text: "잘 잊음", tip: "기준 모델과 차이 ≤ 0.15" },
@@ -244,12 +244,12 @@
         shaken: { color: "#d98a00", text: "흔들림", tip: "예측 확률이 크게 바뀜" },
         broken: { color: "#c62f2f", text: "망가짐", tip: "삭제 전 맞혔는데 삭제 후 틀림" },
       };
-      const METHOD_NAME = { M0: "M0 원래 모델 (삭제 전)", M1: "M1 메모리에서만 삭제", M2: "M2 남길 데이터로 재학습", M3: "M3 되돌린 뒤 다시 학습" };
+      const METHOD_NAME = { M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning", M3: "M3 Rollback + Replay" };
       const CRIT_NAME = {
-        gap_after: "기준 모델과 가장 다른 순",
-        gap_change: "삭제 후 나빠진 정도 (기준과의 차이 변화)",
+        gap_after: "Reference 와 가장 다른 순 (Gap 후)",
+        gap_change: "Gap 변화 (후 − 전)",
         change: "삭제 전후 예측 차이",
-        memory_score: "★ 기억 흔적 점수 (직접 설계)",
+        memory_score: "★ memory_score (직접 설계)",
         recent: "★ 최근에 배운 순 (학습 이력, 직접 설계)",
         exposure_count: "★ 학습 중 많이 본 순 (학습 이력)",
         confidence: "삭제 후 정답 확신도",
@@ -343,8 +343,8 @@
           <div class="kpis">
             <div class="kpi"><small>정답 확률 평균 · 삭제 전</small><b>${pct(sm.mean_p_true_before)}</b></div>
             <div class="kpi"><small>정답 확률 평균 · 삭제 후</small><b style="color:var(--after)">${pct(sm.mean_p_true_after)}</b></div>
-            <div class="kpi"><small>정답 확률 평균 · 기준 모델${isF ? " (목표)" : ""}</small><b style="color:var(--ref)">${pct(sm.mean_p_true_reference)}</b></div>
-            <div class="kpi"><small>기준과의 차이 평균 (전 → 후)</small><b>${f2(sm.mean_gap_before)} → ${f2(sm.mean_gap_after)}</b></div>
+            <div class="kpi"><small>정답 확률 평균 · Reference${isF ? " (목표)" : ""}</small><b style="color:var(--ref)">${pct(sm.mean_p_true_reference)}</b></div>
+            <div class="kpi"><small>평균 Prediction Gap (전 → 후)</small><b>${f2(sm.mean_gap_before)} → ${f2(sm.mean_gap_after)}</b></div>
             <div class="kpi"><small>개선 / 거의 그대로 / 악화</small><b><span style="color:var(--ok)">${sm.trends.improved}</span> / ${sm.trends.same} / <span style="color:var(--bad)">${sm.trends.worsened}</span></b></div>
           </div>`;
       }
@@ -398,8 +398,8 @@
       }
       function table(items, offset, crit) {
         const predCell = (p, y) => `<span style="color:${p === y ? "var(--ok)" : "var(--bad)"}">${esc(cls(p))}</span>`;
-        return `<div style="overflow-x:auto"><table><tr><th>순위</th><th></th><th>샘플 ID</th><th>정답</th><th>예측 전 → 후 (기준)</th><th>정답 확률 전 → 후 (기준)</th>
-          <th>기준과 차이 전 → 후</th><th title="${esc(CRIT_NAME[crit])}">정렬 기준값</th><th>본 횟수 · 마지막 Step</th><th>판정</th><th></th></tr>
+        return `<div style="overflow-x:auto"><table><tr><th>순위</th><th></th><th>sample_id</th><th>정답</th><th>예측 전 → 후 (기준)</th><th>정답 확률 전 → 후 (기준)</th>
+          <th>Gap 전 → 후</th><th title="${esc(CRIT_NAME[crit])}">정렬 기준값</th><th>본 횟수 · 마지막 Step</th><th>판정</th><th></th></tr>
           ${items.map((it, i) => `<tr class="click" data-sid="${esc(it.sample_id)}">
             <td class="num">${offset + i + 1}</td><td><img loading="lazy" src="${img(it.sample_id)}" alt=""></td>
             <td style="font-family:ui-monospace,monospace">${esc(it.sample_id)}</td><td>${esc(cls(it.label))}</td>
@@ -490,7 +490,7 @@
       }
 
       function methodTable(d) {
-        return `<table><tr><th>삭제 방법</th><th>예측</th><th>정답 확률</th><th>기준과 차이</th><th>삭제 전과 차이</th><th>판정</th></tr>
+        return `<table><tr><th>방법</th><th>예측</th><th>정답 확률</th><th>Gap</th><th>삭제 전과 차이</th><th>판정</th></tr>
           ${["M0", "M1", "M2", "M3"].map((k) => { const m = d.methods[k];
             return `<tr style="${k === st.method ? "background:#f3f7ff;font-weight:600" : ""}"><td>${METHOD_NAME[k]}</td>
             <td style="color:${m.pred === d.label ? "var(--ok)" : "var(--bad)"}">${esc(d.class_names[m.pred])}</td><td class="num">${pct(m.p_true)}</td>

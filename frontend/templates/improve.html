@@ -323,34 +323,34 @@
             <input id="split-id" type="text" placeholder="예: split_20835ba5092846d1"
           /></label>
           <label
-            >삭제 요청 ID (지울 데이터를 뺀 나머지로 학습)
+            >삭제 요청 ID (Base 학습 · Memory Bank)
             <input id="del-id" type="text" placeholder="예: cifar10_seed21_S1"
           /></label>
           <label
             >미리 채우기
             <select id="preset">
-              <option value="B1">B1 기본 설정</option>
-              <option value="B2">B2 개선 설정 예시</option>
+              <option value="B1">B1 기본 (명세서 7장)</option>
+              <option value="B2">B2 개선 예시</option>
             </select>
           </label>
           <label
-            >모델 종류
+            >모델 구분
             <select id="f-model_tag">
-              <option value="">자동 (기본 설정에서 하나라도 바꾸면 B2)</option>
+              <option value="">자동 (구조·Optimizer·학습률·정규화·증강·조기 종료를 바꾸면 B2)</option>
               <option value="B1">B1</option>
               <option value="B2">B2</option>
             </select>
           </label>
         </div>
         <fieldset>
-          <legend>모델 구조</legend>
+          <legend>CNN 계층 · 채널</legend>
           <div class="row">
             <label
               >구조
               <select id="f-architecture">
-                <option value="spec">기본 · Conv 32→64</option>
-                <option value="wide">넓게 · Conv 64→128</option>
-                <option value="deep">깊게 · Conv 32→64→128</option>
+                <option value="spec">spec · Conv 32→64 (명세서 6.1)</option>
+                <option value="wide">wide · Conv 64→128</option>
+                <option value="deep">deep · Conv 32→64→128</option>
               </select>
             </label>
             <label class="check"><input id="f-batchnorm" type="checkbox" />BatchNorm</label>
@@ -358,7 +358,7 @@
           </div>
         </fieldset>
         <fieldset>
-          <legend>학습 방식 (학습률 · Optimizer · 과적합 방지)</legend>
+          <legend>학습률 · Optimizer · Regularization</legend>
           <div class="row">
             <label
               >Optimizer
@@ -381,7 +381,7 @@
           </div>
         </fieldset>
         <fieldset>
-          <legend>데이터 늘리기 · 학습 길이 · 자동 멈춤</legend>
+          <legend>데이터 증강 · 학습 설정 · 학습 중단 조건</legend>
           <div class="row">
             <label
               >증강
@@ -394,15 +394,15 @@
             </label>
             <label>에폭 <input id="f-epochs" class="short" type="number" min="1" max="100" /></label>
             <label>Batch <input id="f-batch_size" class="short" type="number" min="8" max="512" /></label>
-            <label class="check"><input id="f-es-enabled" type="checkbox" />나아지지 않으면 자동 멈춤</label>
+            <label class="check"><input id="f-es-enabled" type="checkbox" />조기 종료</label>
             <label
-              >멈춤 기준
+              >기준 (Validation)
               <select id="f-es-monitor">
-                <option value="val_accuracy">검증 정확도</option>
-                <option value="val_loss">검증 오차 (Loss)</option>
+                <option value="val_accuracy">Validation 정확도</option>
+                <option value="val_loss">Validation Loss</option>
               </select>
             </label>
-            <label>기다릴 에폭 수 <input id="f-es-patience" class="short" type="number" min="1" max="50" /></label>
+            <label>참는 에폭 <input id="f-es-patience" class="short" type="number" min="1" max="50" /></label>
           </div>
         </fieldset>
         <div class="row" style="margin-top: 12px">
@@ -428,8 +428,8 @@
           <label
             >곡선 지표
             <select id="curve-metric">
-              <option value="accuracy">정확도 (학습 / 검증)</option>
-              <option value="loss">오차 (학습 / 검증)</option>
+              <option value="accuracy">Accuracy (Train / Validation)</option>
+              <option value="loss">Loss (Train / Validation)</option>
             </select>
           </label>
         </div>
@@ -439,13 +439,13 @@
             <thead>
               <tr>
                 <th>곡선</th>
-                <th>종류</th>
+                <th>구분</th>
                 <th>모델</th>
                 <th>설정</th>
-                <th class="num">에폭 (가장 좋았던 때)</th>
+                <th class="num">에폭 (최고)</th>
                 <th class="num">학습 시간</th>
-                <th class="num">검증 정확도</th>
-                <th class="num">평가 정확도</th>
+                <th class="num">Val Acc</th>
+                <th class="num">Test Acc</th>
                 <th class="num">파라미터</th>
                 <th>상태</th>
               </tr>
@@ -463,7 +463,7 @@
         <h2><span class="step">3</span>모델끼리 비교 (B0 ~ B3)</h2>
         <div class="row">
           <label
-            >비교할 실험 (쉼표로 여러 개)
+            >실험 ID (쉼표로 여러 개)
             <input id="cmp-ids" class="wide" type="text" list="recent-exps" placeholder="exp_... , exp_..."
           /></label>
           <datalist id="recent-exps"></datalist>
@@ -471,62 +471,62 @@
         </div>
         <div class="row" style="margin-top: 10px; gap: 18px">
           <label
-            >지울 데이터를 본 시점
+            >학습 시점
             <select id="cmp-history">
               <option value="early">Early</option>
               <option value="late">Late</option>
             </select>
           </label>
           <label
-            >삭제 방법 (B1·B2 모델에 적용)
+            >방법 (B1·B2 행)
             <select id="cmp-method">
-              <option value="M2" selected>M2 남길 데이터로 재학습</option>
-              <option value="M0">M0 원래 모델 (삭제 전)</option>
-              <option value="M1">M1 메모리에서만 삭제</option>
-              <option value="M3">M3 되돌린 뒤 다시 학습</option>
+              <option value="M2" selected>M2 Retain Fine-tuning</option>
+              <option value="M0">M0 Original</option>
+              <option value="M1">M1 Memory Deletion</option>
+              <option value="M3">M3 Rollback + Replay</option>
             </select>
           </label>
           <label
-            >어떤 데이터로 볼까요
+            >Gap · 비용 기준 집합
             <select id="cmp-subset">
-              <option value="forget">지울 데이터</option>
-              <option value="retain">남길 데이터</option>
-              <option value="test">처음 보는 데이터</option>
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
             </select>
           </label>
           <label
             >예측 기준
             <select id="cmp-basis">
-              <option value="combined">최종 예측 (모델 80% + 메모리 20%)</option>
-              <option value="cnn">모델(CNN)만</option>
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
             </select>
           </label>
         </div>
         <div id="msg-compare" class="msg"></div>
         <div id="cmp-body" class="hidden">
-          <h3>정확도 · 기준과의 차이 · 노출 위험</h3>
+          <h3>Accuracy · Prediction Gap · MIA AUC</h3>
           <div class="chart" id="cmp-bars"></div>
           <div class="legend">
-            <span><i style="background: var(--forget)"></i>지울 데이터 정확도</span>
-            <span><i style="background: var(--retain)"></i>남길 데이터 정확도</span>
-            <span><i style="background: var(--test)"></i>처음 보는 데이터 정확도</span>
-            <span>◆ 기준과의 차이 · ● 노출 위험 MIA AUC (오른쪽 눈금)</span>
+            <span><i style="background: var(--forget)"></i>Forget Acc</span>
+            <span><i style="background: var(--retain)"></i>Retain Acc</span>
+            <span><i style="background: var(--test)"></i>Public Test Acc</span>
+            <span>◆ Prediction Gap · ● MIA AUC (오른쪽 눈금)</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>종류</th>
+                  <th>구분</th>
                   <th>실험 / 결과</th>
                   <th>방법 · 설정</th>
-                  <th class="num">지울 데이터 정확도</th>
-                  <th class="num">남길 데이터 정확도</th>
-                  <th class="num">처음 보는 데이터 정확도</th>
-                  <th class="num">기준과의 차이</th>
-                  <th class="num">노출 위험 (MIA AUC)</th>
-                  <th class="num">삭제에 걸린 시간</th>
-                  <th class="num">추가 학습 횟수</th>
-                  <th class="num">모델 학습 시간</th>
+                  <th class="num">Forget Acc</th>
+                  <th class="num">Retain Acc</th>
+                  <th class="num">Test Acc</th>
+                  <th class="num">Gap</th>
+                  <th class="num">MIA AUC</th>
+                  <th class="num">Unlearning 시간</th>
+                  <th class="num">Grad Update</th>
+                  <th class="num">CNN 학습 시간</th>
                 </tr>
               </thead>
               <tbody id="cmp-table"></tbody>
@@ -538,22 +538,22 @@
           </p>
 
           <!-- 4. 학습 시간 대비 성능 -->
-          <h3>시간 대비 성능</h3>
+          <h3>학습 시간 대비 성능</h3>
           <div class="row">
             <label
-              >가로축
+              >x 축
               <select id="sc-x">
-                <option value="train">모델 학습 시간 (초)</option>
-                <option value="unlearn">삭제에 걸린 시간 (초)</option>
-                <option value="updates">추가 학습 횟수</option>
+                <option value="train">CNN 학습 시간 (초)</option>
+                <option value="unlearn">Unlearning 시간 (초)</option>
+                <option value="updates">Gradient Update 수</option>
               </select>
             </label>
             <label
-              >세로축
+              >y 축
               <select id="sc-y">
-                <option value="test_acc">처음 보는 데이터 정확도</option>
-                <option value="gap">기준과의 차이 (위에서 고른 데이터)</option>
-                <option value="mia">노출 위험 (MIA AUC)</option>
+                <option value="test_acc">Public Test Accuracy</option>
+                <option value="gap">Prediction Gap (기준 집합)</option>
+                <option value="mia">MIA AUC</option>
               </select>
             </label>
           </div>
@@ -571,33 +571,33 @@
             <input id="ft-exp" type="text" list="recent-exps" placeholder="exp_..."
           /></label>
           <label
-            >지울 데이터를 본 시점
+            >학습 시점
             <select id="ft-history">
               <option value="early">Early</option>
               <option value="late">Late</option>
             </select>
           </label>
-          <label>재학습 횟수 <input id="ft-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
+          <label>Step 수 <input id="ft-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
           <label>학습률 <input id="ft-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
           <label
-            >다시 학습할 부분
+            >계층 범위
             <select id="ft-layers">
-              <option value="all">모델 전체</option>
-              <option value="last">마지막 층 + 분류 부분</option>
-              <option value="classifier">분류 부분만</option>
+              <option value="all">전체</option>
+              <option value="last">마지막 특징 층 + 분류기</option>
+              <option value="classifier">분류기만</option>
             </select>
           </label>
           <label
-            >재학습에 쓸 데이터
+            >Retain 선택
             <select id="ft-retain">
-              <option value="random">무작위 (기본 방식)</option>
-              <option value="class_balanced">종류별로 고르게</option>
-              <option value="episode_classes">지운 데이터와 같은 종류 절반</option>
+              <option value="random">무작위 (기존 M2)</option>
+              <option value="class_balanced">클래스 균형</option>
+              <option value="episode_classes">Episode 클래스 절반</option>
             </select>
           </label>
-          <label class="check"><input id="ft-es" type="checkbox" />나아지지 않으면 자동 멈춤</label>
+          <label class="check"><input id="ft-es" type="checkbox" />조기 종료</label>
           <label>확인 간격 <input id="ft-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
-          <label>기다릴 횟수 <input id="ft-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
+          <label>참는 횟수 <input id="ft-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
           <button id="btn-ft">이 설정으로 재학습</button>
         </div>
         <div id="ft-job" class="hidden">
@@ -608,26 +608,26 @@
           <table>
             <thead>
               <tr>
-                <th>종류</th>
+                <th>구분</th>
                 <th>실행</th>
                 <th>설정</th>
-                <th class="num">지울 데이터 정확도</th>
-                <th class="num">처음 보는 데이터 정확도</th>
-                <th class="num">기준과의 차이 (지울)</th>
-                <th class="num">노출 위험 (MIA AUC)</th>
-                <th class="num">재학습 횟수 (계획)</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap (F)</th>
+                <th class="num">MIA AUC</th>
+                <th class="num">Step (계획)</th>
                 <th class="num">시간 (초)</th>
-                <th>자동 멈춤</th>
+                <th>조기 종료</th>
               </tr>
             </thead>
             <tbody id="ft-table"></tbody>
           </table>
         </div>
-        <h3>설정별 결과 · 기준과의 차이와 정확도</h3>
+        <h3>설정별 Forget Gap · Public Test Accuracy</h3>
         <div class="chart" id="ft-chart"></div>
         <div class="legend">
-          <span><i style="background: var(--forget)"></i>기준과의 차이 · 지울 데이터 (낮을수록 좋음)</span>
-          <span><i style="background: var(--test)"></i>처음 보는 데이터 정확도 (높을수록 좋음)</span>
+          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget) ↓ 좋음</span>
+          <span><i style="background: var(--test)"></i>Public Test Accuracy ↑ 좋음</span>
         </div>
       </section>
 
@@ -667,13 +667,13 @@
           <label>commit hash <input id="b0-commit" type="text" /></label>
         </div>
         <div class="row" style="margin-top: 10px">
-          <label>지울 데이터 정확도 <input id="b0-acc-forget" class="short" type="number" step="0.001" /></label>
-          <label>남길 데이터 정확도 <input id="b0-acc-retain" class="short" type="number" step="0.001" /></label>
-          <label>처음 보는 데이터 정확도 <input id="b0-acc-test" class="short" type="number" step="0.001" /></label>
-          <label>기준과의 차이 (지울) <input id="b0-gap-forget" class="short" type="number" step="0.001" /></label>
+          <label>Forget Acc <input id="b0-acc-forget" class="short" type="number" step="0.001" /></label>
+          <label>Retain Acc <input id="b0-acc-retain" class="short" type="number" step="0.001" /></label>
+          <label>Test Acc <input id="b0-acc-test" class="short" type="number" step="0.001" /></label>
+          <label>Gap (F) <input id="b0-gap-forget" class="short" type="number" step="0.001" /></label>
           <label>MIA AUC <input id="b0-mia" class="short" type="number" step="0.001" /></label>
-          <label>삭제 시간 (초) <input id="b0-seconds" class="short" type="number" step="0.1" /></label>
-          <label>학습 시간 (초) <input id="b0-train-seconds" class="short" type="number" step="0.1" /></label>
+          <label>Unlearning 초 <input id="b0-seconds" class="short" type="number" step="0.1" /></label>
+          <label>학습 초 <input id="b0-train-seconds" class="short" type="number" step="0.1" /></label>
           <button id="btn-b0">B0 결과 등록</button>
         </div>
         <div id="msg-b0" class="msg"></div>
@@ -683,10 +683,10 @@
     <script>
       // ------------------------------------------------------------------ 공통
       const TAGS = {
-        B0: { name: "B0 외부 공개 결과", color: "var(--b0)" },
-        B1: { name: "B1 기본 모델", color: "var(--b1)" },
-        B2: { name: "B2 설정 개선 모델", color: "var(--b2)" },
-        B3: { name: "B3 재학습 개선", color: "var(--b3)" },
+        B0: { name: "B0 공개 Baseline", color: "var(--b0)" },
+        B1: { name: "B1 직접 학습 기본", color: "var(--b1)" },
+        B2: { name: "B2 학습 설정 개선", color: "var(--b2)" },
+        B3: { name: "B3 Fine-tuning 개선", color: "var(--b3)" },
       };
       const PRESETS = {
         B1: {
@@ -842,7 +842,7 @@
         const out = [];
         for (const k of [...FIELDS, "batchnorm"]) if (cfg[k] !== undefined && cfg[k] !== base[k]) out.push(`${k}=${cfg[k]}`);
         if (cfg.early_stopping && cfg.early_stopping.enabled)
-          out.push(`자동 멈춤(${cfg.early_stopping.monitor === "val_loss" ? "검증 오차" : "검증 정확도"}, ${cfg.early_stopping.patience})`);
+          out.push(`조기 종료(${cfg.early_stopping.monitor === "val_loss" ? "Validation Loss" : "Validation 정확도"}, ${cfg.early_stopping.patience})`);
         return out;
       }
 
@@ -945,7 +945,7 @@
         const series = [...shownModels]
           .map((id) => ({ id, d: modelDetail[id] }))
           .filter((s) => s.d && s.d.result && s.d.result.history);
-        $("curve-title").textContent = `에폭별 ${isAcc ? "정확도" : "오차"} · 실선 검증, 점선 학습`;
+        $("curve-title").textContent = `에폭별 ${isAcc ? "Accuracy" : "Loss"} · 실선 Validation, 점선 Train`;
         if (!series.length) {
           $("curve").innerHTML = `<p class="note">표의 "곡선" 칸을 눌러 볼 모델을 골라 주세요.</p>`;
           $("curve-legend").innerHTML = "";

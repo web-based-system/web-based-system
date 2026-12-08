@@ -370,7 +370,7 @@
               placeholder="예: del_b82078ff561eaf12"
           /></label>
           <label
-            >시작 모델 (선택)
+            >Base 모델 ID (선택)
             <input
               id="model-id"
               type="text"
@@ -386,8 +386,8 @@
           <label
             >실행 모드
             <select id="run-mode">
-              <option value="mock">빠른 미리보기 (몇 분, 참고용)</option>
-              <option value="research">정식 실행 (오래 걸림, 보고용)</option>
+              <option value="mock">mock (빠른 확인용)</option>
+              <option value="research">research (정식 결과)</option>
             </select>
           </label>
           <button id="btn-run">실험 실행</button>
@@ -432,38 +432,38 @@
           <label
             >지표
             <select id="hist-metric">
-              <option value="loss">학습 오차 (Loss)</option>
-              <option value="forget_acc">지울 데이터 정확도</option>
-              <option value="retain_acc">남길 데이터 정확도</option>
-              <option value="test_acc">처음 보는 데이터 정확도</option>
+              <option value="loss">학습 Loss</option>
+              <option value="forget_acc">Forget Accuracy</option>
+              <option value="retain_acc">Retain Accuracy</option>
+              <option value="test_acc">Public Test Accuracy</option>
               <option value="gap_forget" selected>
-                기준 모델과의 차이 · 지울 데이터
+                Prediction Gap (Forget)
               </option>
-              <option value="gap_retain">기준 모델과의 차이 · 남길 데이터</option>
-              <option value="gap_test">기준 모델과의 차이 · 처음 보는 데이터</option>
+              <option value="gap_retain">Prediction Gap (Retain)</option>
+              <option value="gap_test">Prediction Gap (Public Test)</option>
             </select>
           </label>
           <label
             >예측 기준
             <select class="basis">
-              <option value="combined">최종 예측 (모델 80% + 메모리 20%)</option>
-              <option value="cnn">모델(CNN)만</option>
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
             </select>
           </label>
         </div>
 
         <!-- Training Timeline: 학습 구간별 Base/Episode 사용 -->
-        <h3>학습 순서 · 언제 어떤 데이터를 학습했나</h3>
+        <h3>학습 타임라인 · 구간별 배치 구성</h3>
         <div class="chart" id="timeline"></div>
         <div class="legend">
-          <span><i style="background: var(--episode)"></i>지울 데이터 (40묶음)</span>
-          <span><i style="background: var(--base)"></i>남길 데이터 (160묶음)</span>
-          <span><i style="background: var(--fill)"></i>남길 데이터 · 빈자리 채움 (40묶음)</span>
-          <span>▼ 중간 저장 지점</span>
+          <span><i style="background: var(--episode)"></i>E (Episode 40배치)</span>
+          <span><i style="background: var(--base)"></i>B_core (Base 160배치)</span>
+          <span><i style="background: var(--fill)"></i>B_fill (Base 40배치)</span>
+          <span>▼ Checkpoint</span>
         </div>
 
         <!-- Line Chart: Step별 Loss·Accuracy·Prediction Gap -->
-        <h3 id="line-title">학습 진행에 따른 변화</h3>
+        <h3 id="line-title">Step 별 지표</h3>
         <div class="chart" id="line"></div>
         <div class="legend" id="line-legend"></div>
 
@@ -479,15 +479,15 @@
           <table>
             <thead>
               <tr>
-                <th>모델</th>
-                <th class="num">학습 단계</th>
-                <th>이때 학습한 데이터</th>
-                <th class="num">오차</th>
-                <th class="num">지울 데이터 정확도</th>
-                <th class="num">남길 데이터 정확도</th>
-                <th class="num">처음 보는 데이터 정확도</th>
-                <th class="num">기준과의 차이 (지울/남길/처음)</th>
-                <th>중간 저장</th>
+                <th>학습</th>
+                <th class="num">Step</th>
+                <th>이 구간 배치</th>
+                <th class="num">Loss</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap F / R / T</th>
+                <th>Checkpoint</th>
               </tr>
             </thead>
             <tbody id="step-table"></tbody>
@@ -501,69 +501,69 @@
         <div class="row" style="gap: 18px">
           <div>
             <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
-              지울 데이터를 본 시점
+              학습 시점
             </div>
             <div class="row" style="gap: 12px">
               <label class="check"
-                ><input type="checkbox" name="hist" value="early" checked />초반 (Early)</label
+                ><input type="checkbox" name="hist" value="early" checked />Early</label
               >
               <label class="check"
-                ><input type="checkbox" name="hist" value="late" checked />후반 (Late)</label
+                ><input type="checkbox" name="hist" value="late" checked />Late</label
               >
             </div>
           </div>
           <div>
             <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
-              삭제 방법
+              방법
             </div>
             <div class="row" style="gap: 12px" id="method-checks"></div>
           </div>
           <label
-            >어떤 데이터로 볼까요
+            >Gap · MIA 기준 집합
             <select id="cmp-subset">
-              <option value="forget">지울 데이터</option>
-              <option value="retain">남길 데이터</option>
-              <option value="test">처음 보는 데이터</option>
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
             </select>
           </label>
           <label
-            >비용 기준
+            >비용 기준 (X축)
             <select id="cmp-cost">
-              <option value="seconds">걸린 시간 (초)</option>
-              <option value="gradient_updates">추가 학습 횟수</option>
-              <option value="checkpoint_bytes">저장 공간</option>
+              <option value="seconds">실행 시간 (초)</option>
+              <option value="gradient_updates">Gradient Update 수</option>
+              <option value="checkpoint_bytes">Checkpoint 용량</option>
             </select>
           </label>
           <label
             >예측 기준
             <select class="basis">
-              <option value="combined">최종 예측 (모델 80% + 메모리 20%)</option>
-              <option value="cnn">모델(CNN)만</option>
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
             </select>
           </label>
         </div>
         <div class="msg" id="msg-cmp"></div>
 
         <!-- Grouped Bar Chart: Accuracy -->
-        <h3>정확도 (지울 / 남길 / 처음 보는 데이터)</h3>
+        <h3>Accuracy (Forget / Retain / Public Test)</h3>
         <div class="chart" id="bars"></div>
         <div class="legend">
-          <span><i style="background: var(--forget)"></i>지울 데이터</span>
-          <span><i style="background: var(--retain)"></i>남길 데이터</span>
-          <span><i style="background: var(--test)"></i>처음 보는 데이터</span>
+          <span><i style="background: var(--forget)"></i>Forget</span>
+          <span><i style="background: var(--retain)"></i>Retain</span>
+          <span><i style="background: var(--test)"></i>Public Test</span>
           <span>막대를 누르면 아래 표에서 그 결과를 보여 줍니다</span>
         </div>
 
         <div class="two">
           <div>
             <!-- Scatter Plot: 계산 비용 vs Prediction Gap -->
-            <h3 id="scatter-title">비용 대비 효과</h3>
+            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
             <div class="chart" id="scatter"></div>
             <div class="legend" id="method-legend"></div>
           </div>
           <div>
             <!-- ROC Curve: MIA -->
-            <h3>개인정보 노출 위험 (MIA ROC 곡선)</h3>
+            <h3>MIA ROC 곡선 (Loss 기반)</h3>
             <div class="chart" id="roc"></div>
             <div class="legend" id="roc-legend"></div>
           </div>
@@ -571,25 +571,25 @@
 
         <!-- Comparison Table -->
         <h3>
-          방법별 상세 결과
+          모델 · 실험 조건별 지표
           <span style="color: var(--muted); font-weight: 400"
-            >· "기준과의 차이"는 지울 데이터를 처음부터 보지 않은 모델과 얼마나 다른지를 뜻하며, 작을수록 잘 잊은 것입니다</span
+            >· Gap 은 각 학습의 Reference(R_early / R_late) 기준</span
           >
         </h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>시점 · 방법</th>
-                <th class="num">지울 데이터 정확도</th>
-                <th class="num">남길 데이터 정확도</th>
-                <th class="num">처음 보는 데이터 정확도</th>
-                <th class="num">기준과의 차이 (지울/남길/처음)</th>
-                <th class="num">차이 줄어든 정도</th>
-                <th class="num">노출 위험 (MIA AUC)</th>
+                <th>학습 · 방법</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap F / R / T</th>
+                <th class="num">Gap 감소 (F)</th>
+                <th class="num">MIA AUC</th>
                 <th class="num">시간 (초)</th>
-                <th class="num">추가 학습 횟수</th>
-                <th>되돌린 결과가 기준과 같은지</th>
+                <th class="num">Grad Update</th>
+                <th>Rollback = Reference</th>
               </tr>
             </thead>
             <tbody id="cmp-table"></tbody>
@@ -598,7 +598,7 @@
 
         <!-- Class-wise Accuracy (선택한 결과) -->
         <div id="classwise" class="hidden">
-          <h3 id="classwise-title">종류별 정확도 (처음 보는 데이터)</h3>
+          <h3 id="classwise-title">클래스별 Public Test Accuracy</h3>
           <div class="chart" id="classwise-chart"></div>
         </div>
 
@@ -615,14 +615,14 @@
           <a href="/cases" id="cases-link">이미지별 결과 · 실패 사례</a> 화면을 여세요.</p>
         <div class="row">
           <label
-            >지울 데이터를 본 시점
+            >학습 시점
             <select id="s-history">
               <option value="early">Early</option>
               <option value="late">Late</option>
             </select>
           </label>
           <label
-            >삭제 방법 (원래 모델과 비교)
+            >방법 (M0 과 비교)
             <select id="s-method">
               <option value="M1">M1</option>
               <option value="M2" selected>M2</option>
@@ -632,18 +632,18 @@
           <label
             >데이터
             <select id="s-subset">
-              <option value="forget">지울 데이터</option>
-              <option value="retain">남길 데이터</option>
-              <option value="test">처음 보는 데이터</option>
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
             </select>
           </label>
           <label
             >정렬
             <select id="s-sort">
-              <option value="gap_change">기준에 가장 가까워진 순 (좋아짐)</option>
-              <option value="-gap_change">기준에서 멀어진 순 (나빠짐)</option>
-              <option value="-gap_after">지금 기준과 가장 다른 순</option>
-              <option value="sample_id">이미지 번호 순</option>
+              <option value="gap_change">Gap 이 많이 줄어든 순 (개선)</option>
+              <option value="-gap_change">Gap 이 늘어난 순 (악화)</option>
+              <option value="-gap_after">Reference 와 가장 다른 순</option>
+              <option value="sample_id">sample_id 순</option>
             </select>
           </label>
           <button id="btn-samples">불러오기</button>
@@ -654,12 +654,12 @@
             <thead>
               <tr>
                 <th>이미지</th>
-                <th>이미지 번호</th>
+                <th>sample_id</th>
                 <th>정답</th>
-                <th>삭제 전 예측</th>
-                <th>삭제 후 예측</th>
-                <th class="num">기준과의 차이 (전)</th>
-                <th class="num">기준과의 차이 (후)</th>
+                <th>M0 예측</th>
+                <th>적용 후 예측</th>
+                <th class="num">Gap 전</th>
+                <th class="num">Gap 후</th>
                 <th class="num">변화</th>
               </tr>
             </thead>
@@ -691,7 +691,7 @@
         </div>
         <div class="row" style="margin-top: 10px; gap: 18px">
           <label
-            >지울 데이터를 본 시점
+            >학습 시점
             <select id="multi-history">
               <option value="early">Early</option>
               <option value="late">Late</option>
@@ -700,11 +700,11 @@
           <label
             >지표
             <select id="multi-metric">
-              <option value="gap_forget">기준과의 차이 · 지울 데이터 (낮을수록 좋음)</option>
-              <option value="acc_forget">지울 데이터 정확도</option>
-              <option value="acc_test">처음 보는 데이터 정확도 (높을수록 좋음)</option>
-              <option value="mia">노출 위험 MIA AUC (0.5에 가까울수록 좋음)</option>
-              <option value="seconds">걸린 시간 (초, 짧을수록 좋음)</option>
+              <option value="gap_forget">Prediction Gap (Forget) ↓</option>
+              <option value="acc_forget">Forget Accuracy</option>
+              <option value="acc_test">Public Test Accuracy ↑</option>
+              <option value="mia">MIA AUC (0.5 에 가까울수록 좋음)</option>
+              <option value="seconds">실행 시간 (초) ↓</option>
             </select>
           </label>
         </div>
@@ -715,15 +715,15 @@
           <table>
             <thead>
               <tr>
-                <th>모델 종류</th>
+                <th>모델 구분</th>
                 <th>실험</th>
-                <th>데이터 · 삭제 방식</th>
-                <th>삭제 방법</th>
-                <th class="num">지울 데이터 정확도</th>
-                <th class="num">남길 데이터 정확도</th>
-                <th class="num">처음 보는 데이터 정확도</th>
-                <th class="num">기준과의 차이 (지울)</th>
-                <th class="num">노출 위험 (MIA AUC)</th>
+                <th>데이터셋 · 시나리오</th>
+                <th>방법</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Retain Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap (F)</th>
+                <th class="num">MIA AUC</th>
                 <th class="num">시간 (초)</th>
               </tr>
             </thead>
@@ -744,8 +744,8 @@
       const RUNS = {
         early: { name: "Early", color: "var(--early)", dash: "" },
         late: { name: "Late", color: "var(--late)", dash: "" },
-        r_early: { name: "Early 기준", color: "var(--early)", dash: "5 4" },
-        r_late: { name: "Late 기준", color: "var(--late)", dash: "5 4" },
+        r_early: { name: "R_early", color: "var(--early)", dash: "5 4" },
+        r_late: { name: "R_late", color: "var(--late)", dash: "5 4" },
       };
       const BATCH_COLORS = {
         E: "var(--episode)",
@@ -753,15 +753,15 @@
         B_fill: "var(--fill)",
       };
       const METHODS = {
-        M0: { name: "M0 원래 모델 (삭제 전)", color: "var(--m0)" },
-        M1: { name: "M1 메모리에서만 삭제", color: "var(--m1)" },
-        M2: { name: "M2 남길 데이터로 재학습", color: "var(--m2)" },
-        M3: { name: "M3 되돌린 뒤 다시 학습", color: "var(--m3)" },
+        M0: { name: "M0 Original", color: "var(--m0)" },
+        M1: { name: "M1 Memory Deletion", color: "var(--m1)" },
+        M2: { name: "M2 Retain Fine-tuning", color: "var(--m2)" },
+        M3: { name: "M3 Rollback + Replay", color: "var(--m3)" },
       };
       const SUBSET_NAMES = {
-        forget: "지울 데이터",
-        retain: "남길 데이터",
-        test: "처음 보는 데이터",
+        forget: "Forget",
+        retain: "Retain",
+        test: "Public Test",
       };
       const HISTORY_NAMES = { early: "Early", late: "Late" };
 
@@ -958,7 +958,7 @@
           ) +
           card("분할", data.split_id) +
           card("삭제 요청", data.deletion_request_id) +
-          (data.model_id ? card("시작 모델", data.model_id) : "") +
+          (data.model_id ? card("Base 모델", data.model_id) : "") +
           card("시드", (data.config && data.config.seed) ?? "–") +
           card("실행 모드", data.run_mode);
         $("exp-cards").classList.remove("hidden");
@@ -1085,9 +1085,9 @@
         const metric = $("hist-metric").value;
         const isAcc = metric.endsWith("_acc");
         $("line-title").textContent =
-          "학습 진행에 따른 " +
+          "Step 별 " +
           $("hist-metric").selectedOptions[0].textContent.trim() +
-          (cnnOnly() ? " · CNN만" : " · 결합 예측");
+          (cnnOnly() ? " · CNN 만" : " · 결합");
         const runs = history.runs.filter(
           (r) =>
             checkedRuns().includes(r.run) &&
@@ -1119,7 +1119,7 @@
           s += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="#b9c0cc" stroke-dasharray="2 3"/>`;
           s += `<text x="${x(t)}" y="${H - B + 16}" text-anchor="middle">${t}</text>`;
         }
-        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 단계</text>`;
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
         for (const r of runs) {
           const st = RUNS[r.run] || { color: "#888", dash: "" };
           const pts = r.points.filter((p) => pv(p, metric) != null);
@@ -1149,7 +1149,7 @@
           .map((r) => {
             const st = RUNS[r.run] || { color: "#888", name: r.run };
             return st.dash
-              ? `<span style="color:${st.color}"><i class="dash"></i><span style="color:var(--muted)">${st.name} (비교 기준)</span></span>`
+              ? `<span style="color:${st.color}"><i class="dash"></i><span style="color:var(--muted)">${st.name} (Reference)</span></span>`
               : `<span><i style="background:${st.color}"></i>${st.name}</span>`;
           })
           .join("");
@@ -1295,7 +1295,7 @@
         const costKey = $("cmp-cost").value;
         const costLabel = $("cmp-cost").selectedOptions[0].textContent;
         $("scatter-title").textContent =
-          `비용 대비 효과 (${SUBSET_NAMES[sub]})`;
+          `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
         const pts = rows.filter(
           (r) => r.cost && r.cost[costKey] != null && gapOf(r, sub) != null,
         );
@@ -1319,7 +1319,7 @@
           s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${xl(t)}</text>`;
         s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${costLabel}</text>`;
-        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">기준과의 차이 (낮을수록 좋음)</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
         for (const r of pts) {
           const key = rowKey(r);
           const cx = x(r.cost[costKey]),
@@ -1357,7 +1357,7 @@
         for (const t of [0, 0.5, 1])
           s += `<text x="${x(t)}" y="${T + S + 15}" text-anchor="middle">${t}</text>`;
         s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#b9c0cc" stroke-dasharray="4 4"/>`;
-        s += `<text x="${L + S / 2}" y="${H - 4}" text-anchor="middle">잘못 "학습했다"고 판단한 비율 (FPR)</text>`;
+        s += `<text x="${L + S / 2}" y="${H - 4}" text-anchor="middle">FPR (Non-member 를 Member 로)</text>`;
         s += `<text transform="translate(12 ${T + S / 2}) rotate(-90)" text-anchor="middle">TPR</text>`;
         for (const r of pts) {
           const key = rowKey(r);
@@ -1378,7 +1378,7 @@
                 `<span><i style="background:${METHODS[r.method] ? METHODS[r.method].color : "#888"}"></i>${rowName(r)} AUC ${num(r.mia.auc)}</span>`,
             )
             .join("") +
-          `<span>실선 초반(Early) · 점선 후반(Late) · 대각선에 가까울수록 노출 위험이 낮음` +
+          `<span>실선 Early · 점선 Late · 대각선 = AUC 0.5` +
           (cnnOnly() ? " · 곡선은 결합 예측 기준 (CNN만의 값은 표에 있음)" : "") +
           `</span>`;
       }
@@ -1432,7 +1432,7 @@
         );
         $("classwise").classList.remove("hidden");
         $("classwise-title").textContent =
-          `종류별 정확도 (처음 보는 데이터) · ${rowName(r)}` +
+          `클래스별 Public Test Accuracy · ${rowName(r)}` +
           (base && r.method !== "M0" ? " (회색 = 삭제 전 원래 모델)" : "");
         const n = r.class_accuracy.length;
         const W = 900,

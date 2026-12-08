@@ -73,16 +73,16 @@
           </label>
           <label>학습 시점
             <select id="hist">
-              <option value="early">초반에 배운 경우 (Early)</option>
-              <option value="late">후반에 배운 경우 (Late)</option>
+              <option value="early">Early</option>
+              <option value="late">Late</option>
             </select>
           </label>
-          <label>삭제 방법
+          <label>방법
             <select id="method">
-              <option value="M1">M1 메모리에서만 삭제</option>
-              <option value="M2" selected>M2 남길 데이터로 재학습</option>
-              <option value="M3">M3 되돌린 뒤 다시 학습</option>
-              <option value="M0">M0 원래 모델 (삭제 전, 비교용)</option>
+              <option value="M1">M1 Memory Deletion</option>
+              <option value="M2" selected>M2 Retain Fine-tuning</option>
+              <option value="M3">M3 Rollback + Replay</option>
+              <option value="M0">M0 Original (비교용)</option>
             </select>
           </label>
           <label>다시 실행한 결과 (선택)
@@ -125,7 +125,7 @@
       <section>
         <h2><span class="step">4</span>지금까지의 최종 평가 기록</h2>
         <table id="hist-table">
-          <thead><tr><th>시각</th><th>실험</th><th>모델</th><th>방법</th><th>횟수</th><th>정확도</th><th>기준 모델과의 차이</th><th>차이 감소량</th><th></th></tr></thead>
+          <thead><tr><th>시각</th><th>실험</th><th>모델</th><th>방법</th><th>횟수</th><th>Accuracy</th><th>Prediction Gap</th><th>Gap Reduction</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
         <p class="hint" id="hist-empty">아직 없습니다.</p>
@@ -253,25 +253,25 @@
         let html = warn +
           `<p class="hint">평가 번호 <b>${esc(ev.evaluation_id)}</b> · 이 조합의 ${r.evaluation_number}번째 최종 평가 · CNN 모델 <b>${t.model_tag}</b> · ${t.method} ${MNAME[t.method]} · 이미지 ${h.n_samples}장</p>` +
           `<div class="kpis">` +
-          `<div class="kpi"><small>최종 모델 정확도 (결합)</small><b>${pct(fin.accuracy)}</b></div>` +
+          `<div class="kpi"><small>최종 모델 Accuracy (결합)</small><b>${pct(fin.accuracy)}</b></div>` +
           `<div class="kpi"><small>기준 모델과의 차이 (작을수록 좋음)</small><b>${num(g.final_vs_reference)}</b></div>` +
           (g.gap_reduction != null ? `<div class="kpi"><small>차이 감소량 (삭제 전 ${num(g.m0_vs_reference)} → ${num(g.final_vs_reference)})</small><b>${num(g.gap_reduction)}</b></div>` : "") +
-          `<div class="kpi"><small>macro F1 / 교차 엔트로피</small><b>${num(fin.macro_f1, 3)} / ${num(fin.cross_entropy, 3)}</b></div>` +
+          `<div class="kpi"><small>macro F1 / Cross-Entropy Loss</small><b>${num(fin.macro_f1, 3)} / ${num(fin.cross_entropy, 3)}</b></div>` +
           `</div>` +
-          `<h3 style="font-size:13px;margin:16px 0 0">모델별 Holdout 정확도</h3>` +
-          `<table><thead><tr><th>모델</th><th>결합</th><th>CNN만</th><th>메모리만</th><th>교차 엔트로피(결합)</th><th>macro F1(결합)</th></tr></thead><tbody>` +
+          `<h3 style="font-size:13px;margin:16px 0 0">모델별 Holdout Accuracy</h3>` +
+          `<table><thead><tr><th>모델</th><th>결합</th><th>CNN만</th><th>Memory만</th><th>Cross-Entropy Loss (결합)</th><th>macro F1 (결합)</th></tr></thead><tbody>` +
           Object.keys(h.models).map((n) => metricRow(n, h.models[n])).join("") + `</tbody></table>` +
           `<h3 style="font-size:13px;margin:16px 0 0">기준 모델과의 차이 (예측 확률 차이의 평균)</h3>` +
-          `<table><thead><tr><th>예측 방식</th><th>최종 vs 기준</th><th>삭제 전 vs 기준</th><th>감소량</th>${g.final_vs_reference_ft != null ? "<th>최종 vs 기준+추가학습</th>" : ""}</tr></thead><tbody>` +
+          `<table><thead><tr><th>예측 방식</th><th>최종 vs Reference</th><th>M0 vs Reference</th><th>Gap Reduction</th>${g.final_vs_reference_ft != null ? "<th>최종 vs Reference(FT)</th>" : ""}</tr></thead><tbody>` +
           Object.keys(h.gap).map((k) => `<tr><td>${KIND_TEXT[k]}</td><td class="num">${num(h.gap[k].final_vs_reference)}</td><td class="num">${num(h.gap[k].m0_vs_reference)}</td><td class="num">${num(h.gap[k].gap_reduction)}</td>${g.final_vs_reference_ft != null ? `<td class="num">${num(h.gap[k].final_vs_reference_ft)}</td>` : ""}</tr>`).join("") +
           `</tbody></table>`;
         const names = r.class_names;
-        html += `<details><summary>클래스별 정확도 (최종 모델, 결합)</summary><table><thead><tr>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody><tr>${fin.class_accuracy.map((v) => `<td class="num">${pct(v)}</td>`).join("")}</tr></tbody></table></details>`;
+        html += `<details><summary>클래스별 Accuracy (최종 모델, 결합)</summary><table><thead><tr>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody><tr>${fin.class_accuracy.map((v) => `<td class="num">${pct(v)}</td>`).join("")}</tr></tbody></table></details>`;
         if (row) {
-          html += `<details><summary>같은 모델의 삭제 실험 결과와 비교 (지울/남길/처음 보는 데이터)</summary><table><thead><tr><th></th><th>지울</th><th>남길</th><th>처음 보는 데이터</th></tr></thead><tbody>` +
-            `<tr><td>정확도</td>${["forget", "retain", "test"].map((s) => `<td class="num">${pct(row.accuracy[s])}</td>`).join("")}</tr>` +
-            `<tr><td>기준 모델과의 차이</td>${["forget", "retain", "test"].map((s) => `<td class="num">${num(row.gap[s])}</td>`).join("")}</tr></tbody></table>` +
-            `<p class="hint">노출 위험(MIA AUC) ${num(row.mia_auc, 3)} · 걸린 시간 ${num(row.cost && row.cost.seconds, 1)}초 · 기울기 갱신 ${row.cost ? row.cost.gradient_updates : "-"}번</p></details>`;
+          html += `<details><summary>같은 모델의 삭제 실험 결과와 비교 (Forget/Retain/Public Test)</summary><table><thead><tr><th></th><th>Forget</th><th>Retain</th><th>Public Test</th></tr></thead><tbody>` +
+            `<tr><td>Accuracy</td>${["forget", "retain", "test"].map((s) => `<td class="num">${pct(row.accuracy[s])}</td>`).join("")}</tr>` +
+            `<tr><td>Prediction Gap</td>${["forget", "retain", "test"].map((s) => `<td class="num">${num(row.gap[s])}</td>`).join("")}</tr></tbody></table>` +
+            `<p class="hint">MIA AUC ${num(row.mia_auc, 3)} · Unlearning Time ${num(row.cost && row.cost.seconds, 1)}초 · Gradient Updates ${row.cost ? row.cost.gradient_updates : "-"}번</p></details>`;
         }
         html += `<p class="hint">확인: 모델 파일·예측 파일 해시 일치 ✔ · 재현 확인(저장된 실험 결과와의 최대 차이 ${num(r.checks.reproduction.max_abs_diff, 6)}) ${r.checks.reproduction.passed ? "통과 ✔" : "실패 ✘"} · 정답 파일은 이 단계에서만 열었습니다 ·
           <a href="/api/holdout/predictions/${pred.predictions_id}/file">holdout_predictions.csv 내려받기</a> · <a href="/api/holdout/evaluations/${ev.evaluation_id}" target="_blank">결과 JSON</a></p>`;
