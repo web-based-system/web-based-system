@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>데이터 및 삭제 요청</title>
+    <title>데이터 준비와 삭제 요청</title>
     <style>
       :root {
         --bg: #f6f7f9;
@@ -262,18 +262,18 @@
   </head>
   <body>
     <header>
-      <h1>데이터 및 삭제 요청</h1>
+      <h1>데이터 준비와 삭제 요청</h1>
       <p>
-        Step 1 · 데이터셋 선택 → 분할 만들기 → 삭제 요청 만들기 순서로
-        진행합니다.
+        사용할 데이터를 고르고, 학습용·검증용·평가용으로 나눈 뒤, 모델에서 지우고 싶은
+        이미지를 정해 삭제 요청을 만듭니다. 여기서 만든 요청은 다른 화면에서 그대로 쓸 수 있습니다.
       </p>
-      <p><a href="/experiments">Step 2·3 실험 (이미지 미리 보기 · 학습 이력 · Unlearning 결과 비교) →</a></p>
+      <p><a href="/experiments">삭제 실험과 결과 비교 →</a></p>
     </header>
 
     <main>
       <!-- 1. 데이터셋 선택과 요약 -->
       <section>
-        <h2><span class="step">1</span>데이터셋 선택과 요약</h2>
+        <h2><span class="step">1</span>데이터 고르기</h2>
         <div class="row">
           <label
             >데이터셋
@@ -286,11 +286,11 @@
           <div class="cards" id="summary-cards"></div>
           <div class="two">
             <div>
-              <h3>공식 Train 클래스별 개수</h3>
+              <h3>학습용 데이터 · 종류별 개수</h3>
               <div class="bars" id="bars-train"></div>
             </div>
             <div>
-              <h3>공식 Test 클래스별 개수</h3>
+              <h3>테스트용 데이터 · 종류별 개수</h3>
               <div class="bars" id="bars-test"></div>
             </div>
           </div>
@@ -301,12 +301,11 @@
       <!-- 2. 분할 -->
       <section>
         <h2>
-          <span class="step">2</span>데이터 분할 (Train / Validation / Public
-          Test / Holdout)
+          <span class="step">2</span>데이터 나누기 (학습 / 검증 / 평가 / 보관)
         </h2>
         <div class="row">
           <label
-            >분할 시드 <input id="split-seed" type="number" value="21"
+            >나누기 번호 (같은 번호면 같은 결과) <input id="split-seed" type="number" value="21"
           /></label>
           <button id="btn-split">분할 만들기</button>
           <label
@@ -316,17 +315,17 @@
               type="text"
               placeholder="예: split_20835ba5092846d1"
           /></label>
-          <button class="ghost" id="btn-split-get">ID로 불러오기</button>
+          <button class="ghost" id="btn-split-get">지난 분할 열기</button>
         </div>
         <div id="split" class="hidden">
           <div class="cards" id="split-cards"></div>
           <table>
             <thead>
               <tr>
-                <th>분할</th>
+                <th>용도</th>
                 <th>원본</th>
                 <th>이미지 수</th>
-                <th>클래스별 개수 (0~9)</th>
+                <th>종류별 개수 (0~9)</th>
               </tr>
             </thead>
             <tbody id="split-table"></tbody>
@@ -337,25 +336,25 @@
 
       <!-- 3. 삭제 요청 -->
       <section>
-        <h2><span class="step">3</span>삭제 요청 (Base / Episode)</h2>
+        <h2><span class="step">3</span>지울 데이터 정하기 (삭제 요청)</h2>
         <div class="row">
           <label
-            >시나리오
+            >삭제 방식
             <select id="scenario">
-              <option value="S1">S1 · Balanced Random (클래스마다 50장)</option>
+              <option value="S1">S1 · 고르게 지우기 (종류마다 50장씩)</option>
               <option value="S2">
-                S2 · Class-Concentrated (한 클래스에서 500장)
+                S2 · 한 종류만 집중해서 지우기 (500장)
               </option>
             </select>
           </label>
           <label
-            >삭제 시드 <input id="del-seed" type="number" value="21"
+            >고르기 번호 (같은 번호면 같은 결과) <input id="del-seed" type="number" value="21"
           /></label>
           <label id="target-wrap" class="hidden"
-            >대상 클래스
+            >지울 종류
             <select id="target-class"></select
           ></label>
-          <button id="btn-del">삭제 요청 저장</button>
+          <button id="btn-del">삭제 요청 만들기</button>
           <label
             >삭제 요청 ID
             <input
@@ -363,7 +362,7 @@
               type="text"
               placeholder="예: del_b82078ff561eaf12"
           /></label>
-          <button class="ghost" id="btn-del-get">ID로 불러오기</button>
+          <button class="ghost" id="btn-del-get">지난 요청 열기</button>
         </div>
         <div id="msg-del" class="msg"></div>
 
@@ -373,20 +372,19 @@
 
           <!-- Stacked Bar Chart: 클래스별 Base/Episode 구성 -->
           <h3 style="font-size: 13px; margin: 16px 0 8px">
-            클래스별 Base / Episode 구성
+            종류별로 남길 데이터와 지울 데이터
           </h3>
           <div class="bars" id="bars-deletion"></div>
           <div class="legend">
-            <span><i style="background: var(--base)"></i>Base (남길 것)</span>
+            <span><i style="background: var(--base)"></i>남길 데이터</span>
             <span
-              ><i style="background: var(--episode)"></i>Episode (삭제
-              대상)</span
+              ><i style="background: var(--episode)"></i>지울 데이터</span
             >
           </div>
 
           <!-- Image Grid: 삭제 대상 이미지 -->
           <h3 style="font-size: 13px; margin: 20px 0 0">
-            삭제 대상 이미지
+            지울 이미지
             <span
               id="grid-count"
               style="color: var(--muted); font-weight: 400"
@@ -394,7 +392,7 @@
           </h3>
           <div class="row" style="margin-top: 8px">
             <label
-              >클래스로 거르기
+              >종류로 거르기
               <select id="grid-filter">
                 <option value="">전체</option>
               </select></label
@@ -525,9 +523,9 @@
         );
         $("summary-cards").innerHTML =
           card("전체 이미지", fmt(data.total)) +
-          card("공식 Train", fmt(data.train.count)) +
-          card("공식 Test", fmt(data.test.count)) +
-          card("클래스 수", data.num_classes);
+          card("학습용", fmt(data.train.count)) +
+          card("테스트용", fmt(data.test.count)) +
+          card("종류 수", data.num_classes);
         for (const sourceSplit of ["train", "test"]) {
           drawBars(
             $(`bars-${sourceSplit}`),
@@ -555,7 +553,7 @@
           card("데이터셋", `${split.dataset_id} ${split.dataset_version}`) +
           card("시드", split.seed) +
           card(
-            "중복 sample_id",
+            "겹치는 이미지",
             split.checks.duplicate_ids,
             split.checks.duplicate_ids === 0 ? "ok" : "bad",
           ) +
@@ -579,7 +577,7 @@
               : "불러왔습니다.";
         setMsg(
           "msg-split",
-          `분할 ${split.split_id} · ${note} manifest 해시 ${split.manifest_sha256.slice(0, 12)}…`,
+          `분할 ${split.split_id} · ${note}`,
         );
       }
 
@@ -606,7 +604,7 @@
       // ------------------------------------------------------------------ 3. 삭제 요청
       async function createDeletion() {
         if (!currentSplit)
-          throw new Error("먼저 2단계에서 분할을 만들거나 불러오십시오.");
+          throw new Error("먼저 2번에서 데이터를 나누거나 지난 분할을 열어 주세요.");
         setMsg("msg-del", "삭제 요청을 만드는 중…");
         const body = {
           split_id: currentSplit.split_id,
@@ -641,18 +639,18 @@
         const allOk =
           c.overlap_ids === 0 && c.union_equals_train && c.episode_count_ok;
         $("del-cards").innerHTML =
-          card("삭제 수 (Episode)", fmt(data.episode_count), "bad") +
-          card("남는 수 (Base)", fmt(data.base_count)) +
-          card("시나리오", `${data.scenario} · ${data.scenario_name}`) +
+          card("지울 이미지", fmt(data.episode_count), "bad") +
+          card("남길 이미지", fmt(data.base_count)) +
+          card("삭제 방식", `${data.scenario} · ${data.scenario_name}`) +
           card("시드", data.seed) +
           (data.target_class !== null
             ? card(
-                "대상 클래스",
+                "지울 종류",
                 `${data.target_class} · ${className(data.target_class)}`,
               )
             : "") +
           card(
-            "필수 데이터 검증",
+            "데이터 점검",
             allOk ? "통과" : "실패",
             allOk ? "ok" : "bad",
           );
@@ -678,7 +676,7 @@
         setMsg(
           "msg-del",
           `삭제 요청 ${data.deletion_request_id} · 분할 ${data.split_id} · ${note} ` +
-            `(중복 ${c.overlap_ids} · 합집합=Train ${c.union_equals_train ? "예" : "아니오"} · 500장 ${c.episode_count_ok ? "예" : "아니오"})`,
+            `(겹침 ${c.overlap_ids}개 · 빠진 이미지 없음 ${c.union_equals_train ? "예" : "아니오"} · 500장 맞음 ${c.episode_count_ok ? "예" : "아니오"})`,
         );
       }
 

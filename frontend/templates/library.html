@@ -26,11 +26,11 @@
     <header>
       <h1>저장소</h1>
       <p>
-        만든 분할+삭제 요청, 모델, 실험이 자동으로 모입니다. 실제 ID 와 상관없이 닉네임을 붙이면
-        다른 화면의 ID 칸 아래 "저장소에서 고르기" 목록에 그 이름으로 나옵니다.
+        지금까지 만든 데이터 분할·삭제 요청, 모델, 실험이 여기에 자동으로 모입니다.
+        알아보기 쉬운 이름을 붙여 두면 다른 화면에서 긴 ID 대신 그 이름으로 골라 쓸 수 있습니다.
       </p>
       <nav>
-        <a href="/">Step 1</a><a href="/experiments">실험</a><a href="/improve">모델 개선</a>
+        <a href="/">데이터 준비</a><a href="/experiments">삭제 실험</a><a href="/improve">모델 개선</a>
         <a href="/api/docs#/library" target="_blank">API 문서</a>
       </nav>
     </header>
@@ -40,7 +40,7 @@
         ["pair", "분할 + 삭제 요청 (한 쌍)"],
         ["model", "모델"],
         ["experiment", "실험"],
-        ["unlearning", "Unlearning 재실행 (M1~M3)"],
+        ["unlearning", "삭제 방법 다시 실행 (M1~M3)"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       async function load() {
@@ -56,7 +56,7 @@
                   : esc(i.ref_id)}</td></tr>`).join("")
             : `<tr><td class="empty" colspan="2">아직 없습니다</td></tr>`;
           return `<section><h2>${title} (${rows.length})</h2><table>
-            <tr><th>닉네임 (비우면 자동 이름)</th><th>실제 ID</th></tr>${body}</table></section>`;
+            <tr><th>이름 (비워 두면 자동으로 붙음)</th><th>ID</th></tr>${body}</table></section>`;
         }).join("");
       }
       async function save(id) {

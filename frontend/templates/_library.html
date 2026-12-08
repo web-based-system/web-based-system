@@ -43,7 +43,7 @@
       if (!input) return;
       const sel = document.createElement("select");
       sel.className = "lib-pick";
-      sel.title = "저장소에 자동으로 모인 항목입니다. 닉네임은 '저장소' 화면에서 바꿀 수 있습니다";
+      sel.title = "지금까지 만든 항목이 자동으로 모입니다. 이름은 '저장소' 화면에서 바꿀 수 있습니다";
       (input.closest("label") || input.parentElement).appendChild(sel);
       fill(sel, kind);
       sel.addEventListener("mousedown", () => { const cur = sel.value; fill(sel, kind).then(() => (sel.value = cur)); });
