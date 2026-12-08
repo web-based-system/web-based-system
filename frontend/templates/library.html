@@ -20,6 +20,9 @@
       button { background: #2f6fde; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
       .ok { color: #1f8a4c; font-size: 12px; margin-left: 6px; }
       .empty { color: #677085; }
+      a.go { display: inline-block; background: #1f8a4c; color: #fff; border-radius: 6px; padding: 4px 10px; margin-left: 4px; text-decoration: none; }
+      a.go:hover { background: #18703d; }
+      a.go.off { background: #c9ced8; pointer-events: none; }
     </style>
   </head>
   <body>
@@ -40,6 +43,26 @@
         ["unlearning", "삭제 방법 다시 실행 (M1~M3)"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      // "실험하기": 삭제 실험 · 결과 비교 화면을 이 항목으로 채운 채 엽니다.
+      //   분할+삭제 → 분할 ID, 삭제 요청 ID / 모델 → + 시작 모델 / 실험 → 그 실험 열기 / 재실행 → 원래 실험 열기
+      function goLink(i) {
+        const q = new URLSearchParams({ from: "library", name: i.display_name || "" });
+        if (i.kind === "experiment") q.set("id", i.ref_id);
+        else if (i.kind === "unlearning") {
+          const exp = (i.detail || "").split("← ")[1];
+          if (!exp) return "";
+          q.set("id", exp.trim());
+        } else {
+          if (!i.deletion_request_id)
+            return `<a class="go off" title="삭제 요청을 먼저 만들어 주세요 (데이터 준비 화면)">실험하기</a>`;
+          q.set("split_id", i.split_id);
+          q.set("deletion_request_id", i.deletion_request_id);
+          if (i.kind === "model") q.set("model_id", i.ref_id);
+        }
+        const tip = i.kind === "experiment" || i.kind === "unlearning"
+          ? "이 실험을 결과 비교 화면에서 엽니다" : "이 항목으로 실험 칸을 채운 채 엽니다";
+        return `<a class="go" href="/experiments?${q}" title="${tip}">실험하기</a>`;
+      }
       async function load() {
         const { items } = await (await fetch("/api/library/")).json();
         document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
@@ -47,7 +70,7 @@
           const body = rows.length
             ? rows.map((i) => `<tr>
                 <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
-                  <button data-save="${esc(i.item_id)}">저장</button><span class="ok" id="ok-${esc(i.item_id)}"></span></td>
+                  <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}<span class="ok" id="ok-${esc(i.item_id)}"></span></td>
                 <td class="id">${i.kind === "pair"
                   ? `분할 ${esc(i.split_id)}<br>삭제 ${esc(i.deletion_request_id || "(없음)")}`
                   : esc(i.ref_id)}</td></tr>`).join("")
@@ -65,6 +88,13 @@
         const ok = document.getElementById("ok-" + id);
         ok.textContent = r.ok ? "저장됨" : "실패: " + ((await r.json()).message || r.status);
         ok.style.color = r.ok ? "" : "#c62f2f";
+        // 새 이름을 "실험하기" 링크에도 반영
+        const go = input.closest("tr").querySelector("a.go[href]");
+        if (r.ok && go) {
+          const u = new URL(go.href);
+          u.searchParams.set("name", input.value.trim() || input.placeholder);
+          go.href = u.pathname + u.search;
+        }
       }
       document.addEventListener("click", (e) => { if (e.target.dataset.save) save(e.target.dataset.save); });
       document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
