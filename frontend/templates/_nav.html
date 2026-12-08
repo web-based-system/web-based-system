@@ -6,10 +6,11 @@
   ("/cases", "이미지별 결과 · 실패 사례"),
   ("/improve", "모델 개선"),
   ("/holdout", "최종 평가"),
+  ("/export", "내보내기"),
   ("/library", "저장소"),
 ] %}
 {% set here = request.path.rstrip("/") or "/" %}
-{% set docs_anchor = {"/cases": "#/cases", "/library": "#/library", "/holdout": "#/holdout"}.get(here, "") %}
+{% set docs_anchor = {"/cases": "#/cases", "/library": "#/library", "/holdout": "#/holdout", "/export": "#/export"}.get(here, "") %}
 <style>
   .topnav {
     position: sticky; top: 0; z-index: 50;

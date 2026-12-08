@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>내보내기</title>
+    <style>
+      :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--text); font:14px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
+      header { padding:20px 24px 8px; max-width:1100px; margin:0 auto; }
+      header h1 { margin:0; font-size:20px; }
+      header p { margin:4px 0 0; color:var(--muted); line-height:1.5; }
+      main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:16px; }
+      section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; min-width:0; }
+      section h2 { margin:0 0 10px; font-size:16px; }
+      .step { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; margin-right:6px; }
+      label { display:grid; gap:4px; color:var(--muted); font-size:12px; }
+      select, button { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); }
+      select { min-width:420px; max-width:100%; }
+      button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+      button:disabled { opacity:.5; cursor:default; }
+      .grid { display:grid; gap:12px; }
+      .hint { color:var(--muted); font-size:12px; margin:4px 0 0; line-height:1.5; }
+      .check { display:flex; gap:8px; align-items:flex-start; color:var(--text); font-size:13px; line-height:1.5; }
+      .check input { margin-top:3px; }
+      .warnbox { background:#fff7e6; border:1px solid #f0c36d; border-radius:8px; padding:10px 14px; color:#7a4e00; line-height:1.55; }
+      .msg { font-size:13px; margin-top:8px; } .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+      .hidden { display:none !important; }
+      table { border-collapse:collapse; width:100%; font-size:13px; margin-top:10px; }
+      th, td { padding:6px 8px; border-bottom:1px solid #eef0f4; text-align:left; }
+      th { color:var(--muted); font-weight:600; white-space:nowrap; }
+      td.num { text-align:right; font-variant-numeric:tabular-nums; }
+      td.path { font-family:ui-monospace,monospace; font-size:12px; word-break:break-all; }
+      .tag { display:inline-block; border-radius:4px; padding:1px 6px; color:#fff; font-size:11px; background:#6b7280; }
+      .tag.answer_sensitive { background:var(--bad); } .tag.answer { background:#8250df; }
+      .tag.prediction { background:var(--ok); } .tag.config { background:#0e7490; } .tag.split { background:var(--accent); }
+      a.dl { display:inline-block; background:var(--ok); color:#fff; border-radius:6px; padding:8px 14px; text-decoration:none; font-weight:600; }
+    </style>
+  </head>
+  <body>
+    {% include "_nav.html" %}
+    <header>
+      <h1>내보내기</h1>
+      <p>
+        고른 데이터 분할과 삭제 요청의 <b>분할 목록·정답·예측·설정</b>을 파일 하나(zip)로 묶어 내려받습니다.
+        저장소에서 만든 항목을 그대로 고르면 됩니다. 들어간 파일마다 해시가 적힌 목록(export_manifest.json)도 함께 들어갑니다.
+      </p>
+    </header>
+    <main>
+      <section>
+        <h2><span class="step">1</span>무엇을 내보낼까요</h2>
+        <div class="grid">
+          <label>분할 + 삭제 요청 (필수)
+            <select id="pair"><option value="">불러오는 중…</option></select>
+          </label>
+          <label>실험 (고르면 설정·학습 일정·이력·지표·예측 파일이 같이 들어갑니다)
+            <select id="exp"><option value="">넣지 않음</option></select>
+          </label>
+          <label>최종 평가 (고르면 Holdout 예측 파일과 평가 결과가 같이 들어갑니다)
+            <select id="evalsel"><option value="">넣지 않음</option></select>
+          </label>
+        </div>
+        <p class="hint" id="pick-info"></p>
+      </section>
+
+      <section>
+        <h2><span class="step">2</span>Holdout 정답 파일</h2>
+        <div class="warnbox">
+          Holdout 정답은 최종 평가에만 쓰는 값입니다. 예측 파일에는 정답이 들어가지 않습니다.
+          정답 파일은 <b>이 분할로 최종 평가를 한 번이라도 한 경우에만</b>, 아래 두 칸을 모두 체크했을 때만 넣을 수 있습니다.
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <label class="check"><input type="checkbox" id="inc" /> Holdout 정답 파일(holdout_labels.csv)도 넣기</label>
+          <label class="check"><input type="checkbox" id="confirm" /> 이 파일에 Holdout 정답이 들어가는 것을 확인했고, 모델을 고르거나 고치는 데 쓰지 않겠습니다</label>
+        </div>
+        <p class="hint" id="eval-info"></p>
+      </section>
+
+      <section>
+        <h2><span class="step">3</span>내보내기</h2>
+        <button id="go" disabled>zip 만들기</button>
+        <div class="msg" id="msg"></div>
+      </section>
+
+      <section id="result" class="hidden">
+        <h2>만든 파일</h2>
+        <p id="result-top"></p>
+        <div id="result-notes"></div>
+        <table>
+          <thead><tr><th>구분</th><th>파일</th><th>크기</th><th>SHA-256 (앞 12자)</th></tr></thead>
+          <tbody id="files"></tbody>
+        </table>
+      </section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const KIND = { split: "분할", answer: "정답", answer_sensitive: "Holdout 정답", prediction: "예측", config: "설정", experiment: "실험", evaluation: "평가" };
+      let OPT = { pairs: [], experiments: [], evaluations: [] };
+      const q = new URLSearchParams(location.search);
+
+      function pair() { return OPT.pairs.find((p) => p.deletion_request_id === $("pair").value); }
+      function refresh() {
+        const p = pair();
+        const exps = OPT.experiments.filter((e) => p && e.deletion_request_id === p.deletion_request_id);
+        const keepE = $("exp").value;
+        $("exp").innerHTML = '<option value="">넣지 않음</option>' +
+          exps.map((e) => `<option value="${esc(e.experiment_id)}">${esc(e.name)}${e.run_mode === "mock" ? " (빠른 미리보기)" : ""} · ${esc(e.experiment_id.slice(0, 14))}</option>`).join("");
+        $("exp").value = exps.some((e) => e.experiment_id === keepE) ? keepE : "";
+        const evs = OPT.evaluations.filter((e) => p && e.split_id === p.split_id);
+        const keepV = $("evalsel").value;
+        $("evalsel").innerHTML = '<option value="">넣지 않음</option>' +
+          evs.map((e) => `<option value="${esc(e.evaluation_id)}">${esc(e.model_tag)} · ${esc(e.method)} (${esc(e.history)}) · ${esc(e.created_at.slice(0, 16))}</option>`).join("");
+        $("evalsel").value = evs.some((e) => e.evaluation_id === keepV) ? keepV : "";
+        $("inc").disabled = !(p && p.evaluated);
+        if ($("inc").disabled) $("inc").checked = false;
+        $("confirm").disabled = !$("inc").checked;
+        if ($("confirm").disabled) $("confirm").checked = false;
+        $("eval-info").textContent = !p ? "" : p.evaluated
+          ? "이 분할로 최종 평가를 한 기록이 있어서 정답 파일을 넣을 수 있습니다."
+          : "이 분할로는 아직 최종 평가를 하지 않아서 정답 파일을 넣을 수 없습니다 (최종 평가 화면에서 먼저 평가해 주세요).";
+        $("go").disabled = !p;
+        $("pick-info").textContent = p ? `${p.dataset_id} · 시드 ${p.seed} · ${p.scenario} · 분할 ${p.split_id}` : "";
+      }
+      async function load() {
+        OPT = await (await fetch("/api/export/options")).json();
+        $("pair").innerHTML = '<option value="">고르세요</option>' + OPT.pairs.map((p) =>
+          `<option value="${esc(p.deletion_request_id)}">${esc(p.name)} · ${esc(p.deletion_request_id)}</option>`).join("");
+        const e = OPT.experiments.find((x) => x.experiment_id === q.get("experiment_id"));
+        $("pair").value = q.get("deletion_request_id") || (e ? e.deletion_request_id : "");
+        refresh();
+        if (e) $("exp").value = e.experiment_id;
+      }
+      $("pair").onchange = refresh;
+      $("inc").onchange = refresh;
+      $("go").onclick = async () => {
+        const p = pair();
+        $("go").disabled = true; $("msg").className = "msg"; $("msg").textContent = "만드는 중…";
+        const r = await fetch("/api/export/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          split_id: p.split_id, deletion_request_id: p.deletion_request_id,
+          experiment_id: $("exp").value || null, evaluation_id: $("evalsel").value || null,
+          include_holdout_labels: $("inc").checked, confirm_sensitive: $("confirm").checked }) });
+        const d = await r.json();
+        $("go").disabled = false;
+        if (!r.ok) { $("msg").className = "msg err"; $("msg").textContent = d.message || r.status; return; }
+        $("msg").className = "msg ok"; $("msg").textContent = "만들었습니다.";
+        const m = d.manifest;
+        $("result").classList.remove("hidden");
+        $("result-top").innerHTML = `<a class="dl" href="${d.download_url}">zip 내려받기</a> <span class="hint">${esc(m.folder)} · ${m.files.length}개 파일 · 내보내기 ID ${esc(d.export_id)} · <a href="/api/export/${d.export_id}" target="_blank">manifest JSON</a></span>`;
+        $("result-notes").innerHTML = (m.notes || []).map((n) => `<div class="warnbox" style="margin-bottom:6px">${esc(n)}</div>`).join("");
+        $("files").innerHTML = m.files.map((f) => `<tr><td><span class="tag ${esc(f.kind)}">${esc(KIND[f.kind] || f.kind)}</span></td>
+          <td class="path">${esc(f.path)}</td><td class="num">${f.bytes.toLocaleString()}</td><td class="path">${esc(f.sha256.slice(0, 12))}</td></tr>`).join("");
+      };
+      load();
+    </script>
+  </body>
+</html>

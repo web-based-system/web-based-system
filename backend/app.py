@@ -2251,6 +2251,11 @@ import holdout_api  # noqa: E402
 
 holdout_api.register(sys.modules[__name__])
 
+# 내보내기(V6: 분할·정답·예측·설정 zip, /export)는 export_api.py 에 있습니다.
+import export_api  # noqa: E402
+
+export_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
