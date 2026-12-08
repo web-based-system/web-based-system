@@ -2246,6 +2246,11 @@ import cases_api  # noqa: E402
 
 cases_api.register(sys.modules[__name__])
 
+# 최종 평가(V6, Holdout: 확정 → 정답 없이 예측 → 정답 대조, /holdout)는 holdout_api.py 에 있습니다.
+import holdout_api  # noqa: E402
+
+holdout_api.register(sys.modules[__name__])
+
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
 
