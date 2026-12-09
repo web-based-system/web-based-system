@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app as A  # noqa: E402
 import step5_setup  # noqa: E402
 import unlearn_m4  # noqa: E402
+import unlearn_scrub  # noqa: E402
 
 history, improve, cnn, memory_bank = A.history, A.improve, A.cnn, A.memory_bank
 OUT = A.ARTIFACTS_DIR / "step5"
@@ -161,6 +162,26 @@ def run_condition(key, c, cand_list):
                 probs, bank = cnn_eval_probs(model, ctx, val_imgs), "del"
                 info = {"updates": cst["gradient_updates"], "batch_passes": cst["gradient_updates"],
                         "seconds": cst["seconds"], "restored_step": cst["restored_step"]}
+            elif m4cfg and "eval_ckpt" in m4cfg:  # 저장된 Checkpoint 를 그대로 평가 (예: 선생님 late_step160)
+                probs, bank = cnn_eval_probs(history.load_model(ckpt / m4cfg["eval_ckpt"]), ctx, val_imgs), "del"
+            elif m4cfg and "scrub" in m4cfg:  # SCRUB (unlearn_scrub.py, step5_scrub.py)
+                mt = unlearn_scrub.scrub_config({"scrub": m4cfg["scrub"]})["min_teacher"]
+                mt_path = None
+                if mt == "late160":
+                    first = min(e["first_step"] or 10 ** 9 for e in history.episode_exposure(
+                        "late", batches, [str(i) for i in ctx["episode_ids"]]).values())
+                    assert first > 160, f"late_step160 이 삭제 대상을 학습함 (first_step {first})"
+                    mt_path = ckpt / "late_step160.pt"
+                model, cst = unlearn_scrub.run(ckpt / f"{hist}_step{FINAL:03d}.pt", batches, ctx["store"],
+                                               ctx["episode_ids"], {**config, "scrub": m4cfg["scrub"]}, config["seed"],
+                                               min_teacher_path=mt_path, validation=ctx["validation"],
+                                               ref_path=ckpt / f"{ref_name}_step{FINAL:03d}.pt")
+                probs, bank = cnn_eval_probs(model, ctx, val_imgs), "del"
+                info = {"updates": cst["gradient_updates"], "batch_passes": cst["batch_passes"],
+                        "seconds": cst["seconds"], "max_steps": cst["max_steps"], "min_steps": cst["min_steps"],
+                        "teacher_forwards": cst["teacher_forwards"], "scrub_log": cst["log"],
+                        "rewinds": cst.get("rewinds"),
+                        "applied": cst["applied"]}
             else:
                 cfg = {**config, "m4": m4cfg}
                 model, cst = unlearn_m4.run(ckpt / f"{hist}_step{FINAL:03d}.pt", hist, batches, ctx["store"],

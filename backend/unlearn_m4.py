@@ -29,6 +29,9 @@ Base 증류 (선택, m4.kd.weight > 0)
   teacher "base"         : 항상 Base
           "pre_exposure" : 학습 이력에서 삭제 대상을 처음 학습한 Step 바로 이전의 Checkpoint
                            (early → Step 0, late → Step 160)
+          "late120"      : Early·Late 모두 late_step120.pt (step5_make_late120.py 로 Step 100 에서 재생해 만듦)
+          "late160"      : Early·Late 모두 같은 실험의 late_step160.pt (Late 가 삭제 대상을 처음 학습하기 직전.
+                           이 실험 구조에서는 R_late Step 160 과 같은 가중치)
   scope 는 GA 와 같고, 삭제 대상 배치 순서도 GA 와 같습니다.
   GA 와 함께 쓰면 scope·batch_size 가 같아야 하며, 같은 삭제 대상 배치의 순전파 한 번으로 두 항을 계산합니다.
 
@@ -134,8 +137,8 @@ def check_config(config):
         raise ValueError("m4.kd.temperature 는 0.1 ~ 100 사이입니다")
     if kd["scope"] not in ("all", "first_half"):
         raise ValueError("m4.kd.scope 는 all/first_half 입니다")
-    if kd["teacher"] not in ("base", "pre_exposure"):
-        raise ValueError("m4.kd.teacher 는 base/pre_exposure 입니다")
+    if kd["teacher"] not in ("base", "pre_exposure", "late160", "late120"):
+        raise ValueError("m4.kd.teacher 는 base/pre_exposure/late160/late120 입니다")
     if not (isinstance(kd["every"], int) and 1 <= kd["every"] <= 100):
         raise ValueError("m4.kd.every 는 1 ~ 100 의 정수입니다")
     if kd["weighting"] not in ("none", "delta", "delta_rec"):
@@ -300,6 +303,11 @@ def run(start_path, condition, batches, store, episode_ids, validation, config, 
         if kd["teacher"] == "pre_exposure":  # 이력으로 teacher Checkpoint 를 고릅니다
             teacher_step = pre_exposure_step(condition, batches, episode_ids)
             teacher_path = Path(start_path).parent / f"{condition}_step{teacher_step:03d}.pt"
+        elif kd["teacher"] in ("late160", "late120"):
+            teacher_step = int(kd["teacher"][4:])
+            teacher_path = Path(start_path).parent / f"late_step{teacher_step:03d}.pt"
+            first = min(e["first_step"] or 10 ** 9 for e in history.episode_exposure("late", batches, list(ep)).values())
+            assert first > teacher_step, f"{teacher_path.name} 이 삭제 대상을 학습함 (first_step {first})"
         teacher = history.load_model(teacher_path)
         temp = float(kd["temperature"])
         t_row = {e: j for j, e in enumerate(ep)}
