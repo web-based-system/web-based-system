@@ -10,6 +10,7 @@ app.py 맨 아래에서
   GET  /api/unlearning-methods/presets   Baseline(= M2) · M4 v1 · M4 v2 설정값
   POST /api/unlearning-methods/          방법 만들기 → unlearning_method_id (um_...)
   GET  /api/unlearning-methods/{id}      방법 하나
+  DELETE /api/unlearning-methods/{id}    방법과 전용 재실행·Ablation 결과 삭제
   GET  /unlearning-improve               Unlearning 개선 화면
 
 만든 방법의 ID 는 두 곳에서 씁니다.
@@ -166,6 +167,62 @@ def register(A):
             if r is None:
                 ns.abort(404, f"{method_id} 방법이 없습니다")
             return view(r)
+
+        @ns.doc("맞춤 삭제 방법과 전용 실행 결과 삭제")
+        @ns.response(409, "원본 실험 또는 Holdout이 참조하거나 작업을 처리 중입니다")
+        def delete(self, method_id):
+            """방법 설정과 별도로 실행한 M4 재실행·Ablation의 기록 및 전용 파일을 정리합니다."""
+            A.lock_job_records()
+            method = db.session.get(UnlearningMethod, method_id)
+            if method is None:
+                ns.abort(404, f"{method_id} 방법이 없습니다")
+
+            exp_config = A.Experiment.config
+            experiments = db.session.scalars(
+                db.select(A.Experiment.experiment_id)
+                .where((exp_config["unlearning_method_id"].as_string() == method_id)
+                       | (exp_config["m4"]["method_id"].as_string() == method_id))
+                .order_by(A.Experiment.experiment_id)
+            ).all()
+            if experiments:
+                ns.abort(409, f"이 방법을 참조하는 원본 실험이 있습니다. {', '.join(experiments)}",
+                         experiment_ids=experiments)
+
+            run_config = A.ExperimentRun.config
+            applied_method = db.func.coalesce(
+                run_config["m4"]["method_id"].as_string(), run_config["unlearning_method_id"].as_string(),
+            )
+            runs = db.session.scalars(
+                db.select(A.ExperimentRun).filter_by(method="M4")
+                .where(applied_method == method_id).order_by(A.ExperimentRun.run_id)
+            ).all()
+            if runs:
+                finalizations = db.session.scalars(
+                    db.select(A.HoldoutFinalization.finalization_id)
+                    .where(A.HoldoutFinalization.run_id.in_([run.run_id for run in runs]))
+                    .order_by(A.HoldoutFinalization.finalization_id)
+                ).all()
+                if finalizations:
+                    ns.abort(409, f"이 방법의 재실행을 사용하는 Holdout이 있습니다. {', '.join(finalizations)}",
+                             finalization_ids=finalizations)
+
+            # 이전 버전은 방법 ID 양쪽의 공백까지 저장했습니다.
+            ablation_candidates = db.session.scalars(
+                db.select(A.AblationRun).where(A.AblationRun.method_id.contains(method_id, autoescape=True))
+                .order_by(A.AblationRun.ablation_id)
+            ).all()
+            ablations = [run for run in ablation_candidates if run.method_id.strip() == method_id]
+            owners = [("unlearning", run.run_id) for run in runs]
+            owners.extend(("ablation", run.ablation_id) for run in ablations)
+            job_targets = {run.job_id: run.run_id for run in runs}
+            job_targets.update({run.job_id: run.ablation_id for run in ablations})
+            item_ids = [f"method:{method_id}", *(f"unlearning:{run.run_id}" for run in runs)]
+            result = A.delete_record_with_artifacts(
+                ns, method, owners=owners, dependent_records=[*runs, *ablations],
+                job_targets=job_targets, item_ids=item_ids,
+            )
+            return {**result, "unlearning_method_id": method_id, "deleted_runs": len(runs),
+                    "deleted_ablations": len(ablations)}
 
     def unlearning_improve_page():
         """Unlearning 개선 화면 (M4 방법 만들기). /api/unlearning-methods 를 부릅니다."""

@@ -131,6 +131,10 @@
           key: "experiment", label: "삭제", name: "실험", id: i.ref_id, url: `/api/experiments/${ref}`,
           scope: "실험의 결과 파일과 연결된 삭제 방법 재실행 기록 및 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
         }];
+        if (i.kind === "method") return [{
+          key: "method", label: "삭제", name: "맞춤 삭제 방법", id: i.ref_id, url: `/api/unlearning-methods/${ref}`,
+          scope: "방법 설정과 별명, 이 방법의 별도 M4 재실행·Ablation 기록과 전용 결과 파일을 함께 삭제합니다. 원본 실험에 쓰였거나 Holdout 평가에서 참조 중이거나 실행 중인 작업이 있으면 삭제할 수 없습니다.",
+        }];
         if (i.kind === "unlearning" && i.experiment_id) return [{
           key: "unlearning", label: "삭제", name: "재실행", id: i.ref_id,
           url: `/api/experiments/${encodeURIComponent(i.experiment_id)}/runs/${ref}`,
@@ -333,7 +337,11 @@
           let result = data.cleanup_pending
             ? `${name} · ${data.cleanup_message || "DB 기록을 삭제했습니다. 일부 파일 정리가 대기 중입니다."}`
             : `${name}의 DB 기록을 삭제했습니다.`;
-          if (data.deleted_runs > 0) result += ` 연결된 실행 ${data.deleted_runs}개도 함께 삭제했습니다.`;
+          if (data.deleted_runs > 0) {
+            const label = key === "method" ? "M4 재실행" : "연결된 실행";
+            result += ` ${label} ${data.deleted_runs}개도 함께 삭제했습니다.`;
+          }
+          if (data.deleted_ablations > 0) result += ` Ablation ${data.deleted_ablations}개도 함께 삭제했습니다.`;
           if (!data.cleanup_pending && Number.isInteger(data.deleted_files))
             result += ` 결과 파일 ${data.deleted_files}개를 삭제했습니다.`;
           notice(result, Boolean(data.cleanup_pending));
