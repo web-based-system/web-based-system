@@ -105,7 +105,7 @@
 
     <main>
       <!-- 1. 실험 고르기 -->
-      <section>
+      <section id="sec-pick">
         <h2><span class="step">1</span>볼 실험 고르기</h2>
         <div class="row">
           <label>실험 ID<input id="exp-id" type="text" placeholder="예: exp_3f2a…" /></label>
@@ -137,6 +137,7 @@
       <section id="sec-sum" class="hidden">
         <h2><span class="step">2</span>어떤 데이터를 볼까요?</h2>
         <div class="tabs" id="tabs"></div>
+        <button class="ghost hidden" id="sum-again" type="button">집합 요약 다시 보기</button>
         <div id="sum"></div>
       </section>
 
@@ -147,6 +148,7 @@
           점 하나가 이미지 하나입니다. 가로는 <b>삭제 전</b>, 세로는 <b>삭제 후</b> 기준 모델과의 차이(0 = 똑같음, 1 = 완전히 다름)입니다.
           대각선 <b>아래</b>에 있으면 삭제 뒤 기준 모델에 가까워진 것(개선), <b>위</b>는 멀어진 것(악화)입니다. 점을 누르면 아래에서 자세히 봅니다.
         </p>
+        <button class="ghost hidden" id="scatter-again" type="button">예측 차이 지도 다시 보기</button>
         <div id="scatter"></div>
       </section>
 
@@ -184,6 +186,7 @@
           <span style="font-size: 12px; color: var(--muted); margin-right: 6px">판정으로 거르기:</span>
           <span class="chips" id="vchips" style="display: inline-flex"></span>
         </div>
+        <button class="ghost hidden" id="list-again" type="button">이미지 목록 다시 보기</button>
         <div id="list"></div>
         <div class="pager">
           <button class="ghost" id="prev">← 이전</button>
@@ -199,6 +202,7 @@
         <p class="hint" style="margin-top: 0">
           같은 집합 안에서 삭제 뒤 기준 모델에 가장 많이 가까워진 이미지와 가장 많이 멀어진 이미지를 나란히 봅니다.
         </p>
+        <button class="ghost hidden" id="vs-again" type="button">비교 이미지 다시 보기</button>
         <div class="two">
           <div><div class="col-title" style="color: var(--ok)">▼ 가장 좋아진 이미지</div><div class="grid" id="vs-good"></div></div>
           <div><div class="col-title" style="color: var(--bad)">▲ 가장 나빠진 이미지</div><div class="grid" id="vs-bad"></div></div>
@@ -219,10 +223,10 @@
           <div><div class="col-title" style="color: var(--forget)">지울 데이터에서 고른 것 — 잘 잊었나?</div><div class="tray" id="tray-forget"></div></div>
           <div><div class="col-title" style="color: var(--retain)">남길 · 처음 보는 데이터에서 고른 것 — 잘 유지되나?</div><div class="tray" id="tray-keep"></div></div>
         </div>
-        <p style="margin-top: 10px"><button class="ghost" id="tray-clear">모두 비우기</button></p>
       </section>
     </main>
 
+    {% include "_page_view.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -257,11 +261,18 @@
         sample_id: "샘플 ID 순",
       };
 
+      function readTray() {
+        try { return JSON.parse(localStorage.getItem("cases-tray") || "[]"); }
+        catch (e) { return []; }
+      }
       const st = {
         exp: "", hist: "early", method: "M2", subset: "forget", offset: 0, verdicts: new Set(),
         criteria: [], classNames: [], summaries: {}, selected: null,
-        tray: JSON.parse(localStorage.getItem("cases-tray") || "[]"), detailCache: {},
+        tray: readTray(), detailCache: {},
+        cleared: new Set(), pageQuery: null, scatterQuery: null, pendingList: null,
+        scatter: null, pending: null,
       };
+      const revisions = { load: 0, list: 0, scatter: 0, comparison: 0, detail: 0, tray: 0 };
 
       async function getJSON(url) {
         const r = await fetch(url);
@@ -273,39 +284,91 @@
       const tag = (v) => `<span class="tag" style="background:${VERDICT[v].color}" title="${esc(VERDICT[v].tip)}">${VERDICT[v].text}</span>`;
       const cls = (i) => st.classNames[i] ?? i;
       const q = (extra) => new URLSearchParams({ history: st.hist, method: st.method, subset: st.subset, ...extra }).toString();
+      const caseUrl = (exp, params) => `/api/cases/${encodeURIComponent(exp)}?${new URLSearchParams(params)}`;
 
       // ------------------------------------------------------------------ 불러오기
-      async function loadAll() {
-        st.exp = $("exp-id").value.trim();
-        st.hist = $("hist").value;
-        if (!st.exp) return setMsg("실험 ID 를 넣거나 저장소에서 골라 주세요.", true);
-        setMsg("불러오는 중…");
-        try { // M4 는 Unlearning 방법 ID 로 실험한 경우에만 고를 수 있습니다
-          const e = await getJSON(`/api/experiments/${encodeURIComponent(st.exp)}`);
-          const has = !!(e.config && e.config.unlearning_method_id);
-          $("opt-m4").hidden = $("opt-m4").disabled = !has;
-          if (!has && $("method").value === "M4") $("method").value = "M2";
-        } catch (e) {}
-        st.method = $("method").value;
-        history.replaceState(null, "", `/cases?exp=${encodeURIComponent(st.exp)}&history=${st.hist}&method=${st.method}`);
+      function chosenExperiment() {
+        return { exp: $("exp-id").value.trim(), hist: $("hist").value, method: $("method").value };
+      }
+
+      function updateUrl(scope) {
+        const search = scope.exp ? "?" + new URLSearchParams({ exp: scope.exp, history: scope.hist, method: scope.method }) : "";
+        history.replaceState({ ...history.state, casesView: true }, "", `/cases${search}`);
+      }
+
+      async function loadAll(scope = chosenExperiment(), saved = null) {
+        if (!scope.exp) { setMsg("실험 ID 를 넣거나 저장소에서 골라 주세요.", true); view.save(); return; }
+        const revision = ++revisions.load;
+        st.pending = scope;
+        if (!saved?.cleared?.includes("pick")) setMsg("불러오는 중…");
         try {
-          // 세 집합 요약을 먼저 받아 탭에 보여 줍니다
+          const { exp, hist } = scope;
+          const metadata = await getJSON(`/api/experiments/${encodeURIComponent(exp)}`).catch(() => null);
+          if (revision !== revisions.load) return;
+          const hasM4 = Boolean(metadata?.config?.unlearning_method_id);
+          const method = !hasM4 && scope.method === "M4" ? "M2" : scope.method;
           const all = await Promise.all(
-            Object.keys(SUBSETS).map((s) => getJSON(`/api/cases/${encodeURIComponent(st.exp)}?` +
-              new URLSearchParams({ history: st.hist, method: st.method, subset: s, limit: 1 })))
+            Object.keys(SUBSETS).map((subset) => getJSON(caseUrl(exp, { history: hist, method, subset, limit: 1 }))),
           );
+          if (revision !== revisions.load) return;
+          const draft = $("label").value;
+          for (const key of ["list", "scatter", "comparison", "detail", "tray"]) revisions[key]++;
+          Object.assign(st, { exp, hist, method, pageQuery: null, scatterQuery: null, pendingList: null, scatter: null, pending: null });
+          $("opt-m4").hidden = $("opt-m4").disabled = !hasM4;
+          if (!saved && $("method").value === scope.method) $("method").value = method;
           all.forEach((d) => (st.summaries[d.subset] = d));
           st.classNames = all[0].class_names;
           $("label").innerHTML = `<option value="">전체</option>` + st.classNames.map((c, i) => `<option value="${i}">${i} ${esc(c)}</option>`).join("");
-          setMsg(`${METHOD_NAME[st.method]} · ${st.hist === "early" ? "초반에 배운 경우" : "후반에 배운 경우"} 결과입니다.`);
+          st.cleared = new Set(saved?.cleared || []);
+          if (st.cleared.has("pick")) setMsg(saved?.message || "", saved?.error);
+          else setMsg(`${METHOD_NAME[method]} · ${hist === "early" ? "초반에 배운 경우" : "후반에 배운 경우"} 결과입니다.`);
+          updateUrl(st.cleared.has("pick") ? {} : st);
           ["sec-sum", "sec-scatter", "sec-list", "sec-vs"].forEach((id) => $(id).classList.remove("hidden"));
+          st.subset = saved?.subset || st.subset;
+          st.offset = saved?.offset || 0;
+          st.verdicts = new Set(saved?.verdicts || []);
+          st.selected = saved ? saved.selected : null;
+          const criterion = saved?.criterion || defaultCriterion();
+          $("criterion").value = criterion;
+          $("label").value = saved?.label ?? draft;
+          if ($("label").selectedIndex < 0) $("label").value = "";
+          $("sec-detail").classList.toggle("hidden", !st.selected);
           renderTabs();
-          await selectSubset(st.subset);
-          renderTray();
-          if (st.selected) showDetail(st.selected);
+          renderSummary();
+          renderChips();
+          for (const key of ["sum", "scatter", "list", "vs"]) setCleared(key, st.cleared.has(key));
+          if (!saved) {
+            await Promise.all([loadList(), loadVs(), renderTray()]);
+          } else {
+            const { pageQuery, scatterQuery, pendingList } = saved;
+            const results = [loadVs(), renderTray()];
+            if (st.selected) results.push(showDetail(st.selected));
+            if (pageQuery && scatterQuery && JSON.stringify(pageQuery) === JSON.stringify(scatterQuery)) {
+              results.push(loadList(pageQuery));
+            } else {
+              if (pageQuery) results.push(loadList(pageQuery, ["list"]));
+              if (scatterQuery) results.push(loadList(scatterQuery, ["scatter"]));
+              if (!pageQuery && !scatterQuery) results.push(loadList());
+            }
+            await Promise.all(results);
+            if (revision === revisions.load && pendingList) await loadList(pendingList.query, pendingList.targets);
+          }
         } catch (e) {
-          setMsg(e.message, true);
+          if (revision === revisions.load && !st.cleared.has("pick")) setMsg(e.message, true);
+        } finally {
+          if (revision === revisions.load) { st.pending = null; view.save(); }
         }
+      }
+
+      function defaultCriterion() { return st.subset === "forget" ? "memory_score" : "change"; }
+
+      function setCleared(key, cleared) {
+        if (cleared) st.cleared.add(key); else st.cleared.delete(key);
+        $(`${key}-again`).classList.toggle("hidden", !cleared);
+        if (!cleared) return;
+        const ids = { sum: ["sum"], scatter: ["scatter"], list: ["list", "page-info", "crit-desc"], vs: ["vs-good", "vs-bad"] };
+        for (const id of ids[key]) $(id).textContent = "";
+        if (key === "list") $("prev").disabled = $("next").disabled = true;
       }
 
       function renderTabs() {
@@ -313,7 +376,7 @@
           const sm = st.summaries[k].summary;
           const good = k === "forget" ? sm.verdicts.forgotten : sm.verdicts.kept;
           const goodText = k === "forget" ? "잘 잊음" : "잘 유지";
-          return `<button class="tab ${k === st.subset ? "on" : ""}" data-subset="${k}">
+          return `<button class="tab ${!st.cleared.has("sum") && k === st.subset ? "on" : ""}" data-subset="${k}">
             <b><span class="dot" style="background:${s.color}"></span>${s.name} <small>${sm.total}장</small></b>
             <span class="big" style="color:${VERDICT[k === "forget" ? "forgotten" : "kept"].color}">${pct(good / sm.total)}</span>
             <small> ${goodText} · 개선 ${sm.trends.improved} / 악화 ${sm.trends.worsened}</small></button>`;
@@ -322,18 +385,21 @@
 
       async function selectSubset(k) {
         st.subset = k;
+        setCleared("sum", false);
         st.offset = 0;
         st.verdicts = new Set();
         // 지울 데이터는 '기억 흔적'부터, 남길·처음 보는 데이터는 '예측이 크게 바뀐 것'부터 봅니다
-        const crit = k === "forget" ? "memory_score" : "change";
+        const crit = defaultCriterion();
         if ([...$("criterion").options].some((o) => o.value === crit)) { $("criterion").value = crit; $("order").value = "desc"; }
         document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.subset === k));
         renderSummary();
         renderChips();
         await Promise.all([loadList(), loadVs()]);
+        view.save();
       }
 
       function renderSummary() {
+        if (st.cleared.has("sum")) return;
         const d = st.summaries[st.subset];
         const sm = d.summary;
         const order = Object.keys(sm.verdicts);
@@ -362,14 +428,42 @@
       }
 
       // ------------------------------------------------------------------ 목록
-      async function loadList() {
-        const params = {
+      function listQuery() {
+        return Object.fromEntries(new URLSearchParams(q({
           criterion: $("criterion").value, order: $("order").value, limit: PAGE, offset: st.offset,
           verdict: [...st.verdicts].join(","), trend: $("trend").value, label: $("label").value,
-        };
-        const d = await getJSON(`/api/cases/${encodeURIComponent(st.exp)}?${q(params)}`);
-        st.page = d;
-        renderScatter(d.scatter);
+        })));
+      }
+
+      async function loadList(query = listQuery(), targets = ["list", "scatter"]) {
+        if (!st.exp) return;
+        const active = targets.filter((key) => !st.cleared.has(key));
+        if (!active.length) return;
+        const tracked = Object.fromEntries(active.map((key) => [key, ++revisions[key]]));
+        const pending = { query, targets: active };
+        if (active.includes("list")) st.pendingList = pending;
+        const { exp } = st;
+        const current = (key) => tracked[key] === revisions[key] && !st.cleared.has(key);
+        try {
+          const d = await getJSON(caseUrl(exp, query));
+          if (current("scatter")) {
+            st.scatterQuery = query;
+            st.scatter = d.scatter;
+            renderScatter(st.scatter);
+          }
+          if (current("list")) {
+            st.pageQuery = query;
+            drawList(d);
+          }
+        } catch (e) {
+          if (current("list") || current("scatter")) setMsg(e.message, true);
+        } finally {
+          if (st.pendingList === pending) st.pendingList = null;
+          view.save();
+        }
+      }
+
+      function drawList(d) {
         const c = st.criteria.find((x) => x.key === d.criterion);
         $("crit-desc").textContent = c ? c.description : "";
         if (!d.items.length) $("list").innerHTML = `<p class="empty">조건에 맞는 이미지가 없습니다.</p>`;
@@ -405,7 +499,7 @@
       }
       function table(items, offset, crit) {
         const predCell = (p, y) => `<span style="color:${p === y ? "var(--ok)" : "var(--bad)"}">${esc(cls(p))}</span>`;
-        return `<div style="overflow-x:auto"><table><tr><th>순위</th><th></th><th>sample_id</th><th>정답</th><th>예측 전 → 후 (기준)</th><th>정답 확률 전 → 후 (기준)</th>
+        return `<div class="table-wrap" style="overflow-x:auto"><table><tr><th>순위</th><th></th><th>sample_id</th><th>정답</th><th>예측 전 → 후 (기준)</th><th>정답 확률 전 → 후 (기준)</th>
           <th>Gap 전 → 후</th><th title="${esc(CRIT_NAME[crit])}">정렬 기준값</th><th>본 횟수 · 마지막 Step</th><th>판정</th><th></th></tr>
           ${items.map((it, i) => `<tr class="click" data-sid="${esc(it.sample_id)}">
             <td class="num">${offset + i + 1}</td><td><img loading="lazy" src="${img(it.sample_id)}" alt=""></td>
@@ -420,6 +514,7 @@
 
       // ------------------------------------------------------------------ 예측 차이 지도 (산점도)
       function renderScatter(sc) {
+        if (!sc || st.cleared.has("scatter")) return;
         const W = 520, H = 340, P = { l: 46, r: 16, t: 12, b: 40 };
         // 점이 0 근처에 몰려 있으면 확대합니다 (최대값의 1.1배, 0.2 단위로 올림)
         const top = Math.min(1, Math.max(0.2, Math.ceil(Math.max(...sc.gap_before, ...sc.gap_after, 0) * 1.1 * 5) / 5));
@@ -450,11 +545,14 @@
 
       // ------------------------------------------------------------------ 좋아진 vs 나빠진
       async function loadVs() {
+        if (st.cleared.has("vs")) return;
+        const revision = ++revisions.comparison;
         const base = `/api/cases/${encodeURIComponent(st.exp)}?`;
         const [good, bad] = await Promise.all([
           getJSON(base + q({ criterion: "gap_change", order: "asc", trend: "improved", limit: 6 })),
           getJSON(base + q({ criterion: "gap_change", order: "desc", trend: "worsened", limit: 6 })),
         ]);
+        if (revision !== revisions.comparison || st.cleared.has("vs")) return;
         const show = (d, el, none) => ($(el).innerHTML = d.items.length
           ? d.items.map((it) => card(it, 0).replace(`<div class="cap">`, `<div class="cap"><b style="color:${it.gap_change < 0 ? "var(--ok)" : "var(--bad)"}">차이 ${it.gap_change > 0 ? "+" : ""}${f2(it.gap_change)}</b><br>`)).join("")
           : `<p class="empty">${none}</p>`);
@@ -527,10 +625,11 @@
           <span><span class="dot" style="background:#1f8a4c"></span>기준 모델</span><span>│ 세로선 = 이 이미지를 학습한 Step</span>${segLegend}</div>${s}<p class="hint">${ex}</p>`;
       }
 
-      async function neighbors(d) {
+      async function neighbors(d, revision) {
         const box = $("nn-box");
         try {
           const p = await getJSON(`/api/cases/${encodeURIComponent(st.exp)}/samples/${encodeURIComponent(d.sample_id)}/neighbors`);
+          if (revision !== revisions.detail) return;
           const row = (ns, pred, title) => {
             const nEp = ns.filter((n) => n.role === "episode").length;
             return `<div style="margin:6px 0"><b style="font-size:12px">${title}</b> <small style="color:var(--muted)">— 이웃 중 지울 데이터 ${nEp}장, 메모리 예측: ${esc(d.class_names[pred])}</small>
@@ -541,17 +640,19 @@
             `<p class="hint">빨간 테두리 = 지울 데이터, 파란 테두리 = 남길 데이터. 삭제 후 메모리에는 지울 데이터가 하나도 없어야 합니다.
             지울 이미지라면 '삭제 후' 이웃이 바뀌고 메모리 예측도 기준 모델 쪽으로 가는지 보세요.</p>`;
         } catch (e) {
-          box.innerHTML = `<p class="empty">이웃 이미지를 불러오지 못했습니다: ${esc(e.message)}</p>`;
+          if (revision === revisions.detail) box.innerHTML = `<p class="empty">이웃 이미지를 불러오지 못했습니다: ${esc(e.message)}</p>`;
         }
       }
 
       async function showDetail(sid) {
+        const revision = ++revisions.detail;
         st.selected = sid;
         document.querySelectorAll(".card").forEach((c) => c.classList.toggle("sel", c.dataset.sid === sid));
         $("sec-detail").classList.remove("hidden");
         $("detail").innerHTML = `<p class="empty">불러오는 중…</p>`;
         try {
           const d = await getDetail(sid);
+          if (revision !== revisions.detail) return;
           const m = d.methods[st.method];
           $("detail").innerHTML = `<div class="detail">
             <div><img class="big-img" src="${img(sid)}" alt="" style="border-color:${VERDICT[m.verdict].color}">
@@ -563,23 +664,26 @@
               <h3>삭제 방법마다 비교</h3>${methodTable(d)}
               <h3>학습 이력 — 학습하면서 정답 확률이 어떻게 변했나</h3>${timeline(d)}
               <h3>메모리에서 가장 비슷한 이미지 (이웃 5장)</h3><div id="nn-box"><p class="empty">불러오는 중…</p></div></div></div>`;
-          neighbors(d);
-          renderScatter(st.page.scatter);
+          neighbors(d, revision);
+          renderScatter(st.scatter);
         } catch (e) {
-          $("detail").innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
+          if (revision === revisions.detail) $("detail").innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
         }
+        view.save();
       }
 
       // ------------------------------------------------------------------ 나란히 보기 (담은 이미지)
-      function saveTray() { localStorage.setItem("cases-tray", JSON.stringify(st.tray)); }
+      function saveTray() { try { localStorage.setItem("cases-tray", JSON.stringify(st.tray)); } catch (e) {} }
       function togglePin(sid, subset) {
         if (pinned(sid)) st.tray = st.tray.filter((t) => t.sample_id !== sid);
         else st.tray.push({ sample_id: sid, subset });
         saveTray();
         document.querySelectorAll(`[data-pin="${CSS.escape(sid)}"]`).forEach((b) => b.classList.toggle("on", pinned(sid)));
         renderTray();
+        view.save();
       }
       async function renderTray() {
+        const revision = ++revisions.tray;
         $("sec-tray").classList.toggle("hidden", !st.tray.length || !st.exp);
         if (!st.tray.length || !st.exp) return;
         const one = async (t) => {
@@ -594,8 +698,10 @@
           }
         };
         const f = st.tray.filter((t) => t.subset === "forget"), k = st.tray.filter((t) => t.subset !== "forget");
-        $("tray-forget").innerHTML = f.length ? (await Promise.all(f.map(one))).join("") : `<p class="empty">아직 없습니다. 지울 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
-        $("tray-keep").innerHTML = k.length ? (await Promise.all(k.map(one))).join("") : `<p class="empty">아직 없습니다. 남길 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
+        const [forget, keep] = await Promise.all([Promise.all(f.map(one)), Promise.all(k.map(one))]);
+        if (revision !== revisions.tray) return;
+        $("tray-forget").innerHTML = forget.join("") || `<p class="empty">아직 없습니다. 지울 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
+        $("tray-keep").innerHTML = keep.join("") || `<p class="empty">아직 없습니다. 남길 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
       }
 
       // ------------------------------------------------------------------ 이벤트
@@ -607,35 +713,112 @@
         const chip = e.target.closest(".chip");
         if (chip) {
           st.verdicts.has(chip.dataset.v) ? st.verdicts.delete(chip.dataset.v) : st.verdicts.add(chip.dataset.v);
+          setCleared("list", false);
           st.offset = 0; renderChips(); return loadList();
         }
         const pick = e.target.closest("[data-sid]");
         if (pick) showDetail(pick.dataset.sid);
       });
-      $("btn-load").onclick = loadAll;
+      $("btn-load").onclick = () => loadAll();
       $("hist").onchange = $("method").onchange = () => st.exp && loadAll();
       $("criterion").onchange = () => {
         const c = st.criteria.find((x) => x.key === $("criterion").value);
         if (c) $("order").value = c.default_order;
-        st.offset = 0; loadList();
+        reopenList();
       };
-      ["order", "trend", "label", "view"].forEach((id) => ($(id).onchange = () => { st.offset = 0; loadList(); }));
+      ["order", "trend", "label", "view"].forEach((id) => ($(id).onchange = reopenList));
       $("prev").onclick = () => { st.offset = Math.max(0, st.offset - PAGE); loadList(); };
       $("next").onclick = () => { st.offset += PAGE; loadList(); };
-      $("tray-clear").onclick = () => { st.tray = []; saveTray(); renderTray(); loadList(); };
       $("exp-id").addEventListener("keydown", (e) => e.key === "Enter" && loadAll());
+      $("sum-again").onclick = () => { setCleared("sum", false); renderTabs(); renderSummary(); view.save(); };
+      $("scatter-again").onclick = () => { setCleared("scatter", false); loadList(listQuery(), ["scatter"]); };
+      $("list-again").onclick = reopenList;
+      $("vs-again").onclick = () => { setCleared("vs", false); loadVs().catch((e) => setMsg(e.message, true)); view.save(); };
 
-      (async function init() {
-        try {
-          st.criteria = await getJSON("/api/cases/criteria");
-          $("criterion").innerHTML = st.criteria.map((c) => `<option value="${c.key}">${esc(CRIT_NAME[c.key] || c.key)}</option>`).join("");
-          $("criterion").value = "memory_score";
-        } catch (e) { setMsg(e.message, true); }
-        const p = new URLSearchParams(location.search);
-        if (p.get("history")) $("hist").value = p.get("history");
-        if (p.get("method")) $("method").value = p.get("method");
-        if (p.get("exp")) { $("exp-id").value = p.get("exp"); loadAll(); }
-      })();
+      function reopenList() {
+        st.offset = 0;
+        setCleared("list", false);
+        loadList();
+      }
+
+      function clearPick() {
+        revisions.load++;
+        st.pending = null;
+        st.cleared.add("pick");
+        setMsg("");
+        updateUrl({});
+      }
+
+      function clearDetail() {
+        revisions.detail++;
+        st.selected = null;
+        $("detail").textContent = "";
+        $("sec-detail").classList.add("hidden");
+        document.querySelectorAll(".card.sel").forEach((card) => card.classList.remove("sel"));
+        renderScatter(st.scatter);
+      }
+
+      function clearTray() {
+        st.tray = [];
+        saveTray();
+        document.querySelectorAll("[data-pin].on").forEach((pin) => pin.classList.remove("on"));
+        $("tray-forget").textContent = $("tray-keep").textContent = "";
+        renderTray();
+      }
+
+      function snapshot() {
+        return {
+          exp: st.exp, hist: st.hist, method: st.method, subset: st.subset,
+          offset: st.offset, verdicts: [...st.verdicts], selected: st.selected,
+          cleared: [...st.cleared], pageQuery: st.pageQuery, scatterQuery: st.scatterQuery,
+          pendingList: st.pendingList, pending: st.pending,
+          criterion: $("criterion").value, label: $("label").value,
+          message: $("msg").textContent, error: $("msg").classList.contains("err"),
+        };
+      }
+
+      const params = new URLSearchParams(location.search);
+      const explicit = !history.state?.casesView && params.has("exp");
+      const view = PageView.mount({
+        sections: [
+          { selector: "#sec-pick", clear: clearPick },
+          { selector: "#sec-sum", clear() { setCleared("sum", true); renderTabs(); } },
+          { selector: "#sec-scatter", clear() { revisions.scatter++; st.scatterQuery = st.scatter = null; setCleared("scatter", true); } },
+          { selector: "#sec-list", clear() {
+            revisions.list++;
+            st.offset = 0;
+            st.verdicts.clear();
+            st.pageQuery = st.pendingList = null;
+            $("criterion").value = defaultCriterion();
+            setCleared("list", true);
+            renderChips();
+          } },
+          { selector: "#sec-vs", clear() { revisions.comparison++; setCleared("vs", true); } },
+          { selector: "#sec-detail", clear: clearDetail },
+          { selector: "#sec-tray", clear: clearTray },
+        ],
+        snapshot, useSaved: !explicit,
+        async restore(saved) {
+          const revision = revisions.load;
+          try {
+            st.criteria = await getJSON("/api/cases/criteria");
+            $("criterion").innerHTML = st.criteria.map((c) => `<option value="${c.key}">${esc(CRIT_NAME[c.key] || c.key)}</option>`).join("");
+            $("criterion").value = saved?.criterion || defaultCriterion();
+          } catch (e) { if (revision === revisions.load) setMsg(e.message, true); }
+          if (revision !== revisions.load) return;
+          if (saved) {
+            const expected = revisions.load + (saved.exp ? 1 : 0);
+            if (saved.exp) await loadAll(saved, saved);
+            else setMsg(saved.message, saved.error);
+            if (saved.pending && revisions.load === expected) await loadAll(saved.pending);
+          } else if (params.has("exp")) {
+            if (params.get("history")) $("hist").value = params.get("history");
+            if (params.get("method")) $("method").value = params.get("method");
+            $("exp-id").value = params.get("exp");
+            await loadAll();
+          }
+        },
+      });
     </script>
     {% include "_library.html" %}
   </body>

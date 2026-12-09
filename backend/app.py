@@ -1634,16 +1634,16 @@ class ExperimentItem(Resource):
 
 @ns_experiments.route("/<string:experiment_id>/runs/<string:run_id>")
 @ns_experiments.param("experiment_id", "실험 ID (exp_...)")
-@ns_experiments.param("run_id", "Fine-tuning 재실행 ID (unl_...)")
-class ExperimentFineTuningRunItem(Resource):
-    @ns_experiments.doc("Fine-tuning 재실행 기록 삭제")
-    @ns_experiments.response(404, "이 실험에 해당 Fine-tuning 재실행이 없습니다")
+@ns_experiments.param("run_id", "Unlearning 재실행 ID (unl_...)")
+class ExperimentRunItem(Resource):
+    @ns_experiments.doc("Unlearning 재실행 기록 삭제")
+    @ns_experiments.response(404, "이 실험에 해당 Unlearning 재실행이 없습니다")
     @ns_experiments.response(409, "평가 또는 대기·실행 중인 작업에서 사용 중입니다")
     def delete(self, experiment_id, run_id):
         lock_job_records()
-        run = ExperimentRun.query.filter_by(run_id=run_id, experiment_id=experiment_id, method="M2").one_or_none()
+        run = ExperimentRun.query.filter_by(run_id=run_id, experiment_id=experiment_id).one_or_none()
         if run is None:
-            ns_experiments.abort(404, f"{experiment_id} 실험에 {run_id} Fine-tuning 재실행이 없습니다")
+            ns_experiments.abort(404, f"{experiment_id} 실험에 {run_id} Unlearning 재실행이 없습니다")
         check_evaluation_references(experiment_id, run_id)
         result = delete_run_records(ns_experiments, run, run_id, "unlearning", [])
         return {**result, "experiment_id": experiment_id, "run_id": run_id}

@@ -298,12 +298,14 @@ def register(A):
             description="Holdout 정답 파일도 넣기. 이 분할로 최종 평가를 한 적이 있고 confirm_sensitive 가 true 일 때만 들어감",
             default=False),
         "confirm_sensitive": fields.Boolean(description="'Holdout 정답이 들어간다' 는 것을 확인함", default=False),
+        "background": fields.Boolean(description="ZIP 생성을 작업으로 등록하고 job_id 를 받습니다", default=False),
     })
     export_model = api.model("Export", {
         "schema_version": fields.String(example=V),
         "export_id": fields.String(example="exp_3f2a..."),
         "download_url": fields.String(example="/api/export/export_3f2a.../download"),
         "manifest": fields.Raw(description="export_manifest.json 내용"),
+        "job_id": fields.String(description="백그라운드 ZIP 작업 ID"),
     })
     options_model = api.model("ExportOptions", {
         "schema_version": fields.String(example=V),
@@ -315,6 +317,34 @@ def register(A):
         if not export_id.startswith("export_") or not (d / "export_manifest.json").is_file():
             ns.abort(404, f"{export_id} 내보내기가 없습니다")
         return d
+
+    def make_export(export_id, split, req, exp, ev, include_labels, confirm_labels):
+        top, files, manifest = build(split, req, exp, ev, include_labels, confirm_labels)
+        manifest["export_id"] = export_id
+        directory = export_root() / export_id
+        directory.mkdir(parents=True, exist_ok=True)
+        mbytes = _json(manifest)
+        with zipfile.ZipFile(directory / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            for path, (data, _) in files.items():
+                archive.writestr(path, data)
+            archive.writestr(f"{top}/export_manifest.json", mbytes)
+        (directory / "export_manifest.json").write_bytes(mbytes)
+        return {"schema_version": V, "export_id": export_id,
+                "download_url": f"/api/export/{export_id}/download", "manifest": manifest}
+
+    def export_work(export_id, split_id, request_id, experiment_id, evaluation_id, include_labels, confirm_labels):
+        def work(report):
+            report("export", 0.1, "ZIP 파일을 만드는 중입니다")
+            split = db.session.get(A.Split, split_id)
+            req = db.session.get(A.DeletionRequest, request_id) if request_id else None
+            exp = db.session.get(A.Experiment, experiment_id) if experiment_id else None
+            ev = next((row for row in holdout_evaluations(split_id)
+                       if row["evaluation_id"] == evaluation_id), None) if evaluation_id else None
+            if not split or (request_id and not req) or (experiment_id and not exp) or (evaluation_id and not ev):
+                raise ValueError("ZIP 생성에 필요한 분할·실험·평가 기록을 찾을 수 없습니다")
+            result = make_export(export_id, split, req, exp, ev, include_labels, confirm_labels)
+            return {"export_id": export_id, "download_url": result["download_url"]}
+        return work
 
     # ------------------------------------------------------------ API
     @ns.route("/options")
@@ -345,7 +375,8 @@ def register(A):
     class ExportCreate(Resource):
         @ns.doc("내보내기 zip 만들기")
         @ns.expect(export_input, validate=True)
-        @ns.marshal_with(export_model, code=201)
+        @ns.marshal_with(export_model, code=201, skip_none=True)
+        @ns.response(202, "백그라운드 ZIP 작업 등록")
         @ns.response(400, "입력이 맞지 않습니다")
         @ns.response(404, "그 ID 가 없습니다")
         @ns.response(409, "실험이 아직 끝나지 않았거나 파일이 맞지 않습니다")
@@ -377,25 +408,23 @@ def register(A):
                     ns.abort(404, f"{p['evaluation_id']} 최종 평가가 없습니다")
                 if ev["split_id"] != split.split_id:
                     ns.abort(400, "이 최종 평가는 고른 분할의 것이 아닙니다")
+            export_id = A.new_id("export")
+            include_labels, confirm_labels = bool(p.get("include_holdout_labels")), bool(p.get("confirm_sensitive"))
+            if p.get("background"):
+                job_id = A.new_id("job")
+                work = export_work(export_id, split.split_id, req.deletion_request_id if req else None,
+                                   exp.experiment_id if exp else None, ev["evaluation_id"] if ev else None,
+                                   include_labels, confirm_labels)
+                db.session.add(A.Job(job_id=job_id, operation="export", target_id=export_id))
+                db.session.commit()
+                A.start_job(job_id, work)
+                return {"schema_version": V, "export_id": export_id, "job_id": job_id}, 202
             try:
-                top, files, manifest = build(split, req, exp, ev, bool(p.get("include_holdout_labels")),
-                                             bool(p.get("confirm_sensitive")))
+                return make_export(export_id, split, req, exp, ev, include_labels, confirm_labels), 201
             except ValueError as e:
                 ns.abort(409, str(e))
             except FileNotFoundError as e:
                 ns.abort(409, f"필요한 파일이 없습니다: {e.filename}")
-            export_id = A.new_id("export")
-            manifest["export_id"] = export_id
-            d = export_root() / export_id
-            d.mkdir(parents=True, exist_ok=True)
-            mbytes = _json(manifest)
-            with zipfile.ZipFile(d / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
-                for path, (data, _) in files.items():
-                    z.writestr(path, data)
-                z.writestr(f"{top}/export_manifest.json", mbytes)
-            (d / "export_manifest.json").write_bytes(mbytes)
-            return {"schema_version": V, "export_id": export_id,
-                    "download_url": f"/api/export/{export_id}/download", "manifest": manifest}, 201
 
     @ns.route("/<string:export_id>")
     @ns.param("export_id", "내보내기 ID (export_...)")
@@ -405,7 +434,7 @@ def register(A):
         def get(self, export_id):
             """내보내기 manifest (파일 목록·해시·주의 사항)"""
             d = get_export_or_abort(export_id)
-            return json.loads((d / "export_manifest.json").read_text())
+            return json.loads((d / "export_manifest.json").read_text(encoding="utf-8"))
 
     @ns.route("/<string:export_id>/download")
     @ns.param("export_id", "내보내기 ID (export_...)")

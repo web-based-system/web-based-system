@@ -116,10 +116,12 @@ def register(A):
         sm = S.summarize(i)
         if i.auto_name != sm["name"]:  # 저장된 자동 이름도 새 규칙으로 맞춤 (닉네임은 건드리지 않음)
             i.auto_name = sm["name"]
+        run = S.runs.get(i.ref_id) if i.kind == "unlearning" else None
         return {
             "summary": sm,
             "item_id": i.item_id, "kind": i.kind, "ref_id": i.ref_id,
             "split_id": i.split_id, "deletion_request_id": i.deletion_request_id,
+            "experiment_id": run.experiment_id if run else None,
             "nickname": i.nickname, "display_name": i.nickname or i.auto_name,
             "detail": i.detail, "created_at": i.created_at,
         }
@@ -132,6 +134,7 @@ def register(A):
         "ref_id": fields.String(description="실제 ID (pair 는 삭제 요청 ID, 삭제 요청이 없으면 분할 ID)"),
         "split_id": fields.String(description="pair 이면 분할 ID (모델·실험에도 채워짐)"),
         "deletion_request_id": fields.String(description="pair 이면 삭제 요청 ID. 없으면 null"),
+        "experiment_id": fields.String(description="Unlearning 재실행의 원본 실험 ID. 없으면 null"),
         "nickname": fields.String(description="사용자가 정한 닉네임. 없으면 null"),
         "display_name": fields.String(description="화면에 보일 이름 (닉네임이 없으면 자동 이름)"),
         "detail": fields.String(description="실제 ID 안내"),

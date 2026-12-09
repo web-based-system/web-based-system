@@ -38,7 +38,7 @@
       </p>
     </header>
     <main>
-      <section>
+      <section id="ablation-selection">
         <h2><span class="step">1</span>실험 · 방법 고르기</h2>
         <div class="row">
           <label>실험 ID<input id="um-exp" type="text" placeholder="exp_..." /></label>
@@ -53,21 +53,42 @@
         </div>
         <p class="note">모든 변형은 Episode 가 실제로 해당한 쪽(older 또는 recent)의 설정만 바꿉니다. 설정이 M4 와 같아지는 변형은 다시 계산하지 않고 같은 결과를 씁니다.</p>
       </section>
-      <section>
+      <section id="ablation-results">
         <h2><span class="step">2</span>Ablation 결과</h2>
         <div id="panel"></div>
       </section>
     </main>
     {% include "_ablation.html" %}
+    {% include "_page_view.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const panel = Ablation.create($("panel"));
       const sync = () => panel.setContext({ exp: $("um-exp").value, mid: $("um-pick").value });
       for (const id of ["um-exp", "um-pick"]) { $(id).addEventListener("input", sync); $(id).addEventListener("change", sync); }
       const params = new URLSearchParams(location.search);
-      if (params.get("exp")) $("um-exp").value = params.get("exp");
-      if (params.get("unlearning_method_id")) $("um-pick").value = params.get("unlearning_method_id");
-      sync();
+      const deepLink = params.has("exp") || params.has("unlearning_method_id");
+      if (deepLink) {
+        $("um-exp").value = params.get("exp") || "";
+        $("um-pick").value = params.get("unlearning_method_id") || "";
+        const url = new URL(location.href);
+        url.searchParams.delete("exp");
+        url.searchParams.delete("unlearning_method_id");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      const view = PageView.mount({
+        useSaved: !deepLink,
+        sections: [
+          { selector: "#ablation-selection" },
+          { selector: "#ablation-results", clear: () => panel.resetView() },
+        ],
+        snapshot: () => panel.getViewState(),
+        restore: (state) => {
+          if (!state) return sync();
+          panel.setContext({ exp: state.exp, mid: state.mid }, { load: false });
+          return panel.restoreViewState(state);
+        },
+      });
+      $("panel").addEventListener("ablation:viewchange", view.save);
     </script>
     {% include "_library.html" %}
   </body>

@@ -1,0 +1,163 @@
+<style>
+  .page-view-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+  .page-view-heading .page-view-clear { align-self: flex-start; min-width: 0; margin-bottom: 8px; }
+</style>
+<script>
+  const PageView = (() => {
+    const controls = "input:not([type=file],[type=hidden],[type=button],[type=submit],[type=reset],[type=password]), select:not(.lib-pick), textarea, details";
+    const scrollers = "main .table-wrap, main .scroll, main .chart";
+
+    function items(root) {
+      const counts = new Map();
+      return [...root.querySelectorAll(controls)].map((node) => {
+        const name = node.id || (node.type === "radio" || node.type === "checkbox"
+          ? `${node.name || node.type}:${node.value}` : node.name || node.tagName);
+        const count = counts.get(name) || 0;
+        counts.set(name, count + 1);
+        return [`${name}#${count}`, node];
+      });
+    }
+
+    function value(node) {
+      if (node.tagName === "DETAILS") return node.open;
+      if (node.type === "radio" || node.type === "checkbox") return node.checked;
+      if (node.multiple) return [...node.selectedOptions].map((option) => option.value);
+      return node.value;
+    }
+
+    function defaultValue(node) {
+      if (node.tagName === "DETAILS") return false;
+      if (node.type === "radio" || node.type === "checkbox") return node.defaultChecked;
+      if (node.tagName === "SELECT") {
+        const selected = [...node.options].filter((option) => option.defaultSelected);
+        if (node.multiple) return selected.map((option) => option.value);
+        return (selected[0] || node.options[0])?.value || "";
+      }
+      return node.defaultValue;
+    }
+
+    function setValue(node, saved) {
+      if (node.tagName === "DETAILS") node.open = Boolean(saved);
+      else if (node.type === "radio" || node.type === "checkbox") node.checked = Boolean(saved);
+      else if (node.tagName === "SELECT") {
+        if (node.multiple && Array.isArray(saved)) {
+          for (const option of node.options) option.selected = saved.includes(option.value);
+        } else if ([...node.options].some((option) => option.value === saved)) {
+          node.value = saved;
+        }
+      } else if (typeof saved === "string") node.value = saved;
+    }
+
+    function mount({ sections, snapshot = () => null, restore = () => {}, useSaved = true }) {
+      const key = `project6-page-view-v1:${location.pathname.replace(/\/$/, "") || "/"}`;
+      const read = () => {
+        try { return localStorage.getItem(key); } catch { return null; }
+      };
+      let saved = {};
+      if (useSaved) {
+        try { saved = JSON.parse(read()) || {}; } catch {}
+      }
+      let hydrating = true;
+      let leaving = false;
+      let replaced = false;
+      let baseline = null;
+      const touched = new WeakSet();
+      const entries = sections.map(({ selector, beforeClear, clear }) => {
+        const root = document.querySelector(selector);
+        if (!root) throw new Error(`Missing page section ${selector}`);
+        const defaults = new Map(items(root).map(([id, node]) => [id,
+          node.tagName === "DETAILS" ? node.open : defaultValue(node),
+        ]));
+        return { selector, root, beforeClear, clear, defaults };
+      });
+
+      function restoreControls(matches = () => true) {
+        for (const { selector, root } of entries) {
+          const values = saved.controls?.[selector] || {};
+          for (const [id, node] of items(root)) if (matches(node) && Object.hasOwn(values, id)) setValue(node, values[id]);
+        }
+      }
+
+      function save() {
+        if (leaving || replaced) return;
+        const values = Object.fromEntries(entries.map(({ selector, root }) => {
+          const fields = hydrating ? { ...saved.controls?.[selector] } : {};
+          for (const [id, node] of items(root)) {
+            if (!Object.hasOwn(fields, id) || touched.has(node)) fields[id] = value(node);
+          }
+          return [selector, fields];
+        }));
+        const viewport = hydrating && saved.viewport ? saved.viewport : {
+          left: window.scrollX, top: window.scrollY,
+          panes: [...document.querySelectorAll(scrollers)].map((pane) => [pane.scrollLeft, pane.scrollTop]),
+        };
+        try {
+          const extra = hydrating && Object.hasOwn(saved, "extra") ? saved.extra : snapshot();
+          localStorage.setItem(key, JSON.stringify({ controls: values, viewport, extra }));
+        } catch {}
+      }
+
+      for (const { selector, root, beforeClear, clear, defaults } of entries) {
+        const heading = root.querySelector("h2, h3");
+        if (heading) {
+          const title = document.createElement("div");
+          title.className = "page-view-heading";
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ghost page-view-clear";
+          button.dataset.pageClear = selector;
+          button.textContent = "항목 전부 비우기";
+          button.setAttribute("aria-label", `${heading.textContent.trim()} 항목 전부 비우기`);
+          heading.before(title);
+          title.append(heading, button);
+          button.addEventListener("click", () => {
+            beforeClear?.(root);
+            for (const [id, node] of items(root)) setValue(node, defaults.has(id) ? defaults.get(id) : defaultValue(node));
+            for (const pane of root.querySelectorAll(".table-wrap, .scroll, .chart")) pane.scrollTo(0, 0);
+            clear?.(root);
+            hydrating = false;
+            save();
+          });
+        }
+        for (const type of ["input", "change", "toggle"]) root.addEventListener(type, (event) => {
+          touched.add(event.target);
+          if (!hydrating) save();
+        }, type === "toggle");
+      }
+
+      restoreControls();
+      Promise.resolve()
+        .then(() => restore(Object.hasOwn(saved, "extra") ? saved.extra : null))
+        .catch((err) => console.error("Page state restore failed", err))
+        .finally(() => {
+          if (!leaving && hydrating) {
+            const viewport = saved.viewport;
+            restoreControls((node) => node.tagName === "DETAILS");
+            hydrating = false;
+            if (viewport) requestAnimationFrame(() => {
+              window.scrollTo(viewport.left, viewport.top);
+              document.querySelectorAll(scrollers).forEach((pane, index) => {
+                const offsets = viewport.panes?.[index];
+                if (offsets) pane.scrollTo(...offsets);
+              });
+            });
+          }
+        });
+      window.addEventListener("pagehide", () => {
+        save();
+        leaving = true;
+        baseline = read();
+      });
+      window.addEventListener("pageshow", (event) => {
+        leaving = false;
+        if (event.persisted && read() !== baseline) {
+          replaced = true;
+          location.reload();
+        }
+      });
+      return { save, restoreControls };
+    }
+
+    return { mount };
+  })();
+</script>

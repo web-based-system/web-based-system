@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>저장소 (닉네임 관리)</title>
+    <title>저장소</title>
     <style>
       body { margin: 0; background: #f6f7f9; color: #1d2330; font: 14px system-ui, "Malgun Gothic", sans-serif; }
       header, main { max-width: 1100px; margin: 0 auto; padding: 16px; }
@@ -18,7 +18,17 @@
       td.id { font-family: ui-monospace, monospace; font-size: 12px; color: #677085; word-break: break-all; }
       input.nick { width: 300px; padding: 4px 6px; }
       button { background: #2f6fde; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      button.danger { margin: 2px 0 2px 4px; }
+      button:disabled { opacity: .55; cursor: not-allowed; }
       .ok { color: #1f8a4c; font-size: 12px; margin-left: 6px; }
+      .delete-error { color: #a42424; font-size: 12px; overflow-wrap: anywhere; }
+      .delete-error:not(:empty) { margin-top: 4px; }
+      #notice { position: fixed; z-index: 20; inset: auto 16px 16px; max-width: 760px; margin: auto;
+        padding: 10px 14px; border: 1px solid #b6d8c3; border-radius: 8px; background: #edf7f1;
+        color: #17472c; box-shadow: 0 2px 8px #1d233026; overflow-wrap: anywhere; pointer-events: none; }
+      #notice:empty { display: none; }
+      #notice.warning { border-color: #e5c982; background: #fff7d6; color: #644810; }
+      body:has(#notice:not(:empty)) main { padding-bottom: 110px; }
       .empty { color: #677085; }
       a.go { display: inline-block; background: #1f8a4c; color: #fff; border-radius: 6px; padding: 4px 10px; margin-left: 4px; text-decoration: none; }
       a.go:hover { background: #18703d; }
@@ -45,6 +55,7 @@
       </p>
     </header>
     <main id="main"></main>
+    <div id="notice" role="status"></div>
     <script>
       const SECTIONS = [
         ["pair", "분할 + 삭제 요청 (한 쌍)"],
@@ -54,6 +65,10 @@
         ["method", "Unlearning 방법 (M4)"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      let items = new Map();
+      let deleting = false;
+      let listStale = false;
+      const saving = new Set();
       // "실험하기": 삭제 실험 화면을 이 항목으로 채운 채 엽니다.
       //   분할+삭제 → 분할 ID, 삭제 요청 ID / 모델 → + 시작 모델 / 실험 → 그 실험 열기 / 재실행 → 원래 실험 열기
       // "내보내기": 분할·정답·예측·설정 zip 화면을 이 항목으로 채운 채 엽니다
@@ -71,7 +86,7 @@
         const q = new URLSearchParams({ from: "library", name: i.display_name || "" });
         if (i.kind === "experiment") q.set("id", i.ref_id);
         else if (i.kind === "unlearning") {
-          const exp = (i.detail || "").split("← ")[1];
+          const exp = i.experiment_id || (i.detail || "").split("← ")[1];
           if (!exp) return "";
           q.set("id", exp.trim());
         } else {
@@ -84,6 +99,36 @@
         const tip = i.kind === "experiment" || i.kind === "unlearning"
           ? "이 실험을 삭제 실험 화면에서 엽니다" : "이 항목으로 실험 칸을 채운 채 엽니다";
         return `<a class="go" href="/experiments?${q}" title="${tip}">실험하기</a>` + exportLink(i);
+      }
+      function deletionTargets(i) {
+        const ref = encodeURIComponent(i.ref_id);
+        if (i.kind === "model") return [{
+          key: "model", label: "삭제", name: "모델", id: i.ref_id, url: `/api/models/${ref}`,
+          scope: "모델의 체크포인트와 결과 파일, 연결된 M1 실행 기록과 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
+        }];
+        if (i.kind === "experiment") return [{
+          key: "experiment", label: "삭제", name: "실험", id: i.ref_id, url: `/api/experiments/${ref}`,
+          scope: "실험의 결과 파일과 연결된 M1~M4 재실행 기록 및 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
+        }];
+        if (i.kind === "unlearning" && i.experiment_id) return [{
+          key: "unlearning", label: "삭제", name: "재실행", id: i.ref_id,
+          url: `/api/experiments/${encodeURIComponent(i.experiment_id)}/runs/${ref}`,
+          scope: `이 재실행의 결과 파일도 함께 삭제합니다. 원래 실험 ${i.experiment_id}의 기록과 파일은 유지됩니다. 삭제한 파일은 복구할 수 없습니다.`,
+        }];
+        if (i.kind !== "pair") return [];
+        const scope = "공유 CSV와 이미지 파일은 보관합니다.";
+        const split = {
+          key: "split", label: "분할 삭제", name: "분할", id: i.split_id,
+          url: `/api/splits/${encodeURIComponent(i.split_id)}`, scope,
+        };
+        if (!i.deletion_request_id) return [split];
+        return [{
+          key: "request", label: "요청 삭제", name: "삭제 요청", id: i.deletion_request_id,
+          url: `/api/deletion-requests/${encodeURIComponent(i.deletion_request_id)}`, scope,
+        }, split];
+      }
+      function deletionButtons(i) {
+        return deletionTargets(i).map((t) => `<button type="button" class="danger" data-delete="${t.key}" aria-label="${esc(`${t.name} ${t.id} 삭제`)}">${t.label}</button>`).join("");
       }
       // 행 옆 작은 칩: summary.tags 중 처음 하나는 강조(모델 태그·데이터셋 등), '—' 가 들어간 칩은 숨김
       const chips = (i) => ((i.summary && i.summary.tags) || []).filter((t) => t && !String(t).includes("—"))
@@ -112,49 +157,126 @@
         setTimeout(() => row.classList.remove("flash"), 1800);
       }
       async function load() {
-        const { items } = await (await fetch("/api/library/")).json();
+        const response = await fetch("/api/library/", { cache: "no-store" });
+        if (!response.ok) throw new Error("저장소 목록을 불러오지 못했습니다.");
+        const { items: rows } = await response.json();
+        const expanded = [...document.querySelectorAll("tr.detail:not([hidden])")].map((row) => row.id.slice(2));
+        const drafts = new Map([...document.querySelectorAll("input.nick[data-id]")]
+          .filter((input) => input.value !== input.defaultValue)
+          .map((input) => [input.dataset.id, input.value]));
+        items = new Map(rows.map((i) => [i.item_id, i]));
         document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
-          const rows = items.filter((i) => i.kind === kind);
-          const body = rows.length
-            ? rows.map((i) => `<tr id="r-${esc(i.item_id)}">
+          const sectionRows = rows.filter((i) => i.kind === kind);
+          const body = sectionRows.length
+            ? sectionRows.map((i) => `<tr id="r-${esc(i.item_id)}">
                 <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
-                  <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}<button class="more" data-more="${esc(i.item_id)}">자세히 ▾</button>
+                  <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}${deletionButtons(i)}<button class="more" data-more="${esc(i.item_id)}">자세히 ▾</button>
                   <span class="ok" id="ok-${esc(i.item_id)}"></span>
+                  <div class="delete-error" id="delete-error-${esc(i.item_id)}" role="status"></div>
                   <div class="chips">${chips(i)}</div></td>
                 <td class="id">${i.kind === "pair"
                   ? `분할 ${esc(i.split_id)}<br>삭제 ${esc(i.deletion_request_id || "(없음)")}`
                   : esc(i.ref_id)}</td></tr>${detailRow(i)}`).join("")
             : `<tr><td class="empty" colspan="2">아직 없습니다</td></tr>`;
-          return `<section><h2>${title} (${rows.length})</h2><table>
+          return `<section><h2>${title} (${sectionRows.length})</h2><table>
             <tr><th>이름 (비워 두면 요약으로 자동 이름이 붙음) · 요약</th><th>ID</th></tr>${body}</table></section>`;
         }).join("");
+        expanded.forEach(toggle);
+        for (const input of document.querySelectorAll("input.nick[data-id]")) {
+          if (drafts.has(input.dataset.id)) input.value = drafts.get(input.dataset.id);
+        }
+      }
+      function notice(text, warning = false) {
+        const status = document.getElementById("notice");
+        status.classList.toggle("warning", warning);
+        status.textContent = text;
+      }
+      function updateButtons() {
+        for (const button of document.querySelectorAll("button[data-delete]")) {
+          button.disabled = listStale || deleting || saving.size > 0;
+        }
+        for (const button of document.querySelectorAll("button[data-save]")) {
+          button.disabled = listStale || deleting || saving.has(button.dataset.save);
+        }
+      }
+      async function deleteItem(id, key) {
+        if (listStale || deleting || saving.size > 0) return;
+        const item = items.get(id);
+        const target = item && deletionTargets(item).find((t) => t.key === key);
+        if (!target) return;
+        const name = `${target.name} ${target.id}`;
+        if (!window.confirm(`${name}의 DB 기록을 삭제할까요?\n\n${target.scope}`)) return;
+        const error = document.getElementById("delete-error-" + id);
+        error.textContent = "";
+        notice("");
+        deleting = true;
+        updateButtons();
+        try {
+          const response = await fetch(target.url, { method: "DELETE" });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.message || `서버 오류 (${response.status})`);
+          let result = data.cleanup_pending
+            ? `${name} · ${data.cleanup_message || "DB 기록을 삭제했습니다. 일부 파일 정리가 대기 중입니다. 파일을 닫은 뒤 서버를 다시 시작해 주세요."}`
+            : `${name}의 DB 기록을 삭제했습니다.`;
+          if (data.deleted_runs > 0) result += ` 연결된 실행 ${data.deleted_runs}개도 함께 삭제했습니다.`;
+          if (!data.cleanup_pending && Number.isInteger(data.deleted_files)) {
+            result += ` 결과 파일 ${data.deleted_files}개를 삭제했습니다.`;
+          }
+          notice(result, Boolean(data.cleanup_pending));
+          try {
+            await load();
+          } catch {
+            listStale = true;
+            notice(`${result} 최신 목록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.`, true);
+          }
+        } catch (err) {
+          error.textContent = `${name} 삭제 요청 실패. ${err.message}`;
+        } finally {
+          deleting = false;
+          updateButtons();
+        }
       }
       async function save(id) {
+        if (listStale || deleting || saving.has(id)) return;
         const input = document.querySelector(`input.nick[data-id="${CSS.escape(id)}"]`);
-        const r = await fetch("/api/library/" + encodeURIComponent(id), {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nickname: input.value }),
-        });
         const ok = document.getElementById("ok-" + id);
-        ok.textContent = r.ok ? "저장됨" : "실패: " + ((await r.json()).message || r.status);
-        ok.style.color = r.ok ? "" : "#c62f2f";
-        // 새 이름을 "실험하기" 링크에도 반영
-        const go = input.closest("tr").querySelector("a.go[href]");
-        if (r.ok && go) {
-          const u = new URL(go.href);
-          u.searchParams.set("name", input.value.trim() || input.placeholder);
-          go.href = u.pathname + u.search;
+        const nickname = input.value;
+        saving.add(id);
+        updateButtons();
+        try {
+          const response = await fetch("/api/library/" + encodeURIComponent(id), {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nickname }),
+          });
+          if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || response.status);
+          ok.textContent = "저장됨";
+          ok.style.color = "";
+          input.defaultValue = nickname;
+          // 새 이름을 "실험하기" 링크에도 반영
+          const go = input.closest("tr").querySelector("a.go[href]");
+          if (go) {
+            const u = new URL(go.href);
+            u.searchParams.set("name", nickname.trim() || input.placeholder);
+            go.href = u.pathname + u.search;
+          }
+        } catch (err) {
+          ok.textContent = `저장 실패. ${err.message}`;
+          ok.style.color = "#c62f2f";
+        } finally {
+          saving.delete(id);
+          updateButtons();
         }
       }
       document.addEventListener("click", (e) => {
         const t = e.target;
         if (t.dataset.save) save(t.dataset.save);
+        else if (t.dataset.delete) deleteItem(t.closest("tr").id.slice(2), t.dataset.delete);
         else if (t.dataset.more) toggle(t.dataset.more);
         else if (t.dataset.goto) gotoItem(t.dataset.goto);
         else if (t.closest("tr[id^='r-']") && !t.closest("input,button,a")) toggle(t.closest("tr").id.slice(2));  // 행을 눌러도 펼침
       });
       document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
-      load();
+      load().catch(() => notice("저장소 목록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.", true));
     </script>
   </body>
 </html>

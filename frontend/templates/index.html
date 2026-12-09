@@ -251,7 +251,7 @@
 
     <main>
       <!-- 1. 데이터셋 선택 -->
-      <section>
+      <section id="prep-dataset">
         <h2><span class="step">1</span>데이터 고르기</h2>
         <div class="row">
           <label
@@ -264,7 +264,7 @@
       </section>
 
       <!-- 2. 분할 -->
-      <section>
+      <section id="prep-split">
         <h2>
           <span class="step">2</span>데이터 나누기 (학습 / 검증 / 평가 / 보관)
         </h2>
@@ -294,7 +294,7 @@
       </section>
 
       <!-- 3. 삭제 요청 -->
-      <section>
+      <section id="prep-deletion">
         <h2><span class="step">3</span>지울 데이터 정하기 (삭제 요청)</h2>
         <div class="row">
           <label
@@ -356,14 +356,19 @@
       </section>
     </main>
 
+    {% include "_page_view.html" %}
     <script>
       // ------------------------------------------------------------------ 공통
       let datasets = []; // GET /api/datasets/ 결과
       let currentSplit = null;
       let currentDeletionId = null;
+      let deletionDatasetId = null;
       let episodeSamples = [];
       const GRID_PAGE = 5; // 지울 이미지는 5장씩 보여 줍니다
       let gridPage = 0;
+      let pageView;
+      let datasetRevision = 0;
+      const revisions = { split: 0, del: 0 };
 
       const $ = (id) => document.getElementById(id);
 
@@ -391,18 +396,23 @@
 
       // 버튼을 누르는 동안 비활성화하고, 에러는 그 구역의 메시지 칸에 보여 줍니다.
       async function run(button, msgId, work) {
+        const section = msgId === "msg-split" ? "split" : "del";
+        const revision = ++revisions[section];
+        const current = () => revision === revisions[section];
+        const datasetAtStart = datasetRevision;
         button.disabled = true;
         try {
-          await work();
+          await work(current, datasetAtStart);
         } catch (e) {
-          setMsg(msgId, e.message, true);
+          if (current()) setMsg(msgId, e.message, true);
         } finally {
           button.disabled = false;
+          pageView?.save();
         }
       }
 
-      function className(c) {
-        const d = datasets.find((x) => x.dataset_id === $("dataset").value);
+      function className(c, datasetId = $("dataset").value) {
+        const d = datasets.find((x) => x.dataset_id === datasetId);
         return d ? d.class_names[c] : String(c);
       }
 
@@ -416,34 +426,44 @@
       async function loadDatasets() {
         const { data } = await api("GET", "/api/datasets/");
         datasets = data;
-        $("dataset").innerHTML = data
+        $("dataset").innerHTML = '<option value="">데이터셋 고르기</option>' + data
           .map((d) => `<option value="${d.dataset_id}">${d.name}</option>`)
           .join("");
+        $("dataset").value = data[0]?.dataset_id || "";
         showDatasetInfo();
       }
 
       function showDatasetInfo() {
         const d = datasets.find((x) => x.dataset_id === $("dataset").value);
         $("dataset-info").textContent =
-          `${d.purpose} · ${d.image_shape.join("×")} · 클래스 ${d.num_classes}개`;
-        $("target-class").innerHTML = d.class_names
+          d ? `${d.purpose} · ${d.image_shape.join("×")} · 클래스 ${d.num_classes}개` : "";
+        const oldTarget = $("target-class").value;
+        $("target-class").innerHTML = (d?.class_names || datasets[0]?.class_names || [])
           .map(
             (c, i) =>
               `<option value="${i}" ${i === 3 ? "selected" : ""}>${i} · ${c}</option>`,
           )
           .join("");
+        if (Array.from($("target-class").options).some((o) => o.value === oldTarget)) $("target-class").value = oldTarget;
+        refreshGridOptions();
+      }
+
+      function refreshGridOptions() {
+        const d = datasets.find((x) => x.dataset_id === (deletionDatasetId || $("dataset").value));
+        const oldFilter = $("grid-filter").value;
         $("grid-filter").innerHTML =
           `<option value="">전체</option>` +
-          d.class_names
+          (d?.class_names || [])
             .map((c, i) => `<option value="${i}">${i} · ${c}</option>`)
             .join("");
+        if (Array.from($("grid-filter").options).some((o) => o.value === oldFilter)) $("grid-filter").value = oldFilter;
       }
 
       // ------------------------------------------------------------------ 2. 분할
-      function showSplit(split, status) {
+      function showSplit(split, status, { restore = false, updateDataset = !restore } = {}) {
         currentSplit = split;
-        $("split-id").value = split.split_id;
-        if ($("dataset").value !== split.dataset_id) {
+        if (!restore) $("split-id").value = split.split_id;
+        if (updateDataset && $("dataset").value !== split.dataset_id) {
           $("dataset").value = split.dataset_id;
           showDatasetInfo();
         }
@@ -475,48 +495,52 @@
         );
       }
 
-      async function createSplit() {
+      async function createSplit(current, datasetAtStart) {
+        if (!$("dataset").value) throw new Error("먼저 데이터셋을 골라 주세요.");
         setMsg("msg-split", "분할을 만드는 중…");
         $("split-seed").dataset.posted = "1";
+        const nick = $("split-nick").value.trim();
         const { status, data } = await api("POST", "/api/splits/generate", {
           dataset_id: $("dataset").value,
           dataset_version: "v1",
           seed: Number($("split-seed").value),
         });
-        showSplit(data, status);
+        if (current()) showSplit(data, status, { updateDataset: datasetRevision === datasetAtStart });
         // 닉네임을 적었으면 저장소에 붙입니다. 이 분할의 삭제 요청에도 같은 닉네임이 자동으로 붙습니다.
-        const nick = $("split-nick").value.trim();
         if (nick && data.split_id) {
           await api("PUT", `/api/library/split-nickname/${data.split_id}`, { nickname: nick });
-          setMsg("msg-split", `분할 ${data.split_id} · 닉네임 "${nick}" 저장됨 (삭제 요청에도 자동으로 붙습니다)`);
+          if (current()) setMsg("msg-split", `분할 ${data.split_id} · 닉네임 "${nick}" 저장됨 (삭제 요청에도 자동으로 붙습니다)`);
         }
       }
 
-      async function getSplit() {
+      async function getSplit(current, datasetAtStart) {
         delete $("split-seed").dataset.posted;
+        const id = $("split-id").value.trim();
+        if (!id) throw new Error("불러올 분할 ID를 먼저 골라 주세요.");
         const { status, data } = await api(
           "GET",
-          `/api/splits/${$("split-id").value}`,
+          `/api/splits/${encodeURIComponent(id)}`,
         );
-        showSplit(data, status);
+        if (current()) showSplit(data, status, { updateDataset: datasetRevision === datasetAtStart });
       }
 
-      async function deleteSplit() {
+      async function deleteSplit(current) {
         const id = $("split-id").value.trim();
         if (!id) throw new Error("삭제할 분할 ID를 먼저 골라 주세요.");
         if (!window.confirm(`분할 ${id}의 DB 등록을 삭제할까요? 공유 CSV와 이미지 파일은 보관합니다.`)) return;
         await api("DELETE", `/api/splits/${encodeURIComponent(id)}`);
+        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
+        if (!current()) return;
         if ($("split-id").value.trim() === id) $("split-id").value = "";
         if (currentSplit?.split_id === id) {
           currentSplit = null;
           $("split").classList.add("hidden");
         }
-        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
         setMsg("msg-split", `분할 ${id}의 등록을 삭제했습니다.`);
       }
 
       // ------------------------------------------------------------------ 3. 삭제 요청
-      async function createDeletion() {
+      async function createDeletion(current, datasetAtStart) {
         if (!currentSplit)
           throw new Error("먼저 2번에서 데이터를 나누거나 지난 분할을 열어 주세요.");
         setMsg("msg-del", "삭제 요청을 만드는 중…");
@@ -532,19 +556,24 @@
           "/api/deletion-requests/",
           body,
         );
+        if (!current()) return;
         await getDeletion(
           data.deletion_request_id,
           status === 201
             ? "새로 만들었습니다."
             : "같은 설정의 삭제 요청이 이미 있어 그것을 불러왔습니다.",
+          current, datasetAtStart,
         );
       }
 
-      async function getDeletion(id, note = "불러왔습니다.") {
-        const { data } = await api("GET", `/api/deletion-requests/${id}`);
+      async function getDeletion(id, note = "불러왔습니다.", current = () => true, datasetAtStart = datasetRevision, restored) {
+        if (!id.trim()) throw new Error("불러올 삭제 요청 ID를 먼저 골라 주세요.");
+        const { data } = await api("GET", `/api/deletion-requests/${encodeURIComponent(id.trim())}`);
+        if (!current()) return;
         currentDeletionId = data.deletion_request_id;
-        $("del-id").value = data.deletion_request_id;
-        if ($("dataset").value !== data.dataset_id) {
+        deletionDatasetId = data.dataset_id;
+        if (!restored) $("del-id").value = data.deletion_request_id;
+        if (!restored && datasetRevision === datasetAtStart && $("dataset").value !== data.dataset_id) {
           $("dataset").value = data.dataset_id;
           showDatasetInfo();
         }
@@ -567,8 +596,9 @@
 
         // Image Grid: 삭제 대상 이미지
         episodeSamples = data.episode_samples;
-        $("grid-filter").value = "";
-        gridPage = 0;
+        refreshGridOptions();
+        $("grid-filter").value = restored?.gridFilter ?? "";
+        gridPage = restored?.gridPage ?? 0;
         drawGrid();
         $("deletion").classList.remove("hidden");
         setMsg(
@@ -578,18 +608,19 @@
         );
       }
 
-      async function deleteDeletionRequest() {
+      async function deleteDeletionRequest(current) {
         const id = $("del-id").value.trim();
         if (!id) throw new Error("삭제할 요청 ID를 먼저 골라 주세요.");
         if (!window.confirm(`삭제 요청 ${id}의 DB 등록을 삭제할까요? 공유 CSV와 이미지 파일은 보관합니다.`)) return;
         await api("DELETE", `/api/deletion-requests/${encodeURIComponent(id)}`);
+        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
+        if (!current()) return;
         if ($("del-id").value.trim() === id) $("del-id").value = "";
         if (currentDeletionId === id) {
           currentDeletionId = null;
           episodeSamples = [];
           $("deletion").classList.add("hidden");
         }
-        document.dispatchEvent(new CustomEvent("library:refresh", { detail: "pair" }));
         setMsg("msg-del", `삭제 요청 ${id}의 등록을 삭제했습니다.`);
       }
 
@@ -605,7 +636,7 @@
         if (!classes.length) return "";
         return card(
           "지울 클래스",
-          classes.map((c) => `${c} · ${className(c)}`).join(", "),
+          classes.map((c) => `${c} · ${className(c, data.dataset_id)}`).join(", "),
           "bad",
         );
       }
@@ -631,13 +662,16 @@
           .map(
             (im) =>
               `<figure><img loading="lazy" src="/api/samples/${im.sample_id}/image" alt="${im.sample_id}">` +
-              `<figcaption><b>${im.label} · ${className(im.label)}</b><br>${im.sample_id}</figcaption></figure>`,
+              `<figcaption><b>${im.label} · ${className(im.label, deletionDatasetId)}</b><br>${im.sample_id}</figcaption></figure>`,
           )
           .join("");
       }
 
       // ------------------------------------------------------------------ 버튼 연결
-      $("dataset").addEventListener("change", showDatasetInfo);
+      $("dataset").addEventListener("change", () => {
+        datasetRevision++;
+        showDatasetInfo();
+      });
       $("btn-split").addEventListener("click", (e) =>
         run(e.target, "msg-split", createSplit),
       );
@@ -651,17 +685,18 @@
         run(e.target, "msg-del", createDeletion),
       );
       $("btn-del-get").addEventListener("click", (e) =>
-        run(e.target, "msg-del", () => getDeletion($("del-id").value)),
+        run(e.target, "msg-del", (current, revision) => getDeletion($("del-id").value, undefined, current, revision)),
       );
       $("btn-del-delete").addEventListener("click", (e) =>
         run(e.currentTarget, "msg-del", deleteDeletionRequest),
       );
-      $("scenario").addEventListener("change", () =>
+      function syncScenario() {
         $("target-wrap").classList.toggle(
           "hidden",
           $("scenario").value !== "S2",
-        ),
-      );
+        );
+      }
+      $("scenario").addEventListener("change", syncScenario);
       $("grid-filter").addEventListener("change", () => {
         gridPage = 0;
         drawGrid();
@@ -669,13 +704,75 @@
       $("btn-prev").addEventListener("click", () => {
         gridPage -= 1;
         drawGrid();
+        pageView?.save();
       });
       $("btn-next").addEventListener("click", () => {
         gridPage += 1;
         drawGrid();
+        pageView?.save();
       });
 
-      loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+      function clearSplit() {
+        revisions.split++;
+        currentSplit = null;
+        delete $("split-seed").dataset.posted;
+        $("split").classList.add("hidden");
+        $("split-cards").replaceChildren();
+        setMsg("msg-split", "");
+      }
+
+      function clearDeletion() {
+        revisions.del++;
+        currentDeletionId = deletionDatasetId = null;
+        episodeSamples = [];
+        gridPage = 0;
+        $("deletion").classList.add("hidden");
+        $("del-cards").replaceChildren();
+        $("grid").replaceChildren();
+        refreshGridOptions();
+        syncScenario();
+        setMsg("msg-del", "");
+      }
+
+      function snapshot() {
+        const notices = Object.fromEntries(["msg-split", "msg-del"].map((id) => [id, {
+          text: $(id).textContent, error: $(id).classList.contains("error"),
+        }]));
+        return { splitId: currentSplit?.split_id, deletionId: currentDeletionId, gridPage, gridFilter: $("grid-filter").value, notices };
+      }
+
+      async function restore(data) {
+        showDatasetInfo();
+        syncScenario();
+        if (!data) return;
+        const splitRevision = revisions.split, delRevision = revisions.del;
+        const replayNotice = (id) => {
+          const notice = data.notices?.[id];
+          if (notice && !notice.text.endsWith("중…")) setMsg(id, notice.text, notice.error);
+        };
+        if (!data.splitId) replayNotice("msg-split");
+        if (!data.deletionId) replayNotice("msg-del");
+        await Promise.all([
+          data.splitId && api("GET", `/api/splits/${encodeURIComponent(data.splitId)}`).then(({ data: split }) => {
+            if (splitRevision !== revisions.split) return;
+            showSplit(split, 200, { restore: true });
+            replayNotice("msg-split");
+          }).catch((err) => { if (splitRevision === revisions.split) setMsg("msg-split", err.message, true); }),
+          data.deletionId && getDeletion(data.deletionId, undefined, () => delRevision === revisions.del, datasetRevision, data)
+            .then(() => { if (delRevision === revisions.del) replayNotice("msg-del"); })
+            .catch((err) => { if (delRevision === revisions.del) setMsg("msg-del", err.message, true); }),
+        ]);
+      }
+
+      loadDatasets().catch((e) => setMsg("msg-summary", e.message, true)).then(() => {
+        pageView = PageView.mount({
+          sections: [
+            { selector: "#prep-dataset", clear() { datasetRevision++; $("dataset").value = ""; showDatasetInfo(); setMsg("msg-summary", ""); } },
+            { selector: "#prep-split", clear: clearSplit },
+            { selector: "#prep-deletion", clear: clearDeletion },
+          ], snapshot, restore,
+        });
+      });
     </script>
       {% include "_library.html" %}
   </body>

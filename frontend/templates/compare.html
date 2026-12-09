@@ -435,7 +435,6 @@
               <option value="cnn">CNN 만</option>
             </select>
           </label>
-          <button class="ghost" id="btn-clear">실험 목록 비우기</button>
         </div>
         <div id="mock-warn" class="warn hidden"></div>
       </section>
@@ -443,6 +442,8 @@
       <!-- 2. 결과 비교 (삭제 실험 화면의 '삭제 방법별 결과 비교' 와 같은 구성) -->
       <section id="sec-result" class="hidden">
         <h2><span class="step">2</span>고른 지표 비교</h2>
+        <button class="ghost hidden" id="btn-show-result" type="button">비교 결과 다시 보기</button>
+        <div id="result-content">
 
         <div class="three">
           <div>
@@ -527,9 +528,11 @@
           <button id="btn-csv">비교표 내려받기 (CSV)</button>
           <span id="srv-export" style="align-self:center;font-size:13px;margin-left:10px"></span>
         </div>
+        </div>
       </section>
     </main>
 
+    {% include "_page_view.html" %}
     <script>
       // ------------------------------------------------------------------ 공통
       const $ = (id) => document.getElementById(id);
@@ -562,7 +565,7 @@
       const PALETTE = ["#2f6fde", "#d9480f", "#1f8a4c", "#9c36b5", "#c2255c", "#0b7285", "#a67c00", "#5c6370", "#e8590c", "#3b5bdb", "#2b8a3e", "#862e9c"];
 
       // 예측 기준: 결합 예측(기본) 또는 CNN 만. 백엔드는 CNN 값을 cnn 아래에 따로 줍니다.
-      const cnnOnly = () => document.querySelector(".basis").value === "cnn";
+      const cnnOnly = () => comparisonFilters().basis === "cnn";
       const pv = (p, key) => (cnnOnly() && key !== "loss" ? (p.cnn || {})[key] : p[key]);
       const accOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : r.accuracy[sub]);
       const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : r.gap[sub]);
@@ -572,6 +575,7 @@
       // exps[id] = {id, name, letter, info (GET /api/experiments/id), metrics, history}
       const exps = {};
       const expOrder = [];
+      const loadingExps = new Map();
       // items = [{exp, history, method, run_id, color}]
       let items = []; // 담은 실험 × 고른 학습 시점 × 고른 방법 (rebuildItems 가 만듭니다)
       let selH = new Set(["early"]); // 고른 학습 시점
@@ -579,6 +583,10 @@
       let skipped = []; // 고른 조합 중 결과가 없는 것
       const colorMap = new Map();
       let expNames = {}; // 실험 ID → 저장소 별명
+      let frozenResult = null;
+      let resultCleared = false;
+      let pendingId = "";
+      let pickRevision = 0;
 
       const itemKey = (it) => `${it.exp}|${it.history}|${it.method}|${it.run_id || ""}`;
       const expLetter = (id) => String.fromCharCode(65 + (expOrder.indexOf(id) % 26));
@@ -602,6 +610,11 @@
       // 실험 하나의 결과를 불러와 기억해 둡니다 (같은 실험은 한 번만 부름).
       async function ensureExperiment(id) {
         if (exps[id]) return exps[id];
+        if (!loadingExps.has(id)) loadingExps.set(id, fetchExperiment(id).finally(() => loadingExps.delete(id)));
+        return loadingExps.get(id);
+      }
+
+      async function fetchExperiment(id) {
         // dataset_id · scenario · run_mode · status 는 /api/improvements/compare 가 한 번에 줍니다.
         const info = ((await api(`/api/improvements/compare?experiment_ids=${encodeURIComponent(id)}`)).experiments || [])[0] || { status: "not_found" };
         if (info.status === "not_found") throw new Error(`${id.slice(0, 14)} 실험을 찾을 수 없습니다. ID 를 확인해 주세요.`);
@@ -612,8 +625,24 @@
           api(`/api/experiments/${encodeURIComponent(id)}/history`).catch(() => null),
         ]);
         exps[id] = { id, info, metrics, history };
-        expOrder.push(id);
         return exps[id];
+      }
+
+      function listSelection() {
+        return {
+          ids: [...expIds], histories: [...selH], methods: [...selM],
+          subset: $("cmp-subset").value, cost: $("cmp-cost").value,
+          basis: document.querySelector(".basis").value,
+        };
+      }
+
+      function comparisonFilters() { return frozenResult || listSelection(); }
+
+      function useCurrentSelection() {
+        frozenResult = null;
+        resultCleared = false;
+        renderAll();
+        view.save();
       }
 
       function colorFor(key) {
@@ -626,19 +655,20 @@
       const METHOD_ORDER = ["M0", "M1", "M2", "M3", "M4"];
       function allMethods() {
         const extra = new Set();
-        expOrder.forEach((id) => exps[id].metrics.rows.forEach((r) => extra.add(r.method)));
+        expOrder.forEach((id) => exps[id]?.metrics.rows.forEach((r) => extra.add(r.method)));
         return [...new Set([...METHOD_ORDER, ...[...extra].sort(), ...selM])];
       }
       function rebuildItems() {
         items = [];
         skipped = [];
-        for (const id of expIds) {
+        const selection = comparisonFilters();
+        for (const id of selection.ids) {
           const e = exps[id];
           if (!e) continue;
           for (const h of ["early", "late"]) {
-            if (!selH.has(h)) continue;
+            if (!selection.histories.includes(h)) continue;
             for (const m of allMethods()) {
-              if (!selM.has(m)) continue;
+              if (!selection.methods.includes(m)) continue;
               const rows = e.metrics.rows.filter((r) => r.history === h && r.method === m);
               if (!rows.length) { skipped.push(`${expName(id)} · ${HISTORY_NAMES[h]} · ${m}`); continue; }
               rows.forEach((r) => {
@@ -655,17 +685,24 @@
       async function addExperiment(id) {
         id = (id || "").trim();
         if (!id) throw new Error("실험 ID 를 넣거나 저장소에서 골라 주세요.");
-        await ensureExperiment(id);
-        if (expIds.includes(id)) { setMsg("이미 담은 실험입니다."); return; }
+        const revision = pickRevision;
+        pendingId = id;
+        try { await ensureExperiment(id); }
+        catch (e) { if (revision === pickRevision) throw e; else return false; }
+        finally { if (revision === pickRevision) pendingId = ""; }
+        if (revision !== pickRevision) return false;
+        if (expIds.includes(id)) { setMsg("이미 담은 실험입니다."); return true; }
         expIds.push(id);
-        renderAll();
+        if (!expOrder.includes(id)) expOrder.push(id);
+        useCurrentSelection();
         setMsg(`${expName(id)} 실험을 담았습니다.`);
         syncUrl();
+        return true;
       }
 
       function removeExperiment(i) {
         expIds.splice(i, 1);
-        renderAll();
+        useCurrentSelection();
         syncUrl();
       }
 
@@ -708,9 +745,9 @@
         const ms = allMethods().filter((m) => selM.has(m));
         let t = !hs.length || !ms.length
           ? "학습 시점과 삭제 방법을 각각 하나 이상 눌러 주세요."
-          : `지금 비교 중: ${hs.join(" + ")} × ${ms.join(" + ")} → 실험 ${expIds.length}개 × ${hs.length * ms.length}조합 = 선·막대 ${items.length}개` +
+          : `지금 비교 중: ${hs.join(" + ")} × ${ms.join(" + ")} → 실험 ${expIds.length}개 × ${hs.length * ms.length}조합${frozenResult ? "" : ` = 선·막대 ${items.length}개`}` +
             (ms.length ? ` (${ms.map((m) => METHOD_NAMES[m] || m).join(", ")})` : "");
-        if (skipped.length) t += ` · 결과가 없어 건너뜀: ${skipped.join(", ")}`;
+        if (!frozenResult && skipped.length) t += ` · 결과가 없어 건너뜀: ${skipped.join(", ")}`;
         $("sel-summary").textContent = t;
       }
 
@@ -718,7 +755,7 @@
         const i = e.target.dataset && e.target.dataset.rm;
         if (i != null) removeExperiment(+i);
       });
-      function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); renderAll(); syncUrl(); }
+      function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); useCurrentSelection(); syncUrl(); }
       $("chips-h").addEventListener("click", (e) => { if (e.target.dataset.h) toggle(selH, e.target.dataset.h); });
       $("chips-m").addEventListener("click", (e) => { if (e.target.dataset.m) toggle(selM, e.target.dataset.m); });
 
@@ -741,8 +778,13 @@
         rebuildItems();
         renderList();
         renderChips();
+        const { ids } = comparisonFilters();
         const rows = seriesRows();
-        $("sec-result").classList.toggle("hidden", !expIds.length);
+        $("sec-result").classList.toggle("hidden", !ids.length);
+        $("result-content").classList.toggle("hidden", resultCleared);
+        $("btn-show-result").classList.toggle("hidden", !resultCleared);
+        $("srv-export").innerHTML = "";
+        if (resultCleared) return;
         if (!rows.length) {
           for (const id of ["bars", "scatter", "roc", "classwise-chart", "line"]) $(id).innerHTML = '<p class="note">고른 학습 시점 · 방법에 해당하는 결과가 없습니다. 위 버튼을 바꿔 보세요.</p>';
           for (const id of ["scatter-legend", "roc-legend", "classwise-legend", "line-legend"]) $(id).innerHTML = "";
@@ -750,16 +792,15 @@
           return;
         }
         drawCompare(rows);
-        $("srv-export").innerHTML = expIds.length
-          ? "서버 전체 지표(CSV): " + expIds.map((id) => `<a href="/api/experiments/${encodeURIComponent(id)}/export?format=csv">${esc(expName(id) || id.slice(0, 14))}</a>`).join(" · ")
+        $("srv-export").innerHTML = ids.length
+          ? "서버 전체 지표(CSV): " + ids.map((id) => `<a href="/api/experiments/${encodeURIComponent(id)}/export?format=csv">${esc(expName(id) || id.slice(0, 14))}</a>`).join(" · ")
           : "";
       }
 
       function drawCompare(rows) {
         UCharts.bars($("bars"), rows);
-        const sub = $("cmp-subset").value;
-        const costKey = $("cmp-cost").value;
-        const costLabel = $("cmp-cost").selectedOptions[0].textContent;
+        const { subset: sub, cost: costKey } = comparisonFilters();
+        const costLabel = [...$("cmp-cost").options].find((option) => option.value === costKey)?.textContent || costKey;
         $("scatter-title").textContent = `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
         UCharts.scatter($("scatter"), rows, sub, costKey, costLabel);
         $("scatter-legend").innerHTML = rows.map((r) => `<span><i style="background:${r.color}"></i>${esc(r.short)} = ${esc(r.label)}</span>`).join("");
@@ -865,18 +906,20 @@
           const t = b.dataset.tab;
           lineMetric = t === "gap" ? "gap_" + (lineMetric.startsWith("gap") ? lineMetric.slice(4) : "forget") : t;
           drawLine();
+          view.save();
         }),
       );
       document.querySelectorAll("#line-sub button").forEach((b) =>
-        b.addEventListener("click", () => { lineMetric = "gap_" + b.dataset.ver; drawLine(); }),
+        b.addEventListener("click", () => { lineMetric = "gap_" + b.dataset.ver; drawLine(); view.save(); }),
       );
 
       // 담은 실험 × 고른 학습 시점 마다 선 하나
       function trainSeries() {
         const out = [];
-        for (const id of expIds)
+        const selection = comparisonFilters();
+        for (const id of selection.ids)
           for (const h of ["early", "late"]) {
-            if (!selH.has(h)) continue;
+            if (!selection.histories.includes(h)) continue;
             const methods = [...new Set(items.filter((i) => i.exp === id && i.history === h).map((i) => i.method))];
             if (!methods.length) continue;
             const run = exps[id].history && exps[id].history.runs.find((r) => r.run === h);
@@ -960,9 +1003,10 @@
       // ------------------------------------------------------------------ 주소 · 최근 실험
       // /compare?ids=expA,expB&h=early,late&m=M0,M2  (이전 주소 ?items=expA:early:M0,... 도 읽습니다)
       function syncUrl() {
-        if (!expIds.length) return history.replaceState(null, "", location.pathname);
+        const state = { ...history.state, compareView: true };
+        if (!expIds.length) return history.replaceState(state, "", location.pathname);
         const q = `ids=${encodeURIComponent(expIds.join(","))}&h=${[...selH].join(",")}&m=${[...selM].join(",")}`;
-        history.replaceState(null, "", "?" + q);
+        history.replaceState(state, "", "?" + q);
       }
       function recentList() {
         try { return JSON.parse(localStorage.getItem("step3-exps") || "[]"); } catch (e) { return []; }
@@ -976,15 +1020,18 @@
       }
 
       async function guarded(button, work) {
+        const revision = pickRevision;
         button.disabled = true;
-        try { await work(); } catch (e) { setMsg(e.message, true); } finally { button.disabled = false; }
+        try { await work(); } catch (e) { if (revision === pickRevision) setMsg(e.message, true); }
+        finally { button.disabled = false; view.save(); }
       }
       $("btn-add").addEventListener("click", (e) =>
         guarded(e.target, async () => {
           const id = $("exp-id").value;
-          await addExperiment(id);
-          rememberExperiment(id.trim());
-          $("exp-id").value = "";
+          if (await addExperiment(id)) {
+            rememberExperiment(id.trim());
+            if ($("exp-id").value === id) $("exp-id").value = "";
+          }
         }),
       );
       $("exp-id").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("btn-add").click(); } });
@@ -993,34 +1040,85 @@
         if (!r.length) return setMsg("최근에 연 실험이 없습니다. 저장소에서 고르거나 ID 를 넣어 주세요.", true);
         $("exp-id").value = r[0];
       });
-      $("btn-clear").addEventListener("click", () => { expIds = []; renderAll(); syncUrl(); setMsg(""); });
+      $("btn-show-result").addEventListener("click", () => { resultCleared = false; renderAll(); view.save(); });
       $("btn-csv").addEventListener("click", downloadCsv);
-      ["cmp-subset", "cmp-cost"].forEach((id) => $(id).addEventListener("change", renderAll));
-      document.querySelectorAll(".basis").forEach((sel) => sel.addEventListener("change", renderAll));
+      ["cmp-subset", "cmp-cost"].forEach((id) => $(id).addEventListener("change", useCurrentSelection));
+      document.querySelector(".basis").addEventListener("change", useCurrentSelection);
 
+      function snapshot() {
+        return {
+          selection: listSelection(), frozenResult, resultCleared, lineMetric, pendingId,
+          order: expOrder, colors: [...colorMap],
+          message: $("msg-pick").textContent, error: $("msg-pick").classList.contains("error"),
+        };
+      }
+
+      async function restore(saved) {
+        if (!saved?.selection) return;
+        const revision = ++pickRevision;
+        const { selection } = saved;
+        const ids = [...new Set([...selection.ids, ...(saved.frozenResult?.ids || [])])];
+        const loaded = await Promise.allSettled(ids.map(ensureExperiment));
+        if (revision !== pickRevision) return;
+        const available = new Set(ids.filter((_, i) => loaded[i].status === "fulfilled"));
+        expIds = selection.ids.filter((id) => available.has(id));
+        expOrder.splice(0, expOrder.length, ...new Set([...(saved.order || []), ...ids]));
+        selH = new Set(selection.histories);
+        selM = new Set(selection.methods);
+        colorMap.clear();
+        for (const [key, color] of saved.colors || []) colorMap.set(key, color);
+        frozenResult = saved.frozenResult ? { ...saved.frozenResult, ids: saved.frozenResult.ids.filter((id) => available.has(id)) } : null;
+        resultCleared = Boolean(saved.resultCleared);
+        lineMetric = Object.hasOwn(LINE_NAMES, saved.lineMetric) ? saved.lineMetric : "gap_forget";
+        renderAll();
+        syncUrl();
+        const failure = loaded.find((result) => result.status === "rejected");
+        if (failure) setMsg(failure.reason.message, true);
+        else setMsg(saved.message || "", saved.error);
+        if (saved.pendingId) try { await addExperiment(saved.pendingId); } catch (e) { if (revision === pickRevision) setMsg(e.message, true); }
+      }
+
+      const params = new URLSearchParams(location.search);
+      const linked = params.has("ids") || params.has("items");
+      const explicit = !history.state?.compareView && linked;
+      const view = PageView.mount({
+        sections: [
+          { selector: "#sec-pick", clear() {
+            pickRevision++;
+            pendingId = "";
+            expIds = [];
+            selH = new Set(["early"]);
+            selM = new Set(["M0"]);
+            renderAll();
+            syncUrl();
+            setMsg("");
+          }, beforeClear() { frozenResult ||= listSelection(); } },
+          { selector: "#sec-result", clear() {
+            lineMetric = "gap_forget";
+            resultCleared = true;
+            renderAll();
+          } },
+        ],
+        useSaved: !explicit, snapshot, restore: (saved) => saved ? restore(saved) : linked ? preload() : undefined,
+      });
       showRecent();
       renderAll();
       loadNames();
-      (async function preload() {
-        const q = new URLSearchParams(location.search);
-        try {
-          const ids = (q.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
-          let hs = (q.get("h") || "").split(",").filter((x) => x in HISTORY_NAMES);
-          let ms = (q.get("m") || "").split(",").filter(Boolean);
-          // 이전 형식 ?items=exp:early:M0,exp:late:M2 : 실험은 담고, 학습 시점·방법은 미리 눌러 둡니다
-          for (const tok of (q.get("items") || "").split(",").filter(Boolean)) {
-            const [id, h, m] = tok.split(":");
-            if (id && !ids.includes(id)) ids.push(id);
-            if (h in HISTORY_NAMES && !hs.includes(h)) hs.push(h);
-            if (m && !ms.includes(m)) ms.push(m);
-          }
-          if (hs.length) selH = new Set(hs);
-          if (ms.length) selM = new Set(ms);
-          for (const id of ids) await addExperiment(id);
-          renderAll();
-          syncUrl();
-        } catch (e) { setMsg(e.message, true); }
-      })();
+      async function preload() {
+        const ids = (params.get("ids") || "").split(",").map((id) => id.trim()).filter(Boolean);
+        const histories = (params.get("h") || "").split(",").filter((h) => h in HISTORY_NAMES);
+        const methods = (params.get("m") || "").split(",").filter(Boolean);
+        for (const item of (params.get("items") || "").split(",").filter(Boolean)) {
+          const [id, h, m] = item.split(":");
+          if (id && !ids.includes(id)) ids.push(id);
+          if (h in HISTORY_NAMES && !histories.includes(h)) histories.push(h);
+          if (m && !methods.includes(m)) methods.push(m);
+        }
+        await restore({ selection: {
+          ids, histories: histories.length || params.has("h") ? histories : ["early"],
+          methods: methods.length || params.has("m") ? methods : ["M0"],
+        } });
+      }
     </script>
     {% include "_library.html" %}
   </body>

@@ -48,7 +48,7 @@
       </p>
     </header>
     <main>
-      <section>
+      <section id="export-pick">
         <h2><span class="step">1</span>무엇을 내보낼까요</h2>
         <div class="grid">
           <label>분할 + 삭제 요청 (필수)
@@ -64,7 +64,7 @@
         <p class="hint" id="pick-info"></p>
       </section>
 
-      <section>
+      <section id="export-labels">
         <h2><span class="step">2</span>Holdout 정답 파일</h2>
         <div class="warnbox">
           Holdout 정답은 최종 평가에만 쓰는 값입니다. 예측 파일에는 정답이 들어가지 않습니다.
@@ -77,7 +77,7 @@
         <p class="hint" id="eval-info"></p>
       </section>
 
-      <section>
+      <section id="export-create">
         <h2><span class="step">3</span>내보내기</h2>
         <button id="go" disabled>zip 만들기</button>
         <div class="msg" id="msg"></div>
@@ -93,12 +93,34 @@
         </table>
       </section>
     </main>
+    {% include "_page_view.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const KIND = { split: "분할", answer: "정답", answer_sensitive: "Holdout 정답", prediction: "예측", config: "설정", experiment: "실험", evaluation: "평가" };
       let OPT = { pairs: [], experiments: [], evaluations: [] };
       const q = new URLSearchParams(location.search);
+      const linked = ["split_id", "deletion_request_id", "experiment_id"].some((key) => q.has(key));
+      let exportId = "";
+      let busy = false;
+      let pending = null;
+      let pickRevision = 0, labelsRevision = 0, statusRevision = 0, resultRevision = 0;
+
+      function status(text, style = "") {
+        $("msg").className = "msg" + (style ? ` ${style}` : "");
+        $("msg").textContent = text;
+      }
+
+      async function request(url, options) {
+        const response = await fetch(url, options);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(data.message || `요청 실패 (${response.status})`);
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      }
 
       function pair() { return OPT.pairs.find((p) => p.deletion_request_id === $("pair").value); }
       function refresh() {
@@ -114,45 +136,174 @@
           evs.map((e) => `<option value="${esc(e.evaluation_id)}">${esc(e.model_tag)} · ${esc(e.method)} (${esc(e.history)}) · ${esc(e.created_at.slice(0, 16))}</option>`).join("");
         $("evalsel").value = evs.some((e) => e.evaluation_id === keepV) ? keepV : "";
         $("inc").disabled = !(p && p.evaluated);
-        if ($("inc").disabled) $("inc").checked = false;
-        $("confirm").disabled = !$("inc").checked;
-        if ($("confirm").disabled) $("confirm").checked = false;
+        $("confirm").disabled = $("inc").disabled || !$("inc").checked;
         $("eval-info").textContent = !p ? "" : p.evaluated
           ? "이 분할로 최종 평가를 한 기록이 있어서 정답 파일을 넣을 수 있습니다."
           : "이 분할로는 아직 최종 평가를 하지 않아서 정답 파일을 넣을 수 없습니다 (최종 평가 화면에서 먼저 평가해 주세요).";
-        $("go").disabled = !p;
+        $("go").disabled = busy || !p;
         $("pick-info").textContent = p ? `${p.dataset_id} · 시드 ${p.seed} · ${p.scenario} · 분할 ${p.split_id}` : "";
       }
-      async function load() {
-        OPT = await (await fetch("/api/export/options")).json();
+      async function restore(state) {
+        const picks = pickRevision, labels = labelsRevision, messages = statusRevision, results = resultRevision;
+        OPT = await request("/api/export/options");
         $("pair").innerHTML = '<option value="">고르세요</option>' + OPT.pairs.map((p) =>
           `<option value="${esc(p.deletion_request_id)}">${esc(p.name)} · ${esc(p.deletion_request_id)}</option>`).join("");
         const e = OPT.experiments.find((x) => x.experiment_id === q.get("experiment_id"));
-        $("pair").value = q.get("deletion_request_id") || (e ? e.deletion_request_id : "");
+        if (picks === pickRevision) $("pair").value = linked
+          ? q.get("deletion_request_id") || e?.deletion_request_id || ""
+          : state?.selection?.pair || "";
         refresh();
-        if (e) $("exp").value = e.experiment_id;
+        if (picks === pickRevision) {
+          select("exp", linked ? e?.experiment_id : state?.selection?.exp);
+          select("evalsel", state?.selection?.evaluation);
+        }
+        if (labels === labelsRevision && !linked) {
+          $("inc").checked = Boolean(state?.selection?.include);
+          $("confirm").checked = Boolean(state?.selection?.confirm);
+          refresh();
+        }
+        if (messages === statusRevision) {
+          if (state?.notice) status(state.notice.text, state.notice.style);
+        }
+        if (results === resultRevision && state?.id) {
+          exportId = state.id;
+          try {
+            const manifest = await request(`/api/export/${encodeURIComponent(state.id)}`);
+            if (results === resultRevision) drawExport(state.id, manifest);
+          } catch (error) {
+            if (results === resultRevision) {
+              if (error.status === 404) exportId = "";
+              $("result").classList.remove("hidden");
+              $("result-top").textContent = error.message;
+            }
+          }
+        }
+        if (state?.pending && !busy) {
+          const showStatus = state.pending.showStatus && messages === statusRevision;
+          const showResult = state.pending.showResult && results === resultRevision;
+          if (showStatus || showResult) {
+            trackExport({ id: state.pending.id, jobId: state.pending.jobId,
+              messages: showStatus ? messages : -1, results: showResult ? results : -1 });
+          }
+        }
       }
+
+      function select(id, value) {
+        const control = $(id);
+        if ([...control.options].some((option) => option.value === value)) control.value = value;
+      }
+
+      function drawExport(id, m) {
+        const url = `/api/export/${encodeURIComponent(id)}`;
+        $("result").classList.remove("hidden");
+        $("result-top").innerHTML = `<a class="dl" href="${url}/download">zip 내려받기</a> <span class="hint">${esc(m.folder)} · ${m.files.length}개 파일 · 내보내기 ID ${esc(id)} · <a href="${url}" target="_blank">manifest JSON</a></span>`;
+        $("result-notes").innerHTML = (m.notes || []).map((n) => `<div class="warnbox" style="margin-bottom:6px">${esc(n)}</div>`).join("");
+        $("files").innerHTML = m.files.map((f) => `<tr><td><span class="tag ${esc(f.kind)}">${esc(KIND[f.kind] || f.kind)}</span></td>
+          <td class="path">${esc(f.path)}</td><td class="num">${f.bytes.toLocaleString()}</td><td class="path">${esc(f.sha256.slice(0, 12))}</td></tr>`).join("");
+      }
+
+      function clearExport() {
+        resultRevision++;
+        exportId = "";
+        $("result").classList.add("hidden");
+        for (const id of ["result-top", "result-notes", "files"]) $(id).textContent = "";
+      }
+
+      async function trackExport(work) {
+        pending = work;
+        busy = true;
+        refresh();
+        view.save();
+        try {
+          for (;;) {
+            const job = await request(`/api/jobs/${encodeURIComponent(work.jobId)}`);
+            if (job.status === "failed") {
+              pending = null;
+              throw new Error(job.error?.message || "ZIP 생성에 실패했습니다.");
+            }
+            if (job.status === "succeeded") break;
+            if (work.messages === statusRevision) {
+              status(`ZIP 작업 ${job.status} (${Math.round(job.progress?.percent ?? 0)}%)`);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+          if (work.results === resultRevision) {
+            const manifest = await request(`/api/export/${encodeURIComponent(work.id)}`);
+            if (work.results === resultRevision) {
+              exportId = work.id;
+              drawExport(exportId, manifest);
+            }
+          }
+          if (work.messages === statusRevision) status("만들었습니다.", "ok");
+          pending = null;
+        } catch (error) {
+          if (error.status === 404) pending = null;
+          if (work.messages === statusRevision) status(error.message, "err");
+        } finally {
+          busy = false;
+          refresh();
+          view.save();
+        }
+      }
+
       $("pair").onchange = refresh;
       $("inc").onchange = refresh;
       $("go").onclick = async () => {
         const p = pair();
-        $("go").disabled = true; $("msg").className = "msg"; $("msg").textContent = "만드는 중…";
-        const r = await fetch("/api/export/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-          split_id: p.split_id, deletion_request_id: p.deletion_request_id,
-          experiment_id: $("exp").value || null, evaluation_id: $("evalsel").value || null,
-          include_holdout_labels: $("inc").checked, confirm_sensitive: $("confirm").checked }) });
-        const d = await r.json();
-        $("go").disabled = false;
-        if (!r.ok) { $("msg").className = "msg err"; $("msg").textContent = d.message || r.status; return; }
-        $("msg").className = "msg ok"; $("msg").textContent = "만들었습니다.";
-        const m = d.manifest;
-        $("result").classList.remove("hidden");
-        $("result-top").innerHTML = `<a class="dl" href="${d.download_url}">zip 내려받기</a> <span class="hint">${esc(m.folder)} · ${m.files.length}개 파일 · 내보내기 ID ${esc(d.export_id)} · <a href="/api/export/${d.export_id}" target="_blank">manifest JSON</a></span>`;
-        $("result-notes").innerHTML = (m.notes || []).map((n) => `<div class="warnbox" style="margin-bottom:6px">${esc(n)}</div>`).join("");
-        $("files").innerHTML = m.files.map((f) => `<tr><td><span class="tag ${esc(f.kind)}">${esc(KIND[f.kind] || f.kind)}</span></td>
-          <td class="path">${esc(f.path)}</td><td class="num">${f.bytes.toLocaleString()}</td><td class="path">${esc(f.sha256.slice(0, 12))}</td></tr>`).join("");
+        if (busy || !p) return;
+        const messages = ++statusRevision, results = ++resultRevision;
+        pending = null;
+        busy = true;
+        refresh();
+        status("만드는 중…");
+        try {
+          const d = await request("/api/export/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            split_id: p.split_id, deletion_request_id: p.deletion_request_id,
+            experiment_id: $("exp").value || null, evaluation_id: $("evalsel").value || null,
+            include_holdout_labels: !$("inc").disabled && $("inc").checked,
+            confirm_sensitive: !$("confirm").disabled && $("confirm").checked,
+            background: true,
+          }) });
+          if (d.job_id) return trackExport({ id: d.export_id, jobId: d.job_id, messages, results });
+          if (results === resultRevision) {
+            exportId = d.export_id;
+            drawExport(exportId, d.manifest);
+          }
+          if (messages === statusRevision) status("만들었습니다.", "ok");
+        } catch (error) {
+          if (messages === statusRevision) status(error.message, "err");
+        } finally {
+          if (!pending) {
+            busy = false;
+            refresh();
+            view.save();
+          }
+        }
       };
-      load();
+
+      if (linked) {
+        const url = new URL(location.href);
+        for (const key of ["split_id", "deletion_request_id", "experiment_id"]) url.searchParams.delete(key);
+        window.history.replaceState(window.history.state, "", url);
+      }
+      const view = PageView.mount({
+        useSaved: !linked,
+        sections: [
+          { selector: "#export-pick", clear: () => { pickRevision++; refresh(); } },
+          { selector: "#export-labels", clear: () => { labelsRevision++; refresh(); } },
+          { selector: "#export-create", clear: () => { statusRevision++; status(""); } },
+          { selector: "#result", clear: clearExport },
+        ],
+        snapshot: () => ({
+          id: exportId,
+          pending: pending && { id: pending.id, jobId: pending.jobId,
+            showStatus: pending.messages === statusRevision, showResult: pending.results === resultRevision },
+          selection: { pair: $("pair").value, exp: $("exp").value, evaluation: $("evalsel").value,
+            include: $("inc").checked, confirm: $("confirm").checked },
+          notice: { text: $("msg").textContent, style: $("msg").className.slice(4) },
+        }),
+        restore: (state) => restore(state).catch((error) => status(error.message, "err")),
+      });
     </script>
   </body>
 </html>

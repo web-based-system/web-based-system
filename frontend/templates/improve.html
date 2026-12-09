@@ -329,7 +329,7 @@
 
     <main>
       <!-- 1. 학습 설정 -->
-      <section>
+      <section id="sec-model-train">
         <h2><span class="step">1</span>모델 학습 설정하고 시작하기</h2>
         <div class="row">
           <label
@@ -435,7 +435,7 @@
       </section>
 
       <!-- 2. 모델 목록과 학습 곡선 -->
-      <section>
+      <section id="sec-models">
         <h2><span class="step">2</span>학습한 모델과 학습 곡선</h2>
         <div class="row">
           <button class="ghost" id="btn-models">이 분할의 모델 불러오기</button>
@@ -478,7 +478,7 @@
       </section>
 
       <!-- 3. 모델끼리 비교 (모델 ID 로 고르기) -->
-      <section>
+      <section id="sec-model-compare">
         <h2><span class="step">3</span>모델끼리 비교 (B0 ~ B3)</h2>
         <p class="note" style="margin-top: 0">
           비교할 모델을 모델 ID로 하나씩 골라 담으세요. 담은 모델의 정확도·학습 시간·학습 곡선 같은 모델 자체의 지표가
@@ -666,7 +666,7 @@
       </section>
 
       <!-- 4. B3 는 Unlearning 개선 화면으로 이동 -->
-      <section>
+      <section id="sec-b3-link">
         <h2><span class="step">4</span>재학습(M2) 설정 바꿔 보기 (B3)</h2>
         <p class="note" style="margin-top: 0">
           B3 = 개선한 CNN(B1/B2)에 M2 설정(Step 수 · 학습률 · 계층 범위 · Retain 선택 · 조기 종료)만 바꿔 다시 돌린 결과입니다.
@@ -679,6 +679,7 @@
       </section>
     </main>
 
+    {% include "_page_view.html" %}
     <script>
       // ------------------------------------------------------------------ 공통
       const TAGS = {
@@ -708,6 +709,16 @@
       const shownModels = new Set();
       const deletingModels = new Set();
       let compare = null; // GET /api/improvements/compare
+      let view;
+      const revisions = { "msg-train": 0, "msg-models": 0, "msg-mdl": 0, "msg-compare": 0 };
+      let training = null;
+      let loadedSplit = null;
+      let pendingSplit = null;
+      let modelLookup = 0;
+      let comparedIds = null;
+      let pendingCompareIds = null;
+      let compareLookup = 0;
+      let pendingModel = null;
 
       const $ = (id) => document.getElementById(id);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -738,21 +749,24 @@
       }
 
       async function run(button, msgId, work) {
+        const revision = revisions[msgId];
         button.disabled = true;
         try {
           await work();
         } catch (e) {
-          setMsg(msgId, e.message, true);
+          if (revisions[msgId] === revision) setMsg(msgId, e.message, true);
         } finally {
-          button.disabled = false;
+          if (revisions[msgId] === revision) button.disabled = false;
+          view?.save();
         }
       }
 
-      async function waitForJob(jobId, barId, boxId, msgId) {
+      async function waitForJob(jobId, barId, boxId, msgId, revision) {
         $(boxId).classList.remove("hidden");
         try {
-          for (;;) {
-            const job = await api("GET", `/api/jobs/${jobId}`);
+          while (revisions[msgId] === revision) {
+            const job = await api("GET", `/api/jobs/${encodeURIComponent(jobId)}`);
+            if (revisions[msgId] !== revision) return;
             const p = job.progress || {};
             const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
             $(barId).style.width = percent + "%";
@@ -763,7 +777,7 @@
             await sleep(1500);
           }
         } finally {
-          $(boxId).classList.add("hidden");
+          if (revisions[msgId] === revision) $(boxId).classList.add("hidden");
         }
       }
 
@@ -852,6 +866,7 @@
       }
 
       async function startTraining() {
+        const revision = revisions["msg-train"], listRevision = revisions["msg-models"];
         const body = { split_id: $("split-id").value.trim(), config: readForm() };
         const del = $("del-id").value.trim();
         if (del) body.deletion_request_id = del;
@@ -862,34 +877,56 @@
         } catch (e) {}
         setMsg("msg-train", "학습을 시작하는 중…");
         const m = await api("POST", "/api/models/train", body);
-        await loadModels();
-        await waitForJob(m.job_id, "job-bar", "job", "msg-train");
-        shownModels.add(m.model_id);
-        await loadModels();
-        const b = models.find((x) => x.model_id === m.model_id) || {};
-        setMsg(
-          "msg-train",
-          `${m.model_id} (${b.model_tag}) 학습 완료 · ${num(b.training_seconds, 1)}초 · Val Acc ${pct(b.val_accuracy)}` +
-            (b.stopped_early ? ` · 더 나아지지 않아 ${b.epochs_run} 에폭에서 멈춤 (가장 좋았던 에폭 ${b.best_epoch})` : ""),
-        );
+        if (revision !== revisions["msg-train"]) return;
+        training = { modelId: m.model_id, jobId: m.job_id, split: body.split_id, refresh: listRevision === revisions["msg-models"] };
+        view?.save();
+        if (training.refresh) loadModels(training.split).catch(() => {});
+        await finishTraining(training, revision);
+      }
+
+      async function finishTraining(job, revision) {
+        try {
+          const done = await waitForJob(job.jobId, "job-bar", "job", "msg-train", revision);
+          if (!done || revision !== revisions["msg-train"]) return;
+          if (job.refresh && (loadedSplit === null || loadedSplit === job.split)) {
+            shownModels.add(job.modelId);
+            await loadModels(job.split);
+          }
+          const b = models.find((model) => model.model_id === job.modelId) || done.result || {};
+          if (revision === revisions["msg-train"]) setMsg("msg-train",
+            `${job.modelId}${b.model_tag ? ` (${b.model_tag})` : ""} 학습 완료 · ${num(b.training_seconds, 1)}초 · Val Acc ${pct(b.val_accuracy)}` +
+            (b.stopped_early ? ` · 더 나아지지 않아 ${b.epochs_run} 에폭에서 멈춤 (가장 좋았던 에폭 ${b.best_epoch})` : ""));
+        } finally {
+          if (training === job) { training = null; view?.save(); }
+        }
       }
 
       // ------------------------------------------------------------------ 2. 모델 목록과 학습 곡선
-      async function loadModels() {
-        const split = $("split-id").value.trim();
+      async function loadModels(split = $("split-id").value.trim(), showMessage = true) {
+        const lookup = ++modelLookup;
+        pendingSplit = split;
         const q = split ? `?split_id=${encodeURIComponent(split)}` : "";
-        const data = await api("GET", `/api/models/${q}`);
-        models = data.items;
-        setMsg("msg-models", models.length ? `${split || "모든 분할"} · 모델 ${models.length}개` : "학습한 모델이 없습니다.");
-        await Promise.all([...shownModels].map(loadDetail));
-        drawModelTable();
-        drawCurve();
+        try {
+          const data = await api("GET", `/api/models/${q}`);
+          if (lookup !== modelLookup) return;
+          models = data.items;
+          loadedSplit = split;
+          if (showMessage) setMsg("msg-models", models.length ? `${split || "모든 분할"} · 모델 ${models.length}개` : "학습한 모델이 없습니다.");
+          await Promise.allSettled([...shownModels].map(loadDetail));
+          if (lookup !== modelLookup) return;
+          drawModelTable();
+          drawCurve();
+        } catch (e) {
+          if (lookup === modelLookup) throw e;
+        } finally {
+          if (lookup === modelLookup) { pendingSplit = null; view?.save(); }
+        }
       }
 
       async function loadDetail(id) {
         const m = models.find((x) => x.model_id === id);
         if (!m || m.status !== "succeeded") return;
-        if (!modelDetail[id]) modelDetail[id] = await api("GET", `/api/models/${id}`);
+        if (!modelDetail[id]) modelDetail[id] = await api("GET", `/api/models/${encodeURIComponent(id)}`);
       }
 
       async function deleteModel(id) {
@@ -950,13 +987,16 @@
             x.addEventListener("change", async () => {
               if (x.checked) shownModels.add(x.dataset.model);
               else shownModels.delete(x.dataset.model);
+              const revision = revisions["msg-models"];
               try {
                 await loadDetail(x.dataset.model);
               } catch (e) {
-                setMsg("msg-models", e.message, true);
+                if (revision === revisions["msg-models"]) setMsg("msg-models", e.message, true);
               }
+              if (revision !== revisions["msg-models"]) return;
               drawModelTable();
               drawCurve();
+              view?.save();
             }),
           );
       }
@@ -1053,25 +1093,41 @@
         if (!id) throw new Error("모델 ID 를 넣거나 저장소에서 골라 주세요.");
         if (picked.some((p) => p.id === id)) {
           setMsg("msg-mdl", "이미 담은 모델입니다.");
-          return;
+          return true;
         }
+        const revision = revisions["msg-mdl"];
+        pendingModel = id;
         setMsg("msg-mdl", "불러오는 중…");
+        try {
+          const entry = await readPickedModel(id);
+          if (revision !== revisions["msg-mdl"]) return false;
+          if (!picked.some((model) => model.id === id)) picked.push(entry);
+          await refreshLinks(revision);
+          if (!b0All.length) b0All = await api("GET", "/api/baselines/").catch(() => []);
+          if (revision !== revisions["msg-mdl"]) return false;
+          setMsg("msg-mdl", `${mdlName(id)} 모델을 담았습니다.`);
+          renderPickedAll();
+          return true;
+        } finally {
+          if (revision === revisions["msg-mdl"]) pendingModel = null;
+        }
+      }
+
+      async function readPickedModel(id) {
         const detail = await api("GET", `/api/models/${encodeURIComponent(id)}`); // 없으면 404 로 알려 줌
         if (detail.status !== "succeeded")
           throw new Error(`${short(id)} 모델은 아직 학습 결과가 없습니다 (상태: ${detail.status}).`);
         if (!briefCache[detail.split_id])
           briefCache[detail.split_id] = (await api("GET", `/api/models/?split_id=${encodeURIComponent(detail.split_id)}&limit=500`)).items;
         const brief = briefCache[detail.split_id].find((m) => m.model_id === id) || {};
-        picked.push({ id, detail, brief, links: null, expId: null, gap: false });
-        await refreshLinks();
-        if (!b0All.length) b0All = await api("GET", "/api/baselines/").catch(() => []);
-        setMsg("msg-mdl", `${mdlName(id)} 모델을 담았습니다.`);
-        renderPickedAll();
+        return { id, detail, brief, links: null, expId: null, gap: false };
       }
 
       // 모델마다 그 모델로 돌린 실험이 있는지 (GET /api/model-links/) — 버튼 활성화 기준
-      async function refreshLinks() {
+      async function refreshLinks(revision = revisions["msg-mdl"]) {
+        if (!picked.length) return;
         const data = await api("GET", `/api/model-links/?model_ids=${encodeURIComponent(picked.map((p) => p.id).join(","))}`);
+        if (revision !== revisions["msg-mdl"]) return;
         for (const it of data.items) {
           const p = picked.find((x) => x.id === it.model_id);
           if (!p) continue;
@@ -1251,20 +1307,28 @@
         $("exp-panel").classList.toggle("hidden", !on.length);
         if (!on.length) {
           compare = null;
+          compareLookup++;
+          comparedIds = pendingCompareIds = null;
           $("cmp-ids").value = "";
           $("cmp-body").classList.add("hidden");
+          updateB3Link();
           return;
         }
         $("cmp-ids").value = [...new Set(on.map((p) => p.expId))].join(", ");
-        $("exp-picked").textContent =
-          "보는 중: " + on.map((p) => `${mdlName(p.id)} → 실험 ${short(p.expId)}`).join(" · ") +
-          ". 같은 모델의 다른 실험을 보려면 모델 옆 목록에서 실험을 바꾼 뒤 다시 눌러 주세요.";
+        drawExperimentPicks();
         await run($("btn-compare"), "msg-compare", loadCompare);
       }
 
+      function drawExperimentPicks() {
+        const on = picked.filter((p) => p.gap && p.expId);
+        $("exp-picked").textContent = on.length ?
+          "보는 중: " + on.map((p) => `${mdlName(p.id)} → 실험 ${short(p.expId)}`).join(" · ") +
+          ". 같은 모델의 다른 실험을 보려면 모델 옆 목록에서 실험을 바꾼 뒤 다시 눌러 주세요." : "";
+      }
+
       $("btn-mdl-add").addEventListener("click", (e) => run(e.target, "msg-mdl", async () => {
-        await addModel($("mdl-id").value);
-        $("mdl-id").value = "";
+        const id = $("mdl-id").value;
+        if (await addModel(id) && $("mdl-id").value === id) $("mdl-id").value = "";
       }));
       $("mdl-id").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-mdl-add").click(); });
       $("mdl-pick").addEventListener("mousedown", loadModelNames);
@@ -1299,15 +1363,33 @@
       const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : (r.gap || {})[sub]);
       const aucOf = (r) => (cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
 
-      async function loadCompare() {
-        const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
+      async function loadCompare(ids = compareInputIds(), showMessage = true) {
         if (!ids.length) throw new Error("실험이 있는 모델의 [Gap · MIA 보기]를 눌러 주세요.");
-        setMsg("msg-compare", "불러오는 중…");
-        compare = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`);
+        const lookup = ++compareLookup;
+        pendingCompareIds = ids;
+        if (showMessage) setMsg("msg-compare", "불러오는 중…");
+        try {
+          const data = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`);
+          if (lookup !== compareLookup) return;
+          compare = data;
+          comparedIds = ids;
+          drawCompared(ids, showMessage);
+        } catch (e) {
+          if (lookup === compareLookup) throw e;
+        } finally {
+          if (lookup === compareLookup) { pendingCompareIds = null; view?.save(); }
+        }
+      }
+
+      function compareInputIds() {
+        return $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
+      }
+
+      function drawCompared(ids, showMessage) {
         ids.forEach((id) => remember("step3-exps", id));
         showRecent();
         const notDone = compare.experiments.filter((e) => e.status !== "succeeded");
-        setMsg(
+        if (showMessage) setMsg(
           "msg-compare",
           `실험 ${compare.experiments.length}개 · B0 ${compare.baselines.length}개` +
             (notDone.length ? ` · 결과 없음: ${notDone.map((e) => `${short(e.experiment_id)}(${e.status})`).join(", ")}` : "") +
@@ -1317,7 +1399,7 @@
         $("exp-panel").classList.remove("hidden");
         $("cmp-body").classList.remove("hidden");
         drawCompareAll();
-        updateB3Link();
+        if (showMessage) updateB3Link();
       }
 
       // 비교할 행: B0 + (B1/B2 실험의 고른 방법 행) + (B3 = 개선 Fine-tuning 으로 다시 실행한 M2 행)
@@ -1470,7 +1552,11 @@
         const ids = $("cmp-ids").value.split(",").map((x) => x.trim()).filter(Boolean);
         const ok = compare && compare.experiments.find((e) => e.status === "succeeded");
         const exp = ok ? ok.experiment_id : ids[0];
-        $("b3-link").href = "/unlearning-improve?mode=b3" + (exp ? `&exp=${encodeURIComponent(exp)}&history=${$("cmp-history").value}` : "");
+        setB3Link(exp, $("cmp-history").value);
+      }
+
+      function setB3Link(exp, hist) {
+        $("b3-link").href = "/unlearning-improve?mode=b3" + (exp ? `&exp=${encodeURIComponent(exp)}&history=${hist === "late" ? "late" : "early"}` : "");
       }
 
       // ------------------------------------------------------------------ 연결
@@ -1501,19 +1587,141 @@
       loadModelNames();
       renderPicked();
       updateB3Link();
-      try {
-        $("split-id").value = localStorage.getItem("step4-split") || "";
-        $("del-id").value = localStorage.getItem("step4-del") || "";
-      } catch (e) {}
-      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 로 열면 바로 불러옵니다.
       const params = new URLSearchParams(location.search);
-      if (params.get("split_id")) $("split-id").value = params.get("split_id");
-      if (params.get("deletion_request_id")) $("del-id").value = params.get("deletion_request_id");
-      if (params.get("experiment_ids")) {
-        $("cmp-ids").value = params.get("experiment_ids");
-        run($("btn-compare"), "msg-compare", loadCompare);
+
+      function resetNotice(msg, ...buttons) {
+        revisions[msg]++;
+        setMsg(msg, "");
+        for (const id of buttons) $(id).disabled = false;
       }
-      if ($("split-id").value) run($("btn-models"), "msg-models", loadModels);
+
+      function clearTraining() {
+        resetNotice("msg-train", "btn-train");
+        training = null;
+        $("job").classList.add("hidden");
+        $("job-bar").style.width = "0%";
+        try {
+          localStorage.removeItem("step4-split");
+          localStorage.removeItem("step4-del");
+        } catch (e) {}
+        fillForm(PRESETS.B1);
+      }
+
+      function clearModels() {
+        resetNotice("msg-models", "btn-models", "btn-delete-model-id");
+        modelLookup++;
+        loadedSplit = pendingSplit = null;
+        if (training) training.refresh = false;
+        models = [];
+        shownModels.clear();
+        drawModelTable();
+        $("curve-title").textContent = "에폭별 학습 곡선";
+        for (const id of ["curve", "curve-legend"]) $(id).textContent = "";
+      }
+
+      function clearComparison() {
+        resetNotice("msg-mdl", "btn-mdl-add");
+        resetNotice("msg-compare", "btn-compare");
+        compareLookup++;
+        picked.length = 0;
+        pendingModel = comparedIds = pendingCompareIds = compare = null;
+        $("exp-panel").classList.add("hidden");
+        $("cmp-body").classList.add("hidden");
+        drawExperimentPicks();
+        renderPickedAll();
+      }
+
+      function snapshotView() {
+        const notices = Object.fromEntries(Object.keys(revisions).map((id) => [id, {
+          text: $(id).textContent, error: $(id).classList.contains("error"),
+        }]));
+        const link = new URL($("b3-link").href, location.href);
+        return { notices, training, loadedSplit, pendingSplit, shown: [...shownModels],
+          picked: picked.map(({ id, expId, gap }) => ({ id, expId, gap })), pendingModel,
+          comparedIds, pendingCompareIds, compareVisible: !$("exp-panel").classList.contains("hidden"),
+          b3Target: { exp: link.searchParams.get("exp"), hist: link.searchParams.get("history") } };
+      }
+
+      async function restorePicked(entries, revision) {
+        const restored = await Promise.allSettled(entries.map(async (entry) => ({
+          ...await readPickedModel(entry.id), expId: entry.expId, gap: entry.gap,
+        })));
+        if (revisions["msg-mdl"] !== revision) return;
+        picked.push(...restored.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
+        try { await refreshLinks(revision); } catch (e) {}
+        if (!b0All.length) b0All = await api("GET", "/api/baselines/").catch(() => []);
+        if (revisions["msg-mdl"] !== revision) return;
+        renderPickedAll();
+        drawExperimentPicks();
+      }
+
+      async function restoreView(saved) {
+        if (!saved) {
+          try {
+            $("split-id").value = localStorage.getItem("step4-split") || "";
+            $("del-id").value = localStorage.getItem("step4-del") || "";
+          } catch (e) {}
+        } else {
+          for (const id of Object.keys(revisions)) {
+            const note = saved.notices?.[id];
+            if (note) setMsg(id, note.text, note.error);
+          }
+          for (const id of saved.shown || []) shownModels.add(id);
+          setB3Link(saved.b3Target?.exp, saved.b3Target?.hist);
+          $("exp-panel").classList.toggle("hidden", !saved.compareVisible);
+          training = saved.training;
+        }
+
+        const linkedSplit = params.get("split_id"), linkedRequest = params.get("deletion_request_id"), linkedCompare = params.get("experiment_ids");
+        if (linkedSplit) $("split-id").value = linkedSplit;
+        if (linkedRequest) $("del-id").value = linkedRequest;
+        if (linkedCompare) $("cmp-ids").value = linkedCompare;
+        if (linkedSplit || linkedRequest || linkedCompare) {
+          const url = new URL(location.href);
+          for (const key of ["split_id", "deletion_request_id", "experiment_ids"]) url.searchParams.delete(key);
+          history.replaceState(history.state, "", url);
+        }
+        showPreview();
+
+        const modelRevision = revisions["msg-models"];
+        const compareRevision = revisions["msg-compare"];
+        const pickedRevision = revisions["msg-mdl"];
+        const reads = [];
+        const freshSplit = linkedSplit || (!saved && $("split-id").value) || null;
+        if (freshSplit !== null) reads.push(run($("btn-models"), "msg-models", () => loadModels(freshSplit)));
+        else if (saved) reads.push(run($("btn-models"), "msg-models", async () => {
+          if (saved.loadedSplit != null) await loadModels(saved.loadedSplit, false);
+          if (revisions["msg-models"] === modelRevision && saved.pendingSplit != null) await loadModels(saved.pendingSplit);
+        }));
+
+        if (saved?.picked?.length || saved?.pendingModel) reads.push(run($("btn-mdl-add"), "msg-mdl", async () => {
+          if (saved.picked?.length) await restorePicked(saved.picked, pickedRevision);
+          if (revisions["msg-mdl"] === pickedRevision && saved.pendingModel) await addModel(saved.pendingModel);
+        }));
+
+        if (linkedCompare) reads.push(run($("btn-compare"), "msg-compare", loadCompare));
+        else if (saved?.comparedIds?.length || saved?.pendingCompareIds?.length) reads.push(run($("btn-compare"), "msg-compare", async () => {
+          if (saved.comparedIds?.length) await loadCompare(saved.comparedIds, false);
+          if (revisions["msg-compare"] === compareRevision && saved.pendingCompareIds?.length) await loadCompare(saved.pendingCompareIds);
+        }));
+
+        if (training) {
+          const job = training, revision = revisions["msg-train"];
+          run($("btn-train"), "msg-train", () => finishTraining(job, revision));
+        }
+        await Promise.allSettled(reads);
+      }
+
+      view = PageView.mount({
+        sections: [
+          { selector: "#sec-model-train", clear: clearTraining },
+          { selector: "#sec-models", clear: clearModels },
+          { selector: "#sec-model-compare", clear: clearComparison },
+          { selector: "#sec-b3-link", clear: () => setB3Link() },
+        ],
+        snapshot: snapshotView,
+        restore: restoreView,
+      });
     </script>
       {% include "_library.html" %}
   </body>

@@ -81,7 +81,7 @@
       </div>
       <div class="mode" id="mode-m4">
       <!-- 1. 방법 만들기 -->
-      <section>
+      <section id="sec-m4-create">
         <h2><span class="step">1</span>Unlearning 방법 만들기 (M4 · History-aware Retain Fine-tuning)</h2>
         <div class="rule">
           <div><b>① 노출 시점 읽기</b><br />지울 데이터(Episode)가 학습 이력 200 Step 에서 <b>마지막으로 나온 Step</b>을 찾습니다.
@@ -137,8 +137,10 @@
       </section>
 
       <!-- 2. 만든 방법 -->
-      <section>
+      <section id="sec-m4-list">
         <h2><span class="step">2</span>만든 방법</h2>
+        <button class="ghost" type="button" id="reload-methods">만든 방법 불러오기</button>
+        <div id="msg-list" class="msg"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -154,7 +156,7 @@
       </section>
 
       <!-- 3. 시험 실행 -->
-      <section>
+      <section id="sec-m4-try">
         <h2><span class="step">3</span>끝난 실험에 바로 시험해 보기 (선택)</h2>
         <p class="note" style="margin-top: 0">
           이미 끝난 실험이 있으면 M4 만 다시 돌려서 같은 실험의 M0 · M2 와 비교합니다. 새 실험을 처음부터 하고 싶다면
@@ -237,7 +239,7 @@
 
       <!-- B3: 일반 M2 설정 바꾸기 (/improve 에서 옮겨 온 기능) -->
       <div class="mode hidden" id="mode-b3">
-      <section>
+      <section id="sec-b3-config">
         <h2><span class="step">1</span>일반 M2 설정 바꾸기 (B3 · Fine-tuning 개선)</h2>
         <p class="note" style="margin-top: 0">
           B3 = 개선한 CNN(B1/B2)에 <b>M2 설정만 바꿔 다시 돌린 결과</b> (명세 Step 4). 끝난 실험의 Original 모델에서 시작해
@@ -276,7 +278,7 @@
         <div id="b3-msg" class="msg"></div>
       </section>
 
-      <section>
+      <section id="sec-b3-results">
         <h2><span class="step">2</span>설정별 결과 (M0 · 실험 기본 M2 · 다시 실행한 M2 = B3)</h2>
         <div class="row" style="margin-bottom: 8px">
           <label>예측 기준
@@ -309,6 +311,7 @@
     </main>
 
     {% include "_charts.html" %}
+    {% include "_page_view.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -317,6 +320,18 @@
       const num = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
       let presets = [];
       let BASE = null;
+      let view;
+      const revisions = { "msg-create": 0, "msg-list": 0, "msg-try": 0, "b3-msg": 0 };
+      let createdMethod = null;
+      let methodsVisible = true;
+      let tryResult = null;
+      let trialJob = null;
+      let trialLookup = 0;
+      let b3Job = null;
+      let b3Read = null;
+      let b3Lookup = 0;
+      let b3History = "early";
+      let mode = "m4";
 
       async function api(method, url, body) {
         const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -352,12 +367,17 @@
       }
       function applyPreset() {
         const p = presets.find((x) => x.preset === $("preset").value);
+        if (!p) return;
         $("preset-desc").textContent = p.description;
         fillParams(p.params);
       }
 
       async function loadList() {
+        methodsVisible = true;
+        const revision = ++revisions["msg-list"];
         const d = await api("GET", "/api/unlearning-methods/");
+        if (revision !== revisions["msg-list"] || !methodsVisible) return;
+        setMsg("msg-list", "");
         $("list").innerHTML = d.items.length
           ? d.items.map((m) => `<tr><td><code>${esc(m.unlearning_method_id)}</code></td><td>${esc(m.name || "")}</td>
               <td>${m.equals_m2 ? `<span class="tag ok">M2 와 같음</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}</td>
@@ -369,33 +389,45 @@
       }
 
       async function create() {
+        const revision = revisions["msg-create"];
         const body = { preset: "baseline", name: $("name").value.trim(), params: readParams() };
         setMsg("msg-create", "만드는 중…");
         const m = await api("POST", "/api/unlearning-methods/", body);
+        if (revision === revisions["msg-create"]) {
+          createdMethod = { unlearning_method_id: m.unlearning_method_id, equals_m2: m.equals_m2, preset: m.preset };
+          drawCreated();
+          $("um-pick").value = m.unlearning_method_id;
+          setMsg("msg-create", "");
+          view?.save();
+        }
+        if (methodsVisible) await loadList();
+      }
+
+      function drawCreated() {
+        const m = createdMethod;
+        $("created").classList.toggle("hidden", !m);
+        if (!m) { $("created").textContent = ""; return; }
         $("created").innerHTML = `<b>만들었습니다.</b> Unlearning 방법 ID: <code>${esc(m.unlearning_method_id)}</code>
           ${m.equals_m2 ? `<span class="tag ok">기존 M2 와 같은 설정</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}<br />
           <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">이 ID 로 삭제 실험 하러 가기 →</a>
           <span class="note"> 삭제 실험 화면의 'Base 모델 ID (선택)' 다음 칸에 넣으면 M0 ~ M4 를 비교합니다.</span>`;
-        $("created").classList.remove("hidden");
-        $("um-pick").value = m.unlearning_method_id;
-        setMsg("msg-create", "");
-        await loadList();
       }
 
-      async function waitForJob(jobId) {
-        $("job").classList.remove("hidden");
+      async function waitForJob(jobId, box, bar, msg, revision) {
+        $(box).classList.remove("hidden");
         try {
-          for (;;) {
-            const job = await api("GET", `/api/jobs/${jobId}`);
+          while (revisions[msg] === revision) {
+            const job = await api("GET", `/api/jobs/${encodeURIComponent(jobId)}`);
+            if (revisions[msg] !== revision) return;
             const p = job.progress || {};
             const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
-            $("job-bar").style.width = percent + "%";
-            setMsg("msg-try", `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
+            $(bar).style.width = percent + "%";
+            setMsg(msg, `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
             if (job.status === "succeeded") return job;
             if (job.status === "failed") throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
             await sleep(1500);
           }
-        } finally { $("job").classList.add("hidden"); }
+        } finally { if (revisions[msg] === revision) $(box).classList.add("hidden"); }
       }
 
       let tryRows = [];
@@ -434,13 +466,38 @@
       $("cmp-cost").addEventListener("change", drawCharts);
 
       async function tryRun() {
+        const revision = revisions["msg-try"];
         const exp = $("um-exp").value.trim(), mid = $("um-pick").value.trim(), hist = $("try-history").value;
         if (!exp || !mid) throw new Error("실험 ID 와 Unlearning 방법 ID 를 모두 넣어 주세요.");
         setMsg("msg-try", "M4 를 시작하는 중…");
         const r = await api("POST", "/api/unlearning", { experiment_id: exp, history: hist, method: "M4", config: { unlearning_method_id: mid } });
-        await waitForJob(r.job_id);
-        const m = await api("GET", `/api/experiments/${exp}/metrics`);
-        const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === r.unlearning_id));
+        if (revision !== revisions["msg-try"]) return;
+        trialJob = { exp, mid, hist, runId: r.unlearning_id, jobId: r.job_id };
+        view?.save();
+        await finishTrial(trialJob, revision);
+      }
+
+      async function finishTrial(job, revision) {
+        try {
+          if (!await waitForJob(job.jobId, "job", "job-bar", "msg-try", revision)) return;
+          await loadTrial(job, revision);
+        } finally {
+          if (trialJob === job) { trialJob = null; view?.save(); }
+        }
+      }
+
+      async function loadTrial({ exp, mid, hist, runId }, revision) {
+        const lookup = ++trialLookup;
+        let m;
+        try { m = await api("GET", `/api/experiments/${encodeURIComponent(exp)}/metrics`); }
+        catch (e) {
+          if (lookup === trialLookup && revision === revisions["msg-try"]) throw e;
+          return;
+        }
+        if (lookup !== trialLookup || revision !== revisions["msg-try"]) return;
+        if (!m.rows.some((row) => row.run_id === runId)) throw new Error("저장된 M4 시험 결과가 없습니다.");
+        const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === runId));
+        tryResult = { exp, mid, hist, runId };
         tryRows = rows.map((x) => ({
           label: x.method === "M4" ? `M4 ${mid}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original",
           short: x.method, color: `var(--${x.method.toLowerCase()})`,
@@ -459,18 +516,27 @@
             <td class="num">${num(x.mia && x.mia.auc)}</td><td class="num">${c.gradient_updates ?? "–"}</td><td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td></tr>`;
         }).join("");
         $("try-wrap").classList.remove("hidden");
-        setMsg("msg-try", `끝났습니다 (${r.unlearning_id}). 같은 실험의 M0 · M2 와 나란히 보여 줍니다.`);
+        setMsg("msg-try", `끝났습니다 (${runId}). 같은 실험의 M0 · M2 와 나란히 보여 줍니다.`);
       }
 
       async function guarded(btn, msg, fn) {
+        const revision = revisions[msg];
         btn.disabled = true;
-        try { await fn(); } catch (e) { setMsg(msg, e.message, true); } finally { btn.disabled = false; }
+        try { await fn(); }
+        catch (e) { if (revision === revisions[msg]) setMsg(msg, e.message, true); }
+        finally {
+          if (revision === revisions[msg]) btn.disabled = false;
+          view?.save();
+        }
       }
       $("preset").addEventListener("change", applyPreset);
       document.querySelectorAll("fieldset input").forEach((i) => i.addEventListener("input", showEquals));
       $("btn-create").addEventListener("click", (e) => guarded(e.target, "msg-create", create));
       $("btn-try-csv").addEventListener("click", downloadTryCsv);
       $("btn-try").addEventListener("click", (e) => guarded(e.target, "msg-try", tryRun));
+      $("reload-methods").addEventListener("click", () => loadList().catch((e) => {
+        if (methodsVisible) setMsg("msg-list", e.message, true);
+      }));
       document.addEventListener("click", (e) => { if (e.target.dataset.use) { $("um-pick").value = e.target.dataset.use; $("um-pick").scrollIntoView({ block: "center" }); } });
 
       // ------------------------------------------------------------------ B3 : 일반 M2 설정 바꾸기 (/improve ④ 에서 옮겨 옴)
@@ -482,6 +548,12 @@
       const deletingB3Runs = new Set();
 
       function setMode(mode) {
+        setActiveMode(mode);
+        view?.save();
+      }
+
+      function setActiveMode(next) {
+        mode = next;
         $("mode-m4").classList.toggle("hidden", mode === "b3");
         $("mode-b3").classList.toggle("hidden", mode !== "b3");
         $("tab-m4").classList.toggle("on", mode !== "b3");
@@ -505,43 +577,57 @@
         if (cfg.ft_early_stopping) parts.push(`자동 멈춤 ${cfg.ft_early_stopping.check_every}/${cfg.ft_early_stopping.patience}`);
         return parts.join(" · ");
       }
-      async function waitB3Job(jobId) {
-        $("b3-job").classList.remove("hidden");
-        try {
-          for (;;) {
-            const job = await api("GET", `/api/jobs/${jobId}`);
-            const p = job.progress || {};
-            const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
-            $("b3-job-bar").style.width = percent + "%";
-            setMsg("b3-msg", `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
-            if (job.status === "succeeded") return job;
-            if (job.status === "failed") throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
-            await sleep(1500);
-          }
-        } finally { $("b3-job").classList.add("hidden"); }
-      }
-      async function loadB3() {
-        const exp = $("b3-exp").value.trim();
+      async function loadB3(exp = $("b3-exp").value.trim(), hist = $("b3-history").value, showMessage = true) {
         if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
-        const d = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(exp)}`);
+        const serial = ++b3Lookup;
+        const revision = revisions["b3-msg"];
+        if (showMessage && b3Job && b3Job.exp !== exp) b3Job.showResult = false;
+        b3Read = showMessage ? { exp, hist } : null;
+        try {
+          const d = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(exp)}`);
+          if (serial !== b3Lookup) return;
+          showB3(d, exp, b3Read?.hist ?? hist, showMessage && revision === revisions["b3-msg"]);
+        } catch (e) {
+          if (serial === b3Lookup) throw e;
+        } finally {
+          if (serial === b3Lookup) { b3Read = null; view?.save(); }
+        }
+      }
+
+      function showB3(d, exp, hist, showMessage) {
         b3Exp = d.experiments.find((e) => e.experiment_id === exp) || null;
+        b3History = hist;
         try {
           const list = JSON.parse(localStorage.getItem("step3-exps") || "[]");
           localStorage.setItem("step3-exps", JSON.stringify([exp, ...list.filter((x) => x !== exp)].slice(0, 10)));
         } catch (e) {}
         drawB3();
+        if (!showMessage) return;
         if (b3Exp && b3Exp.status !== "succeeded") setMsg("b3-msg", `이 실험은 아직 결과가 없습니다 (${b3Exp.status}).`, true);
         else setMsg("b3-msg", "");
       }
       async function runB3() {
+        const revision = revisions["b3-msg"];
+        const lookup = b3Lookup;
         const exp = $("b3-exp").value.trim();
         if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
         const body = { experiment_id: exp, history: $("b3-history").value, method: "M2", config: readB3() };
         setMsg("b3-msg", "재학습하는 중…");
         const r = await api("POST", "/api/unlearning", body);
-        await waitB3Job(r.job_id);
-        await loadB3();
-        setMsg("b3-msg", `재학습을 마쳤습니다 (${r.unlearning_id}). 아래 표에 B3 행으로 추가했습니다.`);
+        if (revision !== revisions["b3-msg"]) return;
+        b3Job = { exp, hist: body.history, jobId: r.job_id, runId: r.unlearning_id, showResult: lookup === b3Lookup };
+        view?.save();
+        await finishB3(b3Job, revision);
+      }
+
+      async function finishB3(job, revision) {
+        try {
+          if (!await waitForJob(job.jobId, "b3-job", "b3-job-bar", "b3-msg", revision)) return;
+          if (job.showResult) await loadB3(job.exp, job.hist, false);
+          if (revision === revisions["b3-msg"]) setMsg("b3-msg", `재학습을 마쳤습니다 (${job.runId}).`);
+        } finally {
+          if (b3Job === job) { b3Job = null; view?.save(); }
+        }
       }
 
       async function deleteB3Run(experimentId, runId) {
@@ -564,8 +650,7 @@
       }
       function b3Rows() {
         if (!b3Exp) return [];
-        const hist = $("b3-history").value;
-        return (b3Exp.rows || []).filter((r) => r.history === hist && (r.method === "M2" || r.method === "M0"));
+        return (b3Exp.rows || []).filter((r) => r.history === b3History && (r.method === "M2" || r.method === "M0"));
       }
       function drawB3() {
         const rows = b3Rows();
@@ -618,19 +703,144 @@
         const button = e.target.closest("button[data-delete-b3-run]");
         if (button) guarded(button, "b3-msg", () => deleteB3Run(button.dataset.experiment, button.dataset.deleteB3Run));
       });
-      for (const id of ["b3-history", "b3-basis"]) $(id).addEventListener("change", drawB3);
+      $("b3-history").addEventListener("change", () => {
+        b3History = $("b3-history").value;
+        if (b3Read) b3Read.hist = b3History;
+        drawB3();
+        view?.save();
+      });
+      $("b3-basis").addEventListener("change", drawB3);
       try {
         $("b3-recent").innerHTML = JSON.parse(localStorage.getItem("step3-exps") || "[]").map((id) => `<option value="${esc(id)}">`).join("");
       } catch (e) {}
       drawB3();
-      // /unlearning-improve?mode=b3&exp=<실험 ID>&history=early|late 로 열면 B3 화면이 바로 열립니다.
       const qs = new URLSearchParams(location.search);
-      if (qs.get("mode") === "b3") {
-        setMode("b3");
-        if (qs.get("history") === "late" || qs.get("history") === "early") $("b3-history").value = qs.get("history");
-        if (qs.get("exp")) { $("b3-exp").value = qs.get("exp"); guarded($("b3-load"), "b3-msg", loadB3); }
+      const linkedB3 = qs.get("mode") === "b3";
+      if (linkedB3) setActiveMode("b3");
+
+      function clearNotice(msg, button, box, bar) {
+        revisions[msg]++;
+        setMsg(msg, "");
+        if (button) $(button).disabled = false;
+        if (box) $(box).classList.add("hidden");
+        if (bar) $(bar).style.width = "0%";
       }
-      loadPresets().then(loadList).catch((e) => setMsg("msg-create", e.message, true));
+
+      function clearTrial() {
+        clearNotice("msg-try", "btn-try", "job", "job-bar");
+        trialJob = tryResult = tryCtx = null;
+        tryRows = [];
+        $("try-table").textContent = "";
+        for (const id of ["try-wrap", "try-csv-row"]) $(id).classList.add("hidden");
+        drawCharts();
+      }
+
+      function clearB3Results() {
+        b3Lookup++;
+        b3Exp = b3Read = null;
+        b3History = "early";
+        if (b3Job) b3Job.showResult = false;
+        drawB3();
+      }
+
+      function snapshotView() {
+        const notices = Object.fromEntries(Object.keys(revisions).map((id) => [id, {
+          text: $(id).textContent, error: $(id).classList.contains("error"),
+        }]));
+        return { mode, notices, createdMethod, methodsVisible, tryResult, trialJob,
+          b3Result: b3Exp && { exp: b3Exp.experiment_id, hist: b3History }, b3Job, b3Read };
+      }
+
+      async function restoreB3({ previous, pending, incoming }) {
+        if (incoming) return guarded($("b3-load"), "b3-msg", loadB3);
+        if (previous) {
+          const lookup = b3Lookup + 1, revision = revisions["b3-msg"];
+          try { await loadB3(previous.exp, previous.hist, false); }
+          catch (e) {
+            if (revision === revisions["b3-msg"] && lookup === b3Lookup) setMsg("b3-msg", e.message, true);
+          }
+          if (lookup !== b3Lookup) return;
+        }
+        if (pending) await guarded($("b3-load"), "b3-msg", () => loadB3(pending.exp, pending.hist));
+      }
+
+      async function restoreView(saved) {
+        const reads = [];
+        setActiveMode(linkedB3 ? "b3" : saved?.mode === "b3" ? "b3" : "m4");
+        if (saved) {
+          for (const id of Object.keys(revisions)) {
+            const note = saved.notices?.[id];
+            if (note) setMsg(id, note.text, note.error);
+          }
+          const preset = presets.find((p) => p.preset === $("preset").value);
+          if (preset) $("preset-desc").textContent = preset.description;
+          showEquals();
+          createdMethod = saved.createdMethod;
+          drawCreated();
+          methodsVisible = saved.methodsVisible !== false;
+          tryResult = saved.tryResult;
+          trialJob = saved.trialJob;
+          b3Job = saved.b3Job;
+          if (tryResult) {
+            const revision = revisions["msg-try"];
+            reads.push(loadTrial(tryResult, revision).catch((e) => {
+              if (revision === revisions["msg-try"]) setMsg("msg-try", e.message, true);
+            }));
+          }
+        }
+        if (methodsVisible) reads.push(loadList().catch((e) => {
+          if (methodsVisible) setMsg("msg-list", e.message, true);
+        }));
+
+        const incoming = linkedB3 && qs.get("exp");
+        if (linkedB3) {
+          const hist = qs.get("history");
+          if (hist === "early" || hist === "late") $("b3-history").value = hist;
+          if (incoming) $("b3-exp").value = incoming;
+          const url = new URL(location.href);
+          for (const param of ["mode", "exp", "history"]) url.searchParams.delete(param);
+          history.replaceState(history.state, "", url);
+        }
+        if (incoming || saved?.b3Result || saved?.b3Read) {
+          reads.push(restoreB3({ previous: saved?.b3Result, pending: saved?.b3Read, incoming }));
+        }
+        if (trialJob) {
+          const job = trialJob, revision = revisions["msg-try"];
+          guarded($("btn-try"), "msg-try", () => finishTrial(job, revision));
+        }
+        if (b3Job) {
+          const job = b3Job, revision = revisions["b3-msg"];
+          guarded($("b3-run"), "b3-msg", () => finishB3(job, revision));
+        }
+        await Promise.allSettled(reads);
+      }
+
+      loadPresets().catch((e) => setMsg("msg-create", e.message, true)).finally(() => {
+        view = PageView.mount({
+          sections: [
+            { selector: "#sec-m4-create", clear: () => {
+              clearNotice("msg-create", "btn-create");
+              createdMethod = null;
+              applyPreset();
+              drawCreated();
+            } },
+            { selector: "#sec-m4-list", clear: () => {
+              clearNotice("msg-list");
+              methodsVisible = false;
+              $("list").textContent = "";
+            } },
+            { selector: "#sec-m4-try", clear: clearTrial },
+            { selector: "#sec-b3-config", clear: () => {
+              clearNotice("b3-msg", "b3-run", "b3-job", "b3-job-bar");
+              $("b3-load").disabled = false;
+              b3Job = null;
+            } },
+            { selector: "#sec-b3-results", clear: clearB3Results },
+          ],
+          snapshot: snapshotView,
+          restore: restoreView,
+        });
+      });
     </script>
     {% include "_library.html" %}
   </body>
