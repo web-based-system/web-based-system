@@ -7,66 +7,21 @@
 | 주소 | 파일 | 화면 |
 |---|---|---|
 | `/` | `templates/index.html` | Step 1 · 데이터 및 삭제 요청 (데이터셋 → 분할 → 삭제 요청) |
-| `/predictions` | `templates/predictions.html` | Step 2 · 개별 이미지 예측 (CNN / Memory Bank / 결합 예측, M1 삭제 전후 비교) |
-| `/experiments` | `templates/experiments.html` | Step 3 · 학습 이력과 Unlearning 결과 비교 |
+| `/experiments` | `templates/experiments.html` | 삭제 실험 · 실험 실행(M0~M3 한 번에), 학습 이력과 삭제 방법별 결과 |
+| `/compare` | `templates/compare.html` | 결과 비교 · 여러 실험(B0~B3, CIFAR-10/SVHN)을 한 표와 막대 그래프로 비교 (`/compare?ids=exp_a,exp_b`) |
 
 Step 1 화면 위쪽에 다른 화면으로 가는 링크가 있습니다.
 
-## Step 2 화면 (`/predictions`)
+## Step 2 화면 → `/experiments` 로 합침
 
-명세서 11장 Step 2의 완료 기준 **"웹에서 이미지를 선택해 CNN·Memory Bank·결합 예측을 확인하고 삭제 전후 차이를 볼 수 있다"** 를 화면으로 만든 것입니다.
-14장 V4(개별 이미지)의 Image Grid, Probability Bar Chart, Prediction Difference, Nearest-neighbor Gallery를 담았습니다.
-
-### 사용 순서
-
-1. **Step 1 화면(`/`)** 에서 분할과 삭제 요청을 만들고, 삭제 요청 ID(예: `cifar10_seed21_S1`)를 확인합니다.
-2. **① 모델과 Memory Bank**: 삭제 요청 ID와 epochs를 넣고 "M0 학습 시작"
-   → 진행 막대가 1.5초마다 올라가고, 끝나면 Base 1000 / Episode 500 / 전체 1500 카드가 나옵니다.
-   이미 학습한 모델은 "모델 ID"에 넣고 "불러오기"로 다시 볼 수 있습니다.
-3. **② 이미지 고르기**: "Episode (삭제 대상)" 또는 "Base (남는 데이터)" 썸네일을 누릅니다. 40장씩 "더 보기".
-   Memory Bank 밖의 이미지(예: public_test)는 sample_id(예: `cifar10_test_000012`)를 직접 넣고 "예측 보기".
-4. **③ 예측 결과**: 큰 이미지, 정답, Base/Episode 여부, 그리고 CNN / k-NN / 결합 예측의 클래스별 확률 막대 (★ = 정답 클래스)
-5. **④ 최근접 이웃 5개**: Memory Bank에서 가장 가까운 이미지 5장 (빨간 테두리 = Episode 항목)
-6. **⑤ M1 실행**: Memory Bank에서 Episode 500개를 지웁니다. 끝나면
-   - 남은 항목 수와 필수 검증(`episode_items_after_is_0`, `cnn_unchanged` 등)
-   - Episode / Public Test 정확도의 삭제 전후 표
-   - ③에 삭제 전(회색)/후(파랑) 막대와 변화(%p), ④에 삭제 전/후 이웃 갤러리가 나란히 나옵니다.
-
-M1은 모델마다 한 번만 실행됩니다. 이미 M1을 한 모델을 불러오면 처음부터 삭제 전후가 함께 보입니다.
-마지막에 본 모델 ID는 브라우저에 기억돼서 다음에 열면 자동으로 불러옵니다.
-
-### 코드 읽는 법 (`predictions.html`의 `<script>`)
-
-위에서 아래로, 화면 순서와 같은 순서로 쓰여 있습니다. `api()`, `setMsg()`, `run()`, `card()`는 `index.html`과 같은 함수입니다.
-
-| 화면 | 함수 | 부르는 API | 하는 일 |
-|---|---|---|---|
-| 공통 | `api(method, url, body)` | – | `fetch`로 서버 호출. 실패하면 서버의 `message`를 에러로 던짐 |
-|   | `waitJob(jobId, ...)` | `GET /api/jobs/<id>` | 학습·M1이 끝날 때까지 1.5초마다 진행률 확인 |
-| ① | `btn-train` 클릭 | `GET /api/deletion-requests/<id>`, `POST /api/models/train` | 삭제 요청의 분할로 M0 학습 + Memory Bank 생성 |
-|   | `loadModel(id)` | `GET /api/models/<id>`, `GET /api/deletion-requests/<id>` | Memory Bank 개수, Base 목록, 삭제 대상 목록 |
-| ② | `selectTab()`, `showMore()` | `GET /api/samples/<sample_id>/image` | 썸네일 그리드 (이미지 주소를 `<img>`에 넣기만 함) |
-| ③④ | `predict()` | `GET /api/predictions/<sample_id>?model_id=...` | 예측 받아오기 |
-|   | `drawPrediction(p)`, `probBars()` | – | 3가지 예측의 확률 막대 (삭제 후가 있으면 전/후 둘 다) |
-|   | `drawNeighbors(p)` | – | 최근접 이웃 5개 갤러리 |
-| ⑤ | `btn-m1` 클릭 | `POST /api/unlearning {"method": "M1"}` | M1 시작 (202 + job_id) |
-|   | `drawM1Result(r)` | – | 남은 개수, 검증, 정확도 전후 표 |
-
-`GET /api/predictions/...` 응답에서 화면이 쓰는 부분은 이것뿐입니다.
-
-```json
-{ "sample_id": "cifar10_train_000327", "label": 9, "role": "episode",
-  "class_names": ["airplane", "..."],
-  "before": { "cnn": {"probs": [10개], "pred": 9},
-              "knn": {"probs": [10개], "pred": 9, "neighbors": [{"sample_id", "label", "role", "distance"} x5]},
-              "combined": {"probs": [10개], "pred": 9} },
-  "after": null }
-```
-`after`는 M1 전에는 `null`, M1 뒤에는 `before`와 같은 모양입니다.
+예전에 따로 있던 Step 2 화면(`/predictions`)은 없앴습니다.
+- **M0 학습**과 **M1 Memory Deletion**은 `/experiments` ①의 **"실험 실행"** 한 번에 같이 됩니다 (Base 모델 ID 를 비우면 Base(M0 + Memory Bank)부터 학습, Early/Late 각각에 M1 · M2 · M3 적용).
+- 이미지 고르기와 예측 보기는 `/experiments` 에서도 뺐습니다. 이미지별 결과는 `/cases` 화면에서 봅니다.
+- 삭제 전후 차이는 실험 뒤 ③(방법별 지표)와 ④(이미지별 예측 변화)에서 봅니다.
 
 ### 화면을 하나 더 만들 때
 
-1. `templates/새화면.html`을 만들고 (`predictions.html`을 복사해서 시작하면 편함)
+1. `templates/새화면.html`을 만들고 (`index.html`을 복사해서 시작하면 편함)
 2. `backend/app.py`의 화면 부분에 함수 하나를 추가합니다.
 
 ```python
@@ -79,15 +34,15 @@ def new_page():
 
 ## Step 3 화면 (`/experiments`)
 
-명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당합니다.
-화면은 위에서 아래로 1~4 구역이고(5 구역은 Step 4에서 추가, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
+명세서 11장 Step 3 **"학습 타임라인 및 결과 비교 화면"** 과 14장 V2(학습 이력), V3(Unlearning 결과 비교)에 해당하고.
+화면은 위에서 아래로 1~4 구역이고(여러 실험 비교는 `/compare` 화면으로 따로 뺐습니다, 아래 참고), 각 그림을 읽는 자세한 방법과 용어(Early/Late, Prediction Gap, MIA AUC 등)는 [experiment.md](experiment.md)에 정리돼 있습니다.
 여기서는 **"이걸 누르면 무엇이 나오고, 그게 무엇을 보여 주는지"** 순서로 설명합니다.
 
 ### ① 실험 실행 / 불러오기
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
-| 분할 ID, 삭제 요청 ID, (선택) Base 모델 ID, 시드, 실행 모드를 넣고 **"실험 실행"** | 진행 막대와 작업 상태(`queued` → `running` → `succeeded`), 끝나면 요약 카드와 아래 2~4 구역 | 같은 Base Checkpoint에서 Early · Late · R_early · R_late 4개를 학습하고, Early/Late 각각에 M1 · M2 · M3를 적용한 **한 번의 실험**. 모든 결과가 같은 데이터·같은 설정에서 나왔다는 것을 보여 줍니다 |
+| 분할 ID, 삭제 요청 ID, (선택) Base 모델 ID, 시드, 실행 모드를 넣고 **"실험 실행"** | 진행 막대와 작업 상태(`queued` → `running` → `succeeded`), 끝나면 요약 카드와 아래 2~4 구역 | Base 모델 ID 를 비우면 Base(M0 CNN + Memory Bank)부터 학습하고, 같은 Base Checkpoint에서 Early · Late · R_early · R_late 4개를 학습하고, Early/Late 각각에 M1 · M2 · M3를 적용한 **한 번의 실험**. 모든 결과가 같은 데이터·같은 설정에서 나왔다는 것을 보여 줍니다 |
 | 실험 ID를 넣고 **"ID로 불러오기"** | 저장된 실험의 요약 카드와 2~4 구역 | 이미 끝난 실험을 다시 보기. 입력 칸에서 최근 실험 ID를 고를 수 있고, `/experiments?id=exp_...`로 열어도 바로 불러옵니다 |
 
 실행 모드 `mock`은 빠른 확인용, `research`는 정식 결과용입니다. Base 모델 ID에 Step 4에서 학습한 B1/B2 모델을 넣으면 그 모델로 실험이 돌아갑니다.
@@ -125,9 +80,9 @@ def new_page():
 
 ---
 
-## Step 4 화면 (`/improve`) + `/experiments` 5 구역
+## Step 4 화면 (`/improve`) + `/compare` (여러 실험 한눈에 비교)
 
-명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, Step 3 화면 맨 아래에 추가된 **5 구역 "여러 실험 함께 비교"** 두 곳입니다.
+명세서 Step 4(모델 개선)와 14장 V5에 해당합니다. 새 화면 `/improve`(`templates/improve.html`)와, `/compare` 의 **"여러 실험 한눈에 비교"** 두 곳입니다.
 `/experiments` 위쪽의 **"Step 4 모델 개선 실험 →"** 링크로 들어갈 수 있습니다.
 
 먼저 모델 구분(태그)의 뜻입니다. 화면 곳곳에서 이 색으로 표시됩니다.
@@ -144,7 +99,7 @@ def new_page():
 1. `/improve` ①에서 B1, B2 모델을 학습합니다 (같은 분할·삭제 요청으로).
 2. ②에서 두 모델의 학습 곡선과 Validation 정확도를 비교합니다.
 3. `/experiments` ①의 **"Base 모델 ID"** 에 B1, B2 모델 ID를 각각 넣고 실험을 실행합니다.
-4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④에서 M2 설정을 바꿔 B3를 만들고, ⑤에서 B0를 등록합니다.
+4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④의 링크로 `/unlearning-improve`의 **일반 M2 설정 바꾸기 (B3)** 로 가서 M2 설정을 바꿔 B3를 만듭니다. (B0 등록 구역은 화면에서 뺐습니다. 이미 등록된 B0는 ③ 비교에 계속 나옵니다.)
 
 ### `/improve` ① CNN 학습 설정과 실행
 
@@ -178,29 +133,25 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 | **"Gap · 비용 기준 집합"** · **"예측 기준"** | Gap 값과 그림이 Forget/Retain/Test, 결합/CNN 만 기준으로 바뀜 | Step 3 화면과 같은 의미 |
 | **학습 시간 대비 성능**의 **"x 축"** (CNN 학습 시간 / Unlearning 시간 / Gradient Update 수) · **"y 축"** (Public Test Accuracy / Prediction Gap / MIA AUC) | 산점도, 점 색 = 모델 구분 | 개선한 모델이 **시간을 더 쓴 만큼** 성능이 올랐는지 (학습 시간 대비 성능 변화) |
 
-### `/improve` ④ Fine-tuning 설정별 비교 (B3)
+### `/improve` ④ → `/unlearning-improve` 일반 M2 설정 바꾸기 (B3)
+
+`/improve` ④는 안내 문구와 **"일반 M2 설정 바꾸기 (B3) 열기"** 링크만 남았습니다. 링크는 `/unlearning-improve?mode=b3&exp=<실험 ID>&history=<early|late>` 로 열려서, ③에서 고른 실험이 바로 채워집니다. 기능은 그대로 **Unlearning 개선** 화면의 "일반 M2 설정 바꾸기 (B3)" 탭으로 옮겼습니다 (같은 `POST /api/unlearning`, `method: "M2"` + `ft_*` 설정이라 결과는 전과 똑같이 B3 행으로 저장되어 ③ 비교, `/compare`, 저장소, 내보내기에서 그대로 보입니다).
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
-| 실험 ID · 학습 시점을 고르고 Step 수, 학습률, **계층 범위**(전체 / 마지막 특징 층 + 분류기 / 분류기만), **Retain 선택**(무작위 / 클래스 균형 / Episode 클래스 절반), **조기 종료**(확인 간격, 참는 횟수)를 바꾼 뒤 **"M2 다시 실행"** | 진행 막대, 끝나면 "`unl_...` 완료 · 아래 표에 추가되었습니다." ③ 비교도 자동으로 다시 불러옴 | 같은 Original 모델에 Fine-tuning 설정만 바꿔 M2를 다시 실행 = **B3** |
-| (자동으로 보임) 설정별 표 | M0(Unlearning 전), 실험 기본 M2, 다시 실행한 M2들. Forget/Test Acc, Gap (F), MIA AUC, Step(계획), 시간, 조기 종료 결과("Step N 로 되돌림" 또는 "끝까지") | Fine-tuning 설정마다 지우기 성능과 비용이 어떻게 달라지는지. 조기 종료면 Validation이 가장 좋았던 Step으로 되돌린 것 |
-| (자동으로 보임) **설정별 Forget Gap · Public Test Accuracy** 막대 | 설정마다 빨강 Forget Gap(왼쪽 축, 낮을수록 좋음)과 회색 Test Accuracy(오른쪽 축, 높을수록 좋음) | Gap은 줄이면서 Test 정확도는 지키는 설정이 좋은 설정 |
+| 실험 ID · 학습 시점을 고르고 Step 수, 학습률, **계층 범위**(전체 / 마지막 특징 층 + 분류기 / 분류기만), **Retain 선택**(무작위 / 클래스 균형 / Episode 클래스 절반), **조기 종료**(확인 간격, 참는 횟수)를 바꾼 뒤 **"이 설정으로 재학습"** | 진행 막대, 끝나면 "재학습을 마쳤습니다 (`unl_...`). 아래 표에 B3 행으로 추가했습니다." | 같은 Original 모델에 Fine-tuning 설정만 바꿔 M2를 다시 실행 = **B3** |
+| **"이 실험의 결과 불러오기"** | 설정별 표 | 이미 한 B3 결과를 다시 보기 |
+| (자동으로 보임) 설정별 표 | M0(Unlearning 전), 실험 기본 M2, 다시 실행한 M2들. Forget/Test Acc, Gap (F), MIA AUC, Step(계획), 시간, 조기 종료 결과 | Fine-tuning 설정마다 지우기 성능과 비용이 어떻게 달라지는지 |
+| (자동으로 보임) **설정별 Forget Gap · Public Test Accuracy** 막대 | 설정마다 빨강 Forget Gap(낮을수록 좋음)과 회색 Test Accuracy(높을수록 좋음) | Gap은 줄이면서 Test 정확도는 지키는 설정이 좋은 설정 |
+| **"예측 기준"** | 결합 / CNN 만 | 표와 그림의 기준 바꾸기 |
 
-③에서 실험을 먼저 불러와야 표가 채워집니다 ("위 3번에서 이 실험을 불러오면…" 안내가 나옴).
+### `/compare` 여러 실험 함께 비교 (Baseline · 개선 모델)
 
-### `/improve` ⑤ 공개 Baseline(B0) 결과 등록
-
-| 누르는 것 | 나오는 것 | 무엇을 설명하나 |
-|---|---|---|
-| 이름, 데이터셋, 시나리오, 학습 시점, 공개 코드 URL, commit hash, 지표(Forget/Retain/Test Acc, Gap (F), MIA AUC, Unlearning 초, 학습 초)를 넣고 **"B0 등록"** | "`b0_...` 를 B0 로 등록했습니다." ③ 비교에 회색 B0 행이 추가됨 | 팀원의 Starting Kit 결과를 학생 모델과 **따로 저장**하고, 같은 표·그림에서 비교 |
-
-### `/experiments` ⑤ 여러 실험 함께 비교 (Baseline · 개선 모델)
-
-Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지만, 고른 시점의 **M0~M3 모든 방법**을 한 번에 펼쳐 봅니다.
+`/compare` 화면입니다 (예전에는 Step 3 화면 맨 아래 구역이었습니다). `/improve` ③과 같은 API를 쓰지만, 고른 시점의 **M0~M3 모든 방법**을 한 번에 펼쳐 봅니다.
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
-| **"지금 실험 추가"** | ①에서 불러온 실험 ID가 입력 칸에 덧붙음 | 실험을 하나씩 보면서 비교 목록 만들기 |
+| **"최근에 연 실험 추가"** | `/experiments` 에서 가장 최근에 연 실험 ID가 입력 칸에 덧붙음 | 실험을 하나씩 보면서 비교 목록 만들기 |
 | 실험 ID를 쉼표로 넣고 **"비교 불러오기"** | "실험 N개 · B0 N개" 문구, 막대 그래프, 표 | 여러 실험(예: B1 실험 vs B2 실험, CIFAR-10 vs SVHN)을 한 화면에서 비교 |
 | **"학습 시점"** (Early / Late) | 그 시점의 행만 보임 | 같은 시점끼리 비교 |
 | **"지표"** (Prediction Gap (Forget) ↓ / Forget Accuracy / Public Test Accuracy ↑ / MIA AUC / 실행 시간 ↓) | 행마다 막대 하나, 막대 색 = 모델 구분(B0 회색 · B1 주황 · B2 파랑 · B3 초록), 아래 글자 = 방법과 구분 | 고른 지표 하나로 모든 모델·방법을 줄 세워 비교 (↓는 낮을수록, ↑는 높을수록 좋음) |
@@ -213,6 +164,5 @@ Step 3 화면 맨 아래 구역입니다. `/improve` ③과 같은 API를 쓰지
 | ① | `fillForm()`, `readForm()`, `showPreview()`, `startTraining()` | `POST /api/models/train`, `GET /api/jobs/<id>` |
 | ② | `loadModels()`, `drawModelTable()`, `drawCurve()` | `GET /api/models/?split_id=...`, `GET /api/models/<id>` |
 | ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
-| ④ | `readFt()`, `runFineTuning()`, `drawFineTuning()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
-| ⑤ | `registerB0()` | `POST /api/baselines/` |
-| `/experiments` ⑤ | `loadMulti()`, `multiRows()`, `drawMulti()` (`experiments.html`) | `GET /api/improvements/compare?experiment_ids=...` |
+| ④ | `updateB3Link()` (링크만. B3 실행 코드는 `unlearning_improve.html`의 `readB3()`, `runB3()`, `drawB3()`) | `POST /api/unlearning {"method": "M2", "config": {...}}` |
+| `/compare` | `loadMulti()`, `multiRows()`, `drawMulti()` (`compare.html`) | `GET /api/improvements/compare?experiment_ids=...` |

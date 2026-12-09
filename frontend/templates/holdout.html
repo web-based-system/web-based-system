@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Holdout 최종 평가</title>
+    <style>
+      :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--text); font:14px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
+      header { padding:20px 24px 8px; max-width:1100px; margin:0 auto; }
+      header h1 { margin:0; font-size:20px; }
+      header p { margin:4px 0 0; color:var(--muted); line-height:1.5; }
+      main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:16px; }
+      section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; min-width:0; }
+      section h2 { margin:0 0 10px; font-size:16px; }
+      .step { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; margin-right:6px; }
+      .warnbox { background:#fff7e6; border:1px solid #f0c36d; border-radius:8px; padding:10px 14px; color:#7a4e00; line-height:1.55; }
+      .row { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+      label { display:grid; gap:4px; color:var(--muted); font-size:12px; }
+      input, select, button { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); }
+      input[type="text"] { width:330px; }
+      button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+      button.ghost { background:#fff; color:var(--accent); }
+      button:disabled { opacity:.5; cursor:default; }
+      .hint { color:var(--muted); font-size:12px; margin:6px 0 0; line-height:1.5; }
+      .msg { font-size:13px; margin-top:8px; }
+      .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+      .hidden { display:none !important; }
+      table { border-collapse:collapse; width:100%; font-size:13px; margin-top:10px; }
+      th, td { padding:6px 8px; border-bottom:1px solid #eef0f4; text-align:left; }
+      th { color:var(--muted); font-weight:600; white-space:nowrap; }
+      td.num { text-align:right; font-variant-numeric:tabular-nums; }
+      .kpis { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+      .kpi { border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-width:160px; }
+      .kpi small { color:var(--muted); display:block; font-size:11px; }
+      .kpi b { font-size:18px; }
+      .tag { display:inline-block; border-radius:4px; padding:1px 6px; color:#fff; font-size:11px; background:#6b7280; }
+      .stage { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+      .stage div { flex:1 1 200px; border:2px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; }
+      .stage div.done { border-color:var(--ok); background:#f2fbf5; }
+      .stage div.cur { border-color:var(--accent); background:#f3f7ff; }
+      .wl { color:var(--bad); }
+      details { margin-top:10px; } summary { cursor:pointer; color:var(--accent); }
+      select.lib-pick { font-size:12px; padding:4px 6px; max-width:280px; border:1px dashed #2f6fde; border-radius:6px; background:#f3f7ff; }
+    </style>
+  </head>
+  <body>
+    {% include "_nav.html" %}
+    <header>
+      <h1>Holdout 최종 평가</h1>
+      <p>
+        학습과 모델 선택에 사용하지 않은 Holdout으로 확정된 모델·방법을 평가합니다.
+      </p>
+    </header>
+
+    <main>
+      <section>
+        <div class="warnbox">
+          모델·방법 선택은 Forget·Retain·Public Test 결과로 마친 뒤, 확정된 조합을 Holdout으로 한 번 평가합니다. Holdout 결과를 보고 조합을 다시 선택하면 독립 평가가 아닙니다.
+          재평가 시 횟수와 경고가 기록됩니다. M4는 웹에서 저장한 설정만 지원하며 오프라인 M4 v2 체크포인트는 지원하지 않습니다. Mock은 최종 성능 평가에 사용할 수 없습니다.
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">1</span>평가 대상</h2>
+        <div class="row">
+          <label>실험
+            <select id="exp"><option value="">불러오는 중…</option></select>
+          </label>
+          <label>Episode 노출 시점
+            <select id="hist">
+              <option value="early">Early</option>
+              <option value="late">Late</option>
+            </select>
+          </label>
+          <label>Unlearning 방법
+            <select id="method">
+              <option value="M1">M1 Memory Deletion</option>
+              <option value="M2" selected>M2 Retain Fine-tuning</option>
+              <option value="M3">M3 Rollback + Replay</option>
+              <option value="M4">M4 History-aware Fine-tuning (저장된 설정)</option>
+              <option value="M0">M0 Original (비교용)</option>
+            </select>
+          </label>
+          <label>개선 모델 실험 결과 (선택)
+            <select id="run"><option value="">기본 실험 결과 사용</option></select>
+          </label>
+        </div>
+        <p class="hint" id="pick-info"></p>
+        <p class="hint">
+          B1·B2는 선택한 실험의 Base 모델입니다. B3는 M2 Fine-tuning 재실행 결과입니다. <a href="/library">실험 항목 저장소</a>
+        </p>
+        <div class="row" style="margin-top:8px">
+          <label>Holdout 데이터 검증
+            <span id="files-info" class="hint" style="margin:0">실험 미선택</span>
+          </label>
+        </div>
+        <details id="labels-box" style="margin-top:10px">
+          <summary>Holdout 정답 파일 관리 (holdout_labels.csv)</summary>
+          <p class="hint">
+            CSV 열은 <code>sample_id,label</code>이며, label은 0~9의 정수입니다. Sample ID는 Holdout 입력과 정확히 일치해야 합니다.
+            형식·행 수·클래스 분포를 검증하며 정답 값은 표시하지 않습니다. 교체 시 이전 파일을 백업하고 변경 이력을 기록합니다.
+          </p>
+          <div class="row">
+            <input type="file" id="lab-file" accept=".csv,text/csv" />
+            <button class="ghost" id="lab-check" type="button">파일 유효성 검증</button>
+            <button id="lab-save" type="button">파일 업로드 및 교체</button>
+          </div>
+          <label style="display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px;margin-top:6px">
+            <input type="checkbox" id="lab-confirm" /> 평가 이력이 있는 분할의 정답 교체에 동의합니다. 기존 평가 결과는 재계산되지 않습니다.
+          </label>
+          <div class="msg" id="lab-msg"></div>
+          <div id="lab-detail"></div>
+          <p class="hint" style="margin-top:8px"><a href="#" id="lab-hist-link">업로드 및 교체 이력 보기</a></p>
+          <div id="lab-hist"></div>
+        </details>
+      </section>
+
+      <section>
+        <h2><span class="step">2</span>최종 평가 실행</h2>
+        <div class="stage" id="stages">
+          <div id="st1"><b>① 평가 모델 확정</b><br /><small>동일한 설정으로 모델을 재현하고 기존 실험 결과와의 일치 여부를 검증합니다.</small></div>
+          <div id="st2"><b>② Holdout 예측 수행</b><br /><small>정답을 사용하지 않고 Holdout 입력으로 예측합니다.</small></div>
+          <div id="st3"><b>③ 정답 기반 성능 평가</b><br /><small>예측·모델 파일의 무결성을 검증한 후 정답으로 평가합니다.</small></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label style="display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px">
+            <input type="checkbox" id="agree" /> Holdout 사용 제한을 확인했으며, 선택한 조합으로 최종 평가를 수행하는 데 동의합니다.
+          </label>
+          <button id="go" disabled>최종 평가 실행</button>
+        </div>
+        <div class="msg" id="run-msg"></div>
+      </section>
+
+      <section id="result" class="hidden">
+        <h2><span class="step">3</span>최종 평가 결과</h2>
+        <div id="result-body"></div>
+      </section>
+
+      <section>
+        <h2><span class="step">4</span>최종 평가 이력</h2>
+        <table id="hist-table">
+          <thead><tr><th>평가 일시</th><th>실험</th><th>모델</th><th>방법</th><th>평가 횟수</th><th>Accuracy</th><th>Prediction Gap</th><th>Gap Reduction</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="hint" id="hist-empty">저장된 최종 평가 이력이 없습니다.</p>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const pct = (v) => (v == null ? "-" : (v * 100).toFixed(1) + "%");
+      const num = (v, d = 4) => (v == null ? "-" : Number(v).toFixed(d));
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const MNAME = { M0: "Original (삭제 전 모델)", M1: "Memory Deletion", M2: "Retain Fine-tuning", M3: "Rollback + Replay", M4: "History-aware Fine-tuning" };
+      const MODEL_TEXT = { final: "최종 모델", M0: "삭제 전 모델", reference: "Reference (삭제 대상 미학습 모델)", reference_ft: "Reference (Fine-tuning 적용)" };
+      const KIND_TEXT = { combined: "결합 예측 (CNN 80% + Memory 20%)", model: "CNN 단독 예측", knn: "Memory (k-NN) 단독 예측" };
+      let OPTIONS = [];
+
+      async function api(method, url, body) {
+        const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.message || r.status + " 오류");
+        return data;
+      }
+      function say(text, cls) { $("run-msg").textContent = text; $("run-msg").className = "msg " + (cls || ""); }
+      function stage(n) {
+        ["st1", "st2", "st3"].forEach((id, i) => ($(id).className = i + 1 < n ? "done" : i + 1 === n ? "cur" : ""));
+      }
+
+      function curExp() { return OPTIONS.find((e) => e.experiment_id === $("exp").value); }
+      function target() {
+        const e = curExp(), run = $("run").value;
+        if (!e) return null;
+        if (run) { const r = e.runs.find((x) => x.run_id === run); return { run_id: run, history: r.history, method: r.method, tag: r.model_tag }; }
+        return { run_id: null, history: $("hist").value, method: $("method").value, tag: e.model_tag };
+      }
+      function key() {
+        const t = target();
+        return t ? `${curExp().experiment_id}|${t.run_id || ""}|${t.history}|${t.method}` : "";
+      }
+      function refreshPick() {
+        const e = curExp();
+        const run = $("run");
+        run.innerHTML = '<option value="">기본 실험 결과 사용</option>' +
+          (e ? e.runs.map((r) => `<option value="${r.run_id}">${r.model_tag} · ${r.method} 재실행 (${r.history === "early" ? "Early" : "Late"}) · ${r.run_id.slice(0, 14)}</option>`).join("") : "");
+        syncRunFields();
+      }
+      function syncRunFields() {
+        const useRun = !!$("run").value;
+        $("hist").disabled = $("method").disabled = useRun;
+        const e = curExp(), t = target();
+        if (!e || !t) { $("pick-info").textContent = ""; $("go").disabled = true; return; }
+        const used = e.evaluations[key()] || 0;
+        $("pick-info").innerHTML =
+          `선택: <b>CNN 모델 ${t.tag}</b> · ${t.history === "early" ? "Early" : "Late"} · <b>${t.method} ${MNAME[t.method]}</b>` +
+          ` · 데이터 ${e.dataset_id} ${e.scenario} · 실행 방식 ${e.run_mode === "mock" ? "Mock (모의 실험)" : "Research (실제 실험)"}` +
+          (used ? ` <span class="wl">· 동일 조합의 기존 평가 횟수: ${used}회</span>` : "");
+        $("go").disabled = !$("agree").checked;
+        loadFiles(e.split_id);
+      }
+      async function loadFiles(splitId) {
+        try {
+          const f = await api("GET", "/api/holdout/files/" + splitId);
+          const i = f.inputs_file, l = f.labels_file;
+          const ok = i.exists && i.rows > 0 && i.images_present === i.rows && l.exists && l.ids_match;
+          $("files-info").innerHTML = (ok ? "✅ " : "⚠️ ") +
+            `입력 이미지 ${i.images_present}/${i.rows}장 · 정답 파일 ${l.exists ? "있음 (" + l.rows + "개, 이미지와 ID " + (l.ids_match ? "일치" : "불일치") + ")" : "없음"}` +
+            " — 정답 값은 공개하지 않습니다";
+        } catch (e) { $("files-info").textContent = "파일 상태를 확인하지 못했습니다: " + e.message; }
+      }
+
+      async function loadOptions() {
+        const d = await api("GET", "/api/holdout/options");
+        OPTIONS = d.experiments;
+        let names = {};  // 저장소(닉네임) 이름
+        try { (await api("GET", "/api/library/?kind=experiment")).items.forEach((i) => (names[i.ref_id] = i.display_name)); } catch (e) {}
+        const cur = $("exp").value;
+        $("exp").innerHTML = OPTIONS.length
+          ? OPTIONS.map((e) => `<option value="${e.experiment_id}">${esc(names[e.experiment_id] || e.experiment_id.slice(0, 16))} · ${e.model_tag} 모델 · ${e.dataset_id} ${e.scenario} (${e.run_mode === "mock" ? "Mock (모의 실험)" : "Research"})</option>`).join("")
+          : '<option value="">완료된 실험이 없습니다.</option>';
+        if (cur && OPTIONS.some((e) => e.experiment_id === cur)) $("exp").value = cur;
+        refreshPick();
+      }
+
+      async function waitJob(jobId) {
+        for (;;) {
+          const { data } = { data: await api("GET", "/api/jobs/" + jobId) };
+          if (data.status === "succeeded") return data;
+          if (data.status === "failed") throw new Error((data.error && data.error.message) || "작업이 실패했습니다");
+          say("모델 재현성 검증 중… " + ((data.progress && data.progress.message) || ""));
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+
+      async function runAll() {
+        const e = curExp(), t = target();
+        if (!e || !t) return;
+        const used = e.evaluations[key()] || 0;
+        $("go").disabled = true;
+        $("result").classList.add("hidden");
+        try {
+          stage(1); say("① 평가 모델 확정 및 재현성 검증 중…");
+          const fin = await api("POST", "/api/holdout/finalize", t.run_id
+            ? { experiment_id: e.experiment_id, run_id: t.run_id }
+            : { experiment_id: e.experiment_id, history: t.history, method: t.method });
+          await waitJob(fin.job_id);
+          stage(2); say("② Holdout 예측 수행 중…");
+          const pred = await api("POST", "/api/holdout/predict", { finalization_id: fin.finalization_id });
+          stage(3); say("③ Holdout 성능 평가 중…");
+          const ev = await api("POST", "/api/holdout/evaluate", { finalization_id: fin.finalization_id, predictions_id: pred.predictions_id });
+          stage(4); say("최종 평가 완료", "ok");
+          showResult(ev, pred);
+          loadOptions().then(() => {}); loadHistory();
+        } catch (err) { say("실패: " + err.message, "err"); stage(0); }
+        $("agree").checked = false; $("go").disabled = true;
+      }
+
+      function metricRow(name, m) {
+        return `<tr><td>${MODEL_TEXT[name]}</td>` +
+          ["combined", "model", "knn"].map((k) => `<td class="num">${pct(m[k].accuracy)}</td>`).join("") +
+          `<td class="num">${num(m.combined.cross_entropy)}</td><td class="num">${num(m.combined.macro_f1, 3)}</td></tr>`;
+      }
+      function showResult(ev, pred) {
+        const r = ev.result, h = r.holdout, g = h.gap.combined, fin = h.models.final.combined, t = r.target;
+        const warn = (r.warnings || []).map((w) => `<div class="warnbox" style="margin:8px 0">⚠️ ${esc(w)}</div>`).join("");
+        const row = r.experiment_row;
+        let html = warn +
+          `<p class="hint">평가 ID <b>${esc(ev.evaluation_id)}</b> · 동일 조합의 ${r.evaluation_number}회차 최종 평가 · CNN 모델 <b>${t.model_tag}</b> · ${t.method} ${MNAME[t.method]} · 이미지 ${h.n_samples}장</p>` +
+          `<div class="kpis">` +
+          `<div class="kpi"><small>최종 모델 Accuracy (결합)</small><b>${pct(fin.accuracy)}</b></div>` +
+          `<div class="kpi"><small>Prediction Gap (Reference 대비)</small><b>${num(g.final_vs_reference)}</b></div>` +
+          (g.gap_reduction != null ? `<div class="kpi"><small>Gap Reduction (삭제 전 ${num(g.m0_vs_reference)} → ${num(g.final_vs_reference)})</small><b>${num(g.gap_reduction)}</b></div>` : "") +
+          `<div class="kpi"><small>macro F1 / Cross-Entropy Loss</small><b>${num(fin.macro_f1, 3)} / ${num(fin.cross_entropy, 3)}</b></div>` +
+          `</div>` +
+          `<h3 style="font-size:13px;margin:16px 0 0">모델별 Holdout Accuracy</h3>` +
+          `<table><thead><tr><th>모델</th><th>결합</th><th>CNN 단독 예측</th><th>Memory 단독 예측</th><th>Cross-Entropy Loss (결합)</th><th>macro F1 (결합)</th></tr></thead><tbody>` +
+          Object.keys(h.models).map((n) => metricRow(n, h.models[n])).join("") + `</tbody></table>` +
+          `<h3 style="font-size:13px;margin:16px 0 0">Prediction Gap (기준 모델과의 예측 확률 차이)</h3>` +
+          `<table><thead><tr><th>예측 방식</th><th>최종 vs Reference</th><th>M0 vs Reference</th><th>Gap Reduction</th>${g.final_vs_reference_ft != null ? "<th>최종 vs Reference(FT)</th>" : ""}</tr></thead><tbody>` +
+          Object.keys(h.gap).map((k) => `<tr><td>${KIND_TEXT[k]}</td><td class="num">${num(h.gap[k].final_vs_reference)}</td><td class="num">${num(h.gap[k].m0_vs_reference)}</td><td class="num">${num(h.gap[k].gap_reduction)}</td>${g.final_vs_reference_ft != null ? `<td class="num">${num(h.gap[k].final_vs_reference_ft)}</td>` : ""}</tr>`).join("") +
+          `</tbody></table>`;
+        const names = r.class_names;
+        html += `<details><summary>클래스별 Accuracy (최종 모델, 결합)</summary><table><thead><tr>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody><tr>${fin.class_accuracy.map((v) => `<td class="num">${pct(v)}</td>`).join("")}</tr></tbody></table></details>`;
+        if (row) {
+          html += `<details><summary>동일 모델의 삭제 실험 결과 비교 (Forget/Retain/Public Test)</summary><table><thead><tr><th></th><th>Forget</th><th>Retain</th><th>Public Test</th></tr></thead><tbody>` +
+            `<tr><td>Accuracy</td>${["forget", "retain", "test"].map((s) => `<td class="num">${pct(row.accuracy[s])}</td>`).join("")}</tr>` +
+            `<tr><td>Prediction Gap</td>${["forget", "retain", "test"].map((s) => `<td class="num">${num(row.gap[s])}</td>`).join("")}</tr></tbody></table>` +
+            `<p class="hint">MIA AUC ${num(row.mia_auc, 3)} · Unlearning Time ${num(row.cost && row.cost.seconds, 1)}초 · Gradient Updates ${row.cost ? row.cost.gradient_updates : "-"}번</p></details>`;
+        }
+        html += `<p class="hint">확인: 모델 파일·예측 파일 해시 일치 ✔ · 재현 확인(저장된 실험 결과와의 최대 차이 ${num(r.checks.reproduction.max_abs_diff, 6)}) ${r.checks.reproduction.passed ? "통과 ✔" : "실패 ✘"} · 예측 확정 후 정답 기반 평가 수행 ·
+          <a href="/api/holdout/predictions/${pred.predictions_id}/file">holdout_predictions.csv 다운로드</a> · <a href="/api/holdout/evaluations/${ev.evaluation_id}" target="_blank">결과 JSON</a></p>`;
+        $("result-body").innerHTML = html;
+        $("result").classList.remove("hidden");
+        $("result").scrollIntoView({ behavior: "smooth" });
+        showMia(ev.evaluation_id);
+      }
+
+      async function loadHistory() {
+        const d = await api("GET", "/api/holdout/evaluations");
+        const tb = $("hist-table").querySelector("tbody");
+        $("hist-empty").classList.toggle("hidden", d.items.length > 0);
+        tb.innerHTML = d.items.map((i) => `<tr>
+          <td>${esc(i.created_at.replace("T", " ").slice(0, 16))}</td>
+          <td>${esc(i.target.experiment_id.slice(0, 16))}</td>
+          <td><span class="tag">${esc(i.target.model_tag)}</span></td>
+          <td>${esc(i.target.method)} · ${i.target.history === "early" ? "Early" : "Late"}</td>
+          <td class="num">${i.evaluation_number}${i.evaluation_number > 1 ? ' <span class="wl">⚠</span>' : ""}</td>
+          <td class="num">${pct(i.summary.accuracy)}</td><td class="num">${num(i.summary.gap)}</td><td class="num">${num(i.summary.gap_reduction)}</td>
+          <td><a href="/api/holdout/evaluations/${i.evaluation_id}" target="_blank">JSON</a></td></tr>`).join("");
+      }
+
+
+      // ---- 정답 파일 올리기 · 교체
+      function curSplit() { const e = curExp(); return e && e.split_id; }
+      async function labUpload(dry) {
+        const sid = curSplit(), f = $("lab-file").files[0];
+        if (!sid) return ($("lab-msg").textContent = "평가 대상 실험이 선택되지 않았습니다.");
+        if (!f) return ($("lab-msg").textContent = "CSV 파일이 선택되지 않았습니다.");
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("dry_run", dry ? "true" : "false");
+        fd.append("confirm_replace", $("lab-confirm").checked ? "true" : "false");
+        const r = await fetch("/api/holdout/files/" + sid + "/labels", { method: "POST", body: fd });
+        const d = await r.json().catch(() => ({}));
+        const msg = $("lab-msg");
+        if (!r.ok && !d.errors) { msg.className = "msg err"; msg.textContent = (d.message || r.status + " 오류"); $("lab-detail").innerHTML = ""; return; }
+        const errs = (d.errors || []).map((x) => `<li class="wl">${esc(x)}</li>`).join("");
+        const warns = (d.warnings || []).map((x) => `<li>⚠️ ${esc(x)}</li>`).join("");
+        msg.className = "msg " + (d.ok && (dry || d.saved) ? "ok" : "err");
+        msg.textContent = d.ok ? (d.saved ? `정답 파일 ${d.action} 완료 (${d.rows}행)` : "파일 유효성 검증 통과 (미저장)") : "파일 유효성 검증에 실패했습니다";
+        $("lab-detail").innerHTML = (errs || warns ? `<ul>${errs}${warns}</ul>` : "") +
+          (d.rows ? `<p class="hint">클래스별 표본 수: ${(d.class_counts || []).map((n, i) => i + ":" + n).join(" · ")} · 기존 최종 평가 횟수: ${d.evaluations_before}번` +
+          (d.sha256 ? `<br>SHA-256 ${d.sha256.slice(0, 16)}…` : "") + (d.backup ? `<br>이전 파일 백업: ${esc(d.backup)}` : "") + `</p>` : "");
+        if (d.saved) loadFiles(sid);
+      }
+      $("lab-check").addEventListener("click", () => labUpload(true).catch((e) => ($("lab-msg").textContent = e.message)));
+      $("lab-save").addEventListener("click", () => labUpload(false).catch((e) => ($("lab-msg").textContent = e.message)));
+      $("lab-hist-link").addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        const sid = curSplit();
+        if (!sid) return;
+        const d = await api("GET", "/api/holdout/files/" + sid + "/labels/history");
+        $("lab-hist").innerHTML = d.items.length
+          ? `<table><thead><tr><th>평가 일시</th><th>변경 유형</th><th>행 수</th><th>해시</th><th>백업</th><th>기존 평가 횟수</th></tr></thead><tbody>` +
+            d.items.map((c) => `<tr><td>${esc(c.time.replace("T", " ").slice(0, 16))}</td><td>${c.action === "replace" ? "교체" : "신규 업로드"}</td><td class="num">${c.rows}</td><td>${esc(c.sha256.slice(0, 12))}…</td><td>${esc(c.backup || "-")}</td><td class="num">${c.evaluations_before}</td></tr>`).join("") + `</tbody></table>`
+          : '<p class="hint">저장된 업로드·교체 이력이 없습니다.</p>';
+      });
+
+      // ---- Holdout 기준 MIA
+      function rocSvg(roc) {
+        const W = 260, H = 220, L = 34, T = 10, R = 10, B = 28, col = { final: "#2f6fde", M0: "#888", reference: "#1f8a4c" };
+        const x = (v) => L + v * (W - L - R), y = (v) => T + (1 - v) * (H - T - B);
+        let g = `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="#fff" stroke="#ccd"/><line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#bbb" stroke-dasharray="4 3"/>`;
+        Object.keys(roc).forEach((n) => { g += `<polyline fill="none" stroke="${col[n]}" stroke-width="2" points="${roc[n].fpr.map((f, i) => x(f) + "," + y(roc[n].tpr[i])).join(" ")}"/>`; });
+        g += `<text x="${L}" y="${H - 8}" font-size="10" fill="#666">FPR</text><text x="2" y="${T + 10}" font-size="10" fill="#666">TPR</text>`;
+        return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+      }
+      async function showMia(evId) {
+        const box = document.createElement("div");
+        box.innerHTML = '<h3 style="font-size:13px;margin:16px 0 0">Holdout MIA (Loss 기반 · CNN 단독 예측)</h3><p class="hint">계산 중…</p>';
+        $("result-body").appendChild(box);
+        try {
+          const m = await api("POST", "/api/holdout/evaluations/" + evId + "/mia");
+          const names = { final: "최종 모델", M0: "삭제 전 모델", reference: "기준 모델" }, col = { final: "#2f6fde", M0: "#888", reference: "#1f8a4c" };
+          box.innerHTML = '<h3 style="font-size:13px;margin:16px 0 0">Holdout MIA (Loss 기반 · CNN 단독 예측)</h3>' +
+            `<div class="row" style="align-items:flex-start;gap:20px">${rocSvg(m.roc)}<div>` +
+            `<table><thead><tr><th>모델</th><th>MIA ROC-AUC</th></tr></thead><tbody>` +
+            Object.keys(m.auc).map((n) => `<tr><td><span style="color:${col[n]}">●</span> ${names[n]}</td><td class="num">${num(m.auc[n], 3)}</td></tr>`).join("") + `</tbody></table>` +
+            `<p class="hint">Member ${m.members}장(삭제 대상 이미지) · Non-member ${m.nonmembers}장(Holdout) · 삭제 실험 화면(Public Test 기준) 값: ${num(m.experiment_auc.final, 3)}<br>${m.notes.map(esc).join("<br>")}</p></div></div>`;
+        } catch (err) { box.innerHTML = `<h3 style="font-size:13px;margin:16px 0 0">Holdout 기준 MIA</h3><p class="hint wl">MIA 분석에 실패했습니다: ${esc(err.message)}</p>`; }
+      }
+
+      $("exp").addEventListener("change", refreshPick);
+      ["hist", "method", "run"].forEach((id) => $(id).addEventListener("change", syncRunFields));
+      $("agree").addEventListener("change", () => ($("go").disabled = !$("agree").checked || !curExp()));
+      $("go").addEventListener("click", runAll);
+      loadOptions().catch((e) => say(e.message, "err"));
+      loadHistory().catch(() => {});
+    </script>
+  </body>
+</html>

@@ -1,0 +1,72 @@
+<!-- 저장소 선택 위젯: ID 입력칸 아래에 "저장소에서 고르기" 목록을 붙입니다 (직접 입력도 그대로 가능).
+     각 화면 맨 아래에서 include 로 불러옵니다. 목록은 GET /api/library/ -->
+<style>
+  select.lib-pick { font-size: 12px; padding: 4px 6px; max-width: 280px; border: 1px dashed #2f6fde;
+    border-radius: 6px; background: #f3f7ff; color: #1d2330; }
+</style>
+<script>
+  (function () {
+    const KIND_TEXT = { pair: "분할·삭제 요청", model: "모델", experiment: "실험", method: "Unlearning 방법" };
+    // [입력칸 id, kind, 여러 개 입력칸(쉼표로 추가)?]
+    const TARGETS = [
+      ["split-id", "pair", false], ["del-id", "pair", false], ["train-del-id", "pair", false],
+      ["model-id", "model", false], ["um-id", "method", false], ["um-pick", "method", false],
+      ["exp-id", "experiment", false], ["ft-exp", "experiment", false], ["um-exp", "experiment", false],
+      ["multi-ids", "experiment", true], ["cmp-ids", "experiment", true],
+    ];
+    const byId = (id) => document.getElementById(id);
+    function setVal(id, v) {
+      const el = byId(id);
+      if (!el) return;
+      el.value = v || "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    async function fill(sel, kind) {
+      let items = [];
+      try {
+        const r = await fetch("/api/library/?kind=" + kind);
+        items = (await r.json()).items || [];
+      } catch (e) {}
+      sel._items = Object.fromEntries(items.map((i) => [i.item_id, i]));
+      sel.innerHTML =
+        `<option value="">저장된 ${KIND_TEXT[kind]} 선택 (${items.length}개)</option>` +
+        items.map((i) => {
+          const o = document.createElement("option");
+          o.value = i.item_id;
+          // 이름 · 짧은 요약 · ID 끝자리 (이름이 자동 이름이면 요약과 겹치므로 요약은 생략)
+          const sh = i.summary && i.summary.short;
+          o.textContent = i.display_name + (i.nickname && sh ? "  ·  " + sh : "") + "  · …" + i.ref_id.slice(-6);
+          return o.outerHTML;
+        }).join("");
+    }
+    function attach([id, kind, multi]) {
+      const input = byId(id);
+      if (!input) return;
+      const sel = document.createElement("select");
+      sel.className = "lib-pick";
+      sel.title = "분할·삭제 요청은 두 ID가 함께 입력됩니다.";
+      (input.closest("label") || input.parentElement).appendChild(sel);
+      fill(sel, kind);
+      sel.addEventListener("mousedown", () => { const cur = sel.value; fill(sel, kind).then(() => (sel.value = cur)); });
+      sel.addEventListener("change", () => {
+        const it = sel._items[sel.value];
+        if (!it) return;
+        if (kind === "pair") {
+          // 분할 ID 와 삭제 요청 ID 는 한 쌍이라 둘 다 채웁니다
+          setVal("split-id", it.split_id);
+          setVal("del-id", it.deletion_request_id);
+          setVal("train-del-id", it.deletion_request_id);
+        } else if (multi) {
+          const cur = input.value.split(",").map((s) => s.trim()).filter(Boolean);
+          if (!cur.includes(it.ref_id)) cur.push(it.ref_id);
+          setVal(id, cur.join(", "));
+        } else {
+          setVal(id, it.ref_id);
+        }
+        sel.value = "";
+      });
+    }
+    TARGETS.forEach(attach);
+  })();
+</script>

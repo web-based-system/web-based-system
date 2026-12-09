@@ -3,1315 +3,601 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>모델 개선 실험</title>
+    <title>Unlearning 개선</title>
     <style>
       :root {
-        --bg: #f6f7f9;
-        --card: #fff;
-        --text: #1d2330;
-        --muted: #677085;
-        --line: #dfe3ea;
-        --accent: #2f6fde;
-        --ok: #1f8a4c;
-        --bad: #c62f2f;
-        /* 모델 구분 */
-        --b0: #6b7280;
-        --b1: #f08c00;
-        --b2: #2f6fde;
-        --b3: #1f8a4c;
-        /* 평가 집합 */
-        --forget: #e2574c;
-        --retain: #8fb3ef;
-        --test: #6b7280;
-        --train: #f2b84b;
-        --val: #2f6fde;
+        --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677085; --line: #dfe3ea;
+        --accent: #2f6fde; --ok: #1f8a4c; --bad: #c62f2f;
+        --m0: #6b7280; --m2: #2f6fde; --m4: #8e44ad;
       }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          "Malgun Gothic",
-          sans-serif;
-        font-size: 14px;
-      }
-      header {
-        padding: 20px 24px 8px;
-        max-width: 1100px;
-        margin: 0 auto;
-      }
-      header h1 {
-        margin: 0;
-        font-size: 20px;
-      }
-      header p {
-        margin: 4px 0 0;
-        color: var(--muted);
-      }
-      header nav {
-        margin-top: 8px;
-        font-size: 13px;
-      }
-      header nav a {
-        color: var(--accent);
-        margin-right: 12px;
-      }
-      main {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 12px 16px 40px;
-        display: grid;
-        gap: 16px;
-      }
-      section {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 16px 18px;
-        min-width: 0;
-      }
-      section h2 {
-        margin: 0 0 12px;
-        font-size: 16px;
-      }
-      h3 {
-        margin: 18px 0 8px;
-        font-size: 13px;
-      }
-      .step {
-        display: inline-block;
-        width: 22px;
-        height: 22px;
-        line-height: 22px;
-        text-align: center;
-        border-radius: 50%;
-        background: var(--accent);
-        color: #fff;
-        font-size: 12px;
-        margin-right: 6px;
-      }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        align-items: end;
-      }
-      fieldset {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 8px 12px 12px;
-        margin: 10px 0 0;
-      }
-      legend {
-        color: var(--muted);
-        font-size: 12px;
-        padding: 0 4px;
-      }
-      label {
-        display: grid;
-        gap: 4px;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      label.check {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        color: var(--text);
-        font-size: 13px;
-      }
-      select,
-      input {
-        font: inherit;
-        padding: 6px 8px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        min-width: 100px;
-      }
-      input.short {
-        min-width: 0;
-        width: 90px;
-      }
-      input.wide {
-        min-width: 320px;
-      }
-      input[type="checkbox"] {
-        min-width: 0;
-      }
-      button {
-        font: inherit;
-        padding: 7px 14px;
-        border: 0;
-        border-radius: 6px;
-        background: var(--accent);
-        color: #fff;
-        cursor: pointer;
-      }
-      button.ghost {
-        background: #e9eef8;
-        color: var(--accent);
-      }
-      button:disabled {
-        opacity: 0.5;
-        cursor: wait;
-      }
-      .msg {
-        margin-top: 10px;
-        color: var(--muted);
-        min-height: 18px;
-      }
-      .msg.error {
-        color: var(--bad);
-      }
-      .hidden {
-        display: none !important;
-      }
-      .note {
-        color: var(--muted);
-        font-size: 12px;
-        margin: 6px 0 0;
-      }
-      .ok {
-        color: var(--ok);
-      }
-      .bad {
-        color: var(--bad);
-      }
-      .legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-        margin: 8px 0 0;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      .legend i {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        border-radius: 2px;
-        margin-right: 4px;
-        vertical-align: -1px;
-      }
-      .legend i.dash {
-        height: 0;
-        border-top: 2px dashed currentColor;
-        border-radius: 0;
-        width: 16px;
-        vertical-align: 3px;
-      }
-      .two {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 20px;
-      }
-      .two > div {
-        min-width: 0;
-      }
-      @media (max-width: 760px) {
-        .two {
-          grid-template-columns: 1fr;
-        }
-        input.wide {
-          min-width: 0;
-          width: 100%;
-        }
-      }
-      .progress {
-        height: 8px;
-        background: #eef1f5;
-        border-radius: 4px;
-        overflow: hidden;
-        margin-top: 10px;
-      }
-      .progress div {
-        height: 100%;
-        background: var(--accent);
-        width: 0;
-        transition: width 0.3s;
-      }
-      .chart {
-        width: 100%;
-        overflow-x: auto;
-      }
-      .chart svg {
-        display: block;
-        width: 100%;
-        height: auto;
-        font-size: 11px;
-        font-family: inherit;
-      }
-      .chart svg text {
-        fill: var(--muted);
-      }
-      .chart .grid-line {
-        stroke: #eef1f5;
-      }
-      .chart .axis {
-        stroke: var(--line);
-      }
-      .table-wrap {
-        overflow-x: auto;
-      }
-      table {
-        border-collapse: collapse;
-        width: 100%;
-        margin-top: 8px;
-      }
-      th,
-      td {
-        border-bottom: 1px solid var(--line);
-        padding: 6px 8px;
-        text-align: left;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      th {
-        color: var(--muted);
-        font-weight: 500;
-        font-size: 12px;
-      }
-      td.num,
-      th.num {
-        text-align: right;
-      }
-      .tag {
-        display: inline-block;
-        padding: 1px 6px;
-        border-radius: 4px;
-        font-size: 11px;
-        background: #eef1f5;
-        color: var(--muted);
-      }
-      .tag.model {
-        color: #fff;
-        font-weight: 600;
-      }
-      .dot {
-        display: inline-block;
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        margin-right: 6px;
-      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px;
+        font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+      header { padding: 20px 24px 8px; max-width: 1100px; margin: 0 auto; }
+      header h1 { margin: 0; font-size: 20px; }
+      header p { margin: 4px 0 0; color: var(--muted); }
+      main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 16px; }
+      section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+      section h2 { margin: 0 0 12px; font-size: 16px; }
+      .step { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%;
+        background: var(--accent); color: #fff; font-size: 12px; margin-right: 6px; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+      fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; flex: 1 1 320px; }
+      legend { font-size: 13px; padding: 0 6px; font-weight: 600; }
+      label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+      label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+      select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 100px; }
+      input.short { min-width: 0; width: 110px; }
+      input.wide { min-width: 300px; }
+      input[type="checkbox"] { min-width: 0; }
+      button { font: inherit; padding: 7px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+      button.ghost { background: #e9eef8; color: var(--accent); }
+      button:disabled { opacity: .5; cursor: wait; }
+      .msg { margin-top: 10px; color: var(--muted); min-height: 18px; }
+      .msg.error { color: var(--bad); }
+      .note { color: var(--muted); font-size: 12px; margin: 6px 0 0; line-height: 1.55; }
+      .hidden { display: none !important; }
+      .ok { color: var(--ok); } .bad { color: var(--bad); }
+      .tag { display: inline-block; padding: 1px 7px; border-radius: 10px; background: #eef1f5; color: var(--muted); font-size: 11px; }
+      .tag.ok { background: #e3f4ea; color: var(--ok); }
+      .tag.m4 { background: var(--m4); color: #fff; }
+      .idbox { margin-top: 12px; padding: 10px 12px; border: 1px solid #cfe6d8; background: #f1faf4; border-radius: 8px; }
+      .idbox code { font-size: 13px; background: #fff; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; user-select: all; }
+      .table-wrap { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      th { color: var(--muted); font-weight: 500; font-size: 12px; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+      .rule div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: #fafbfd; font-size: 13px; line-height: 1.55; }
+      .progress { height: 8px; background: #eef1f5; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+      .progress div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+      .mode { display: grid; gap: 16px; min-width: 0; }
+      .modes { display: flex; flex-wrap: wrap; gap: 10px; }
+      .modes button { background: #e9eef8; color: var(--accent); border: 2px solid transparent; }
+      .modes button.on { background: var(--accent); color: #fff; }
+      .tag.model { color: #fff; }
+      :root { --b1: #f08c00; --b2: #2f6fde; --b3: #1f8a4c; }
+      .eq { display: inline-block; margin-left: 8px; font-size: 12px; }
     </style>
   </head>
   <body>
+    {% include "_nav.html" %}
     <header>
-      <h1>모델 개선 실험</h1>
+      <h1>Unlearning 개선</h1>
       <p>
-        Step 4 · CNN 직접 학습(B1) → 학습 설정 개선(B2) → Fine-tuning 개선(B3)
-        → 공개 Baseline(B0)과 비교합니다. 설정은 Validation 결과로만
-        고르십시오 (Public Test 는 기록용).
+        M4는 학습 이력별 설정, B3는 M2 Fine-tuning 설정을 변경합니다. <a href="/experiments">삭제 실험</a>
       </p>
-      <nav>
-        <a href="/">← Step 1 데이터 및 삭제 요청</a>
-        <a href="/predictions">Step 2 개별 이미지 예측</a>
-        <a href="/experiments">Step 3 학습 이력 · 결과 비교</a>
-        <a href="/api/docs" target="_blank">API 문서</a>
-      </nav>
     </header>
 
     <main>
-      <!-- 1. 학습 설정 -->
+      <div class="modes">
+        <button type="button" id="tab-m4" class="on">M4 · History-aware Fine-tuning</button>
+        <button type="button" id="tab-b3">B3 · Fine-tuning 설정 개선</button>
+      </div>
+      <div class="mode" id="mode-m4">
+      <!-- 1. 방법 만들기 -->
       <section>
-        <h2><span class="step">1</span>CNN 학습 설정과 실행</h2>
-        <div class="row">
+        <h2><span class="step">1</span>M4 방법 설계</h2>
+        <div class="rule">
+          <div><b>노출 시점</b><br />전체 200 Step 중 Episode의 마지막 노출이 Step 100 이하면 Older, 이후면 Recent입니다.
+            정답이나 예측 성능은 구분 기준에 포함되지 않습니다.</div>
+          <div><b>학습 설정</b><br />Older·Recent에 서로 다른 학습률, 업데이트 횟수, 최적 Step 복원 여부를 지정합니다.</div>
+          <div><b>학습 조건</b><br />M2와 같은 Step 200 모델에서 전체 계층을 학습합니다. 배치 크기는 50이며 Base만 사용합니다.</div>
+        </div>
+
+        <div class="row" style="margin-top: 14px">
           <label
-            >분할 ID
-            <input id="split-id" type="text" placeholder="예: split_20835ba5092846d1"
-          /></label>
-          <label
-            >삭제 요청 ID (Base 학습 · Memory Bank)
-            <input id="del-id" type="text" placeholder="예: cifar10_seed21_S1"
-          /></label>
-          <label
-            >미리 채우기
-            <select id="preset">
-              <option value="B1">B1 기본 (명세서 7장)</option>
-              <option value="B2">B2 개선 예시</option>
-            </select>
+            >기본 설정 (Preset)
+            <select id="preset"></select>
           </label>
           <label
-            >모델 구분
-            <select id="f-model_tag">
-              <option value="">자동 (구조·Optimizer·학습률·정규화·증강·조기 종료를 바꾸면 B2)</option>
-              <option value="B1">B1</option>
-              <option value="B2">B2</option>
-            </select>
+            >방법 이름 (선택)
+            <input id="name" class="wide" type="text" maxlength="80" placeholder="예: M4 노출 시점별 학습 설정" />
           </label>
         </div>
-        <fieldset>
-          <legend>CNN 계층 · 채널</legend>
-          <div class="row">
-            <label
-              >구조
-              <select id="f-architecture">
-                <option value="spec">spec · Conv 32→64 (명세서 6.1)</option>
-                <option value="wide">wide · Conv 64→128</option>
-                <option value="deep">deep · Conv 32→64→128</option>
-              </select>
-            </label>
-            <label class="check"><input id="f-batchnorm" type="checkbox" />BatchNorm</label>
-            <label>Dropout <input id="f-dropout" class="short" type="number" step="0.05" min="0" max="0.8" /></label>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>학습률 · Optimizer · Regularization</legend>
-          <div class="row">
-            <label
-              >Optimizer
-              <select id="f-optimizer">
-                <option value="adam">Adam</option>
-                <option value="adamw">AdamW</option>
-                <option value="sgd">SGD (momentum 0.9)</option>
-              </select>
-            </label>
-            <label>학습률 <input id="f-lr" class="short" type="number" step="0.0001" /></label>
-            <label
-              >학습률 일정
-              <select id="f-lr_schedule">
-                <option value="none">고정</option>
-                <option value="cosine">Cosine 감소</option>
-              </select>
-            </label>
-            <label>Weight decay <input id="f-weight_decay" class="short" type="number" step="0.0001" min="0" /></label>
-            <label>Label smoothing <input id="f-label_smoothing" class="short" type="number" step="0.05" min="0" max="0.3" /></label>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>데이터 증강 · 학습 설정 · 학습 중단 조건</legend>
-          <div class="row">
-            <label
-              >증강
-              <select id="f-augmentation">
-                <option value="none">없음</option>
-                <option value="flip">좌우 뒤집기</option>
-                <option value="crop">무작위 자르기 (4px)</option>
-                <option value="crop_flip">자르기 + 뒤집기</option>
-              </select>
-            </label>
-            <label>에폭 <input id="f-epochs" class="short" type="number" min="1" max="100" /></label>
-            <label>Batch <input id="f-batch_size" class="short" type="number" min="8" max="512" /></label>
-            <label class="check"><input id="f-es-enabled" type="checkbox" />조기 종료</label>
-            <label
-              >기준 (Validation)
-              <select id="f-es-monitor">
-                <option value="val_accuracy">Validation 정확도</option>
-                <option value="val_loss">Validation Loss</option>
-              </select>
-            </label>
-            <label>참는 에폭 <input id="f-es-patience" class="short" type="number" min="1" max="50" /></label>
-          </div>
-        </fieldset>
-        <div class="row" style="margin-top: 12px">
-          <button id="btn-train">학습 시작</button>
-          <span class="note" id="config-preview"></span>
+        <p class="note" id="preset-desc"></p>
+
+        <div class="row" style="margin-top: 10px; align-items: stretch">
+          <fieldset id="fs-older">
+            <legend><span class="dot" style="background: var(--m2)"></span>Older — 마지막 노출 Step ≤ 100</legend>
+            <div class="row">
+              <label>Fine-tuning 학습률<input id="older-lr" class="short" type="number" step="any" /></label>
+              <label>가중치 업데이트 횟수<input id="older-steps" class="short" type="number" step="1" /></label>
+              <label class="check" style="margin-top: 16px"><input id="older-restore" type="checkbox" />최적 Step 복원</label>
+            </div>
+          </fieldset>
+          <fieldset id="fs-recent">
+            <legend><span class="dot" style="background: var(--m4)"></span>Recent — 마지막 노출 Step > 100</legend>
+            <div class="row">
+              <label>Fine-tuning 학습률<input id="recent-lr" class="short" type="number" step="any" /></label>
+              <label>가중치 업데이트 횟수<input id="recent-steps" class="short" type="number" step="1" /></label>
+              <label class="check" style="margin-top: 16px"><input id="recent-restore" type="checkbox" />최적 Step 복원</label>
+            </div>
+          </fieldset>
         </div>
-        <div id="job" class="hidden">
-          <div class="progress"><div id="job-bar"></div></div>
-        </div>
-        <div id="msg-train" class="msg"></div>
         <p class="note">
-          SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어 "자르기"만
-          권합니다. 같은 분할·삭제 요청으로 학습해야 B1/B2 를 공정하게 비교할 수
-          있습니다.
+          <b>lr</b>: Adam 학습률 (0.000001 ~ 0.01, M2 기본 0.0001). <b>steps</b>: Gradient Update 횟수 (1 ~ 200, M2 기본 50.
+          50 초과 시 Retain 배치를 추가로 추출합니다). <b>최적 Step 복원</b>: 10 Update마다 Validation Cross-Entropy를 평가하여
+          손실이 가장 낮은 시점의 가중치를 복원합니다. 연속 2회 개선되지 않으면 조기 종료합니다 (steps 10 이상).
+          <span class="eq" id="equals"></span>
         </p>
+
+        <div class="row" style="margin-top: 12px">
+          <button id="btn-create">Unlearning 방법 생성</button>
+        </div>
+        <div id="msg-create" class="msg"></div>
+        <div id="created" class="idbox hidden"></div>
       </section>
 
-      <!-- 2. 모델 목록과 학습 곡선 -->
+      <!-- 2. 저장된 Unlearning 방법 -->
       <section>
-        <h2><span class="step">2</span>학습한 모델 · 에폭별 학습 곡선</h2>
-        <div class="row">
-          <button class="ghost" id="btn-models">이 분할의 모델 불러오기</button>
-          <label
-            >곡선 지표
-            <select id="curve-metric">
-              <option value="accuracy">Accuracy (Train / Validation)</option>
-              <option value="loss">Loss (Train / Validation)</option>
-            </select>
-          </label>
-        </div>
-        <div id="msg-models" class="msg"></div>
+        <h2><span class="step">2</span>저장된 Unlearning 방법</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>곡선</th>
-                <th>구분</th>
-                <th>모델</th>
-                <th>설정</th>
-                <th class="num">에폭 (최고)</th>
-                <th class="num">학습 시간</th>
-                <th class="num">Val Acc</th>
-                <th class="num">Test Acc</th>
-                <th class="num">파라미터</th>
-                <th>상태</th>
+                <th>Unlearning 방법 ID</th><th>이름</th><th>구분</th>
+                <th>Older (학습률 · 업데이트 · 복원)</th><th>Recent (학습률 · 업데이트 · 복원)</th><th>생성 일시</th><th></th>
               </tr>
             </thead>
-            <tbody id="model-table"></tbody>
+            <tbody id="list"></tbody>
           </table>
         </div>
-        <h3 id="curve-title">에폭별 학습 곡선</h3>
-        <div class="chart" id="curve"></div>
-        <div class="legend" id="curve-legend"></div>
+        <p class="note"><a href="/library">방법 이름 관리</a></p>
       </section>
 
-      <!-- 3. B0~B3 비교 -->
+      <!-- 3. 시험 실행 -->
       <section>
-        <h2><span class="step">3</span>B0 ~ B3 모델 비교</h2>
+        <h2><span class="step">3</span>M4 성능 비교</h2>
+        <p class="note" style="margin-top: 0">
+          완료된 실험의 Original 모델에서 M4를 실행합니다. M0·M2는 같은 실험의 결과입니다.
+        </p>
         <div class="row">
+          <label>실험 ID<input id="um-exp" class="wide" type="text" placeholder="예: exp_3f2a..." /></label>
+          <label>Unlearning 방법 ID<input id="um-pick" class="wide" type="text" placeholder="um_..." /></label>
           <label
-            >실험 ID (쉼표로 여러 개)
-            <input id="cmp-ids" class="wide" type="text" list="recent-exps" placeholder="exp_... , exp_..."
-          /></label>
-          <datalist id="recent-exps"></datalist>
-          <button id="btn-compare">비교 불러오기</button>
-        </div>
-        <div class="row" style="margin-top: 10px; gap: 18px">
-          <label
-            >학습 시점
-            <select id="cmp-history">
+            >Episode 노출 시점
+            <select id="try-history">
               <option value="early">Early</option>
               <option value="late">Late</option>
             </select>
           </label>
-          <label
-            >방법 (B1·B2 행)
-            <select id="cmp-method">
-              <option value="M2" selected>M2 Retain Fine-tuning</option>
-              <option value="M0">M0 Original</option>
-              <option value="M1">M1 Memory Deletion</option>
-              <option value="M3">M3 Rollback + Replay</option>
-            </select>
-          </label>
-          <label
-            >Gap · 비용 기준 집합
-            <select id="cmp-subset">
-              <option value="forget">Forget</option>
-              <option value="retain">Retain</option>
-              <option value="test">Public Test</option>
-            </select>
-          </label>
-          <label
-            >예측 기준
-            <select id="cmp-basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
-            </select>
-          </label>
+          <button id="btn-try">M4 성능 평가 실행</button>
         </div>
-        <div id="msg-compare" class="msg"></div>
-        <div id="cmp-body" class="hidden">
-          <h3>Accuracy · Prediction Gap · MIA AUC</h3>
-          <div class="chart" id="cmp-bars"></div>
-          <div class="legend">
-            <span><i style="background: var(--forget)"></i>Forget Acc</span>
-            <span><i style="background: var(--retain)"></i>Retain Acc</span>
-            <span><i style="background: var(--test)"></i>Public Test Acc</span>
-            <span>◆ Prediction Gap · ● MIA AUC (오른쪽 값)</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>구분</th>
-                  <th>실험 / 결과</th>
-                  <th>방법 · 설정</th>
-                  <th class="num">Forget Acc</th>
-                  <th class="num">Retain Acc</th>
-                  <th class="num">Test Acc</th>
-                  <th class="num">Gap</th>
-                  <th class="num">MIA AUC</th>
-                  <th class="num">Unlearning 시간</th>
-                  <th class="num">Grad Update</th>
-                  <th class="num">CNN 학습 시간</th>
-                </tr>
-              </thead>
-              <tbody id="cmp-table"></tbody>
-            </table>
-          </div>
-          <p class="note">
-            개선된 지표(초록)와 악화된 지표(빨강)는 B1 같은 학습 시점·방법 행과 비교한
-            것입니다. 개선·악화 결과를 모두 보고하십시오.
-          </p>
+        <div id="job" class="hidden"><div class="progress"><div id="job-bar"></div></div></div>
+        <div id="msg-try" class="msg"></div>
+        <div class="table-wrap hidden" id="try-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>방법</th><th class="num">Forget Accuracy</th><th class="num">Retain Accuracy</th><th class="num">Public Test Accuracy</th>
+                <th class="num">Prediction Gap (Forget)</th><th class="num">Gap Reduction</th><th class="num">MIA AUC</th>
+                <th class="num">가중치 업데이트 횟수</th><th class="num">실행 시간 (초)</th>
+              </tr>
+            </thead>
+            <tbody id="try-table"></tbody>
+          </table>
+        </div>
 
-          <!-- 4. 학습 시간 대비 성능 -->
-          <h3>학습 시간 대비 성능</h3>
-          <div class="row">
-            <label
-              >x 축
-              <select id="sc-x">
-                <option value="train">CNN 학습 시간 (초)</option>
-                <option value="unlearn">Unlearning 시간 (초)</option>
-                <option value="updates">Gradient Update 수</option>
+        <div class="row hidden" id="try-csv-row" style="margin-top: 12px">
+          <button id="btn-try-csv">비교 결과 다운로드 (CSV)</button>
+        </div>
+
+        <div id="charts" class="hidden">
+          <div class="row" style="margin-top: 14px">
+            <label>평가 데이터
+              <select id="cmp-subset">
+                <option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option>
               </select>
             </label>
-            <label
-              >y 축
-              <select id="sc-y">
-                <option value="test_acc">Public Test Accuracy</option>
-                <option value="gap">Prediction Gap (기준 집합)</option>
-                <option value="mia">MIA AUC</option>
+            <label>계산 비용 지표
+              <select id="cmp-cost">
+                <option value="seconds">실행 시간 (초)</option>
+                <option value="gradient_updates">가중치 업데이트 횟수</option>
               </select>
             </label>
           </div>
-          <div class="chart" id="scatter"></div>
-          <div class="legend" id="tag-legend"></div>
+          <div class="three">
+            <div>
+              <h3>Accuracy (Forget / Retain / Public Test)</h3>
+              <div class="chart" id="bars"></div>
+              <div class="legend">
+                <span><i style="background: var(--forget)"></i>Forget</span>
+                <span><i style="background: var(--retain)"></i>Retain</span>
+                <span><i style="background: var(--test)"></i>Public Test</span>
+              </div>
+            </div>
+            <div>
+              <h3 id="scatter-title">계산 비용과 Prediction Gap의 관계</h3>
+              <div class="chart" id="scatter"></div>
+              <div class="legend">
+                <span><i style="background: var(--m0)"></i>M0 Original</span>
+                <span><i style="background: var(--m2)"></i>M2 Retain Fine-tuning</span>
+                <span><i style="background: var(--m4)"></i>M4</span>
+              </div>
+            </div>
+            <div>
+              <h3>MIA ROC 곡선 (Loss 기반)</h3>
+              <div class="chart" id="roc"></div>
+              <div class="legend" id="roc-legend"></div>
+            </div>
+          </div>
         </div>
+        <p class="note" id="charts-empty">Prediction Gap 감소가 Retain·Public Test Accuracy 저하를 동반하는지 함께 확인합니다.</p>
       </section>
+      </div>
 
-      <!-- 5. Fine-tuning 설정별 비교 -->
+      <!-- B3: 일반 M2 설정 바꾸기 (/improve 에서 옮겨 온 기능) -->
+      <div class="mode hidden" id="mode-b3">
       <section>
-        <h2><span class="step">4</span>Fine-tuning 설정별 비교 (B3)</h2>
+        <h2><span class="step">1</span>B3 · Fine-tuning 설정 개선</h2>
+        <p class="note" style="margin-top: 0">
+          선택한 실험의 Original 모델에서 M2를 다시 실행하며 결과는 B3로 저장됩니다.
+          <a href="/improve">설정별 비교</a> · <a href="/compare">실험 간 비교</a>
+        </p>
         <div class="row">
-          <label
-            >실험 ID
-            <input id="ft-exp" type="text" list="recent-exps" placeholder="exp_..."
-          /></label>
-          <label
-            >학습 시점
-            <select id="ft-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
+          <label>실험 ID<input id="b3-exp" class="wide" type="text" list="b3-recent" placeholder="exp_..." /></label>
+          <datalist id="b3-recent"></datalist>
+          <label>Episode 노출 시점
+            <select id="b3-history"><option value="early">Early</option><option value="late">Late</option></select>
           </label>
-          <label>Step 수 <input id="ft-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
-          <label>학습률 <input id="ft-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
-          <label
-            >계층 범위
-            <select id="ft-layers">
+          <label>가중치 업데이트 횟수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
+          <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
+          <label>학습 대상 계층
+            <select id="b3-layers">
               <option value="all">전체</option>
               <option value="last">마지막 특징 층 + 분류기</option>
               <option value="classifier">분류기만</option>
             </select>
           </label>
-          <label
-            >Retain 선택
-            <select id="ft-retain">
+          <label>Retain 데이터 선택 방식
+            <select id="b3-retain">
               <option value="random">무작위 (기존 M2)</option>
               <option value="class_balanced">클래스 균형</option>
               <option value="episode_classes">Episode 클래스 절반</option>
             </select>
           </label>
-          <label class="check"><input id="ft-es" type="checkbox" />조기 종료 (Validation)</label>
-          <label>확인 간격 <input id="ft-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
-          <label>참는 횟수 <input id="ft-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
-          <button id="btn-ft">M2 다시 실행</button>
+          <label class="check"><input id="b3-es" type="checkbox" />조기 종료</label>
+          <label>검증 주기 (Step)<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
+          <label>조기 종료 대기 횟수 (Patience)<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
+          <button id="b3-run">Fine-tuning 실행</button>
+          <button id="b3-load" class="ghost">기존 실험 결과 불러오기</button>
         </div>
-        <div id="ft-job" class="hidden">
-          <div class="progress"><div id="ft-job-bar"></div></div>
+        <div id="b3-job" class="hidden"><div class="progress"><div id="b3-job-bar"></div></div></div>
+        <div id="b3-msg" class="msg"></div>
+      </section>
+
+      <section>
+        <h2><span class="step">2</span>Fine-tuning 결과 비교</h2>
+        <div class="row" style="margin-bottom: 8px">
+          <label>예측 기준
+            <select id="b3-basis">
+              <option value="combined">결합 예측 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 단독 예측</option>
+            </select>
+          </label>
         </div>
-        <div id="msg-ft" class="msg"></div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>구분</th>
-                <th>실행</th>
-                <th>설정</th>
-                <th class="num">Forget Acc</th>
-                <th class="num">Test Acc</th>
-                <th class="num">Gap (F)</th>
-                <th class="num">MIA AUC</th>
-                <th class="num">Step (계획)</th>
-                <th class="num">시간 (초)</th>
-                <th>조기 종료</th>
+                <th>구분</th><th>실행</th><th>설정</th>
+                <th class="num">Forget Accuracy</th><th class="num">Public Test Accuracy</th><th class="num">Prediction Gap (Forget)</th><th class="num">MIA AUC</th>
+                <th class="num">계획 업데이트 횟수</th><th class="num">실행 시간 (초)</th><th>조기 종료</th>
               </tr>
             </thead>
-            <tbody id="ft-table"></tbody>
+            <tbody id="b3-table"></tbody>
           </table>
         </div>
-        <h3>설정별 Forget Gap · Public Test Accuracy</h3>
-        <div class="chart" id="ft-chart"></div>
+        <h3 class="chart-title">설정별 Prediction Gap (Forget) · Public Test Accuracy</h3>
+        <div class="chart" id="b3-chart"></div>
         <div class="legend">
-          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget) ↓ 좋음</span>
-          <span><i style="background: var(--test)"></i>Public Test Accuracy ↑ 좋음</span>
+          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget) · 낮을수록 기준 예측과 유사</span>
+          <span><i style="background: var(--test)"></i>Public Test Accuracy · 높을수록 정분류 비율 증가</span>
         </div>
       </section>
-
-      <!-- 6. B0 등록 -->
-      <section>
-        <h2><span class="step">5</span>공개 Baseline(B0) 결과 등록</h2>
-        <p class="note" style="margin-top: 0">
-          팀원이 NeurIPS Starting Kit 로 얻은 결과를 넣으면 위 비교에 B0 로 나옵니다.
-          학생이 직접 학습한 모델과 따로 저장됩니다.
-        </p>
-        <div class="row">
-          <label>이름 <input id="b0-name" type="text" placeholder="Starting Kit baseline" /></label>
-          <label
-            >데이터셋
-            <select id="b0-dataset">
-              <option value="cifar10">CIFAR-10</option>
-              <option value="svhn">SVHN</option>
-            </select>
-          </label>
-          <label
-            >시나리오
-            <select id="b0-scenario">
-              <option value="">–</option>
-              <option value="S1">S1</option>
-              <option value="S2">S2</option>
-            </select>
-          </label>
-          <label
-            >학습 시점
-            <select id="b0-history">
-              <option value="">–</option>
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label>공개 코드 URL <input id="b0-url" type="text" /></label>
-          <label>commit hash <input id="b0-commit" type="text" /></label>
-        </div>
-        <div class="row" style="margin-top: 10px">
-          <label>Forget Acc <input id="b0-acc-forget" class="short" type="number" step="0.001" /></label>
-          <label>Retain Acc <input id="b0-acc-retain" class="short" type="number" step="0.001" /></label>
-          <label>Test Acc <input id="b0-acc-test" class="short" type="number" step="0.001" /></label>
-          <label>Gap (F) <input id="b0-gap-forget" class="short" type="number" step="0.001" /></label>
-          <label>MIA AUC <input id="b0-mia" class="short" type="number" step="0.001" /></label>
-          <label>Unlearning 초 <input id="b0-seconds" class="short" type="number" step="0.1" /></label>
-          <label>학습 초 <input id="b0-train-seconds" class="short" type="number" step="0.1" /></label>
-          <button id="btn-b0">B0 등록</button>
-        </div>
-        <div id="msg-b0" class="msg"></div>
-      </section>
+      </div>
     </main>
 
+    {% include "_charts.html" %}
     <script>
-      // ------------------------------------------------------------------ 공통
-      const TAGS = {
-        B0: { name: "B0 공개 Baseline", color: "var(--b0)" },
-        B1: { name: "B1 직접 학습 기본", color: "var(--b1)" },
-        B2: { name: "B2 학습 설정 개선", color: "var(--b2)" },
-        B3: { name: "B3 Fine-tuning 개선", color: "var(--b3)" },
-      };
-      const PRESETS = {
-        B1: {
-          architecture: "spec", batchnorm: false, dropout: 0, optimizer: "adam", lr: 0.001,
-          lr_schedule: "none", weight_decay: 0, label_smoothing: 0, augmentation: "none",
-          epochs: 5, batch_size: 50,
-          early_stopping: { enabled: false, monitor: "val_accuracy", patience: 3 },
-        },
-        B2: {
-          architecture: "wide", batchnorm: true, dropout: 0.3, optimizer: "adamw", lr: 0.001,
-          lr_schedule: "cosine", weight_decay: 0.0005, label_smoothing: 0.05, augmentation: "crop_flip",
-          epochs: 15, batch_size: 64,
-          early_stopping: { enabled: true, monitor: "val_accuracy", patience: 3 },
-        },
-      };
-      const LINE_COLORS = ["#2f6fde", "#d9480f", "#1f8a4c", "#7048e8", "#c2255c", "#0c8599", "#e67700", "#5c7cfa"];
-
-      let models = []; // GET /api/models/
-      const modelDetail = {}; // model_id → GET /api/models/{id}
-      const shownModels = new Set();
-      let compare = null; // GET /api/improvements/compare
-
       const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString("ko-KR"));
-      const pct = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
-      const num = (x, d = 3) => (x == null ? "–" : Number(x).toFixed(d));
-      const short = (id) => (id ? id.slice(0, 12) : "–");
-      const esc = (s) =>
-        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const pct = (v) => (v == null ? "–" : (v * 100).toFixed(1) + "%");
+      const num = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
+      let presets = [];
+      let BASE = null;
 
       async function api(method, url, body) {
-        const res = await fetch(url, {
-          method,
-          headers: body ? { "Content-Type": "application/json" } : {},
-          body: body ? JSON.stringify(body) : undefined,
-        });
+        const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const detail = data.errors ? " " + JSON.stringify(data.errors) : "";
-          throw new Error(`${res.status} · ${data.message || "요청 실패"}${detail}`);
-        }
+        if (!res.ok) throw new Error(`${res.status} · ${data.message || "요청 실패"}${data.errors ? " " + JSON.stringify(data.errors) : ""}`);
         return data;
       }
+      function setMsg(id, text, err = false) { $(id).textContent = text; $(id).className = "msg" + (err ? " error" : ""); }
 
-      function setMsg(id, text, isError = false) {
-        $(id).textContent = text;
-        $(id).className = "msg" + (isError ? " error" : "");
+      function readParams() {
+        const side = (b) => ({ lr: Number($(b + "-lr").value), steps: Number($(b + "-steps").value), restore_best: $(b + "-restore").checked });
+        return { older: side("older"), recent: side("recent") };
       }
-
-      async function run(button, msgId, work) {
-        button.disabled = true;
-        try {
-          await work();
-        } catch (e) {
-          setMsg(msgId, e.message, true);
-        } finally {
-          button.disabled = false;
+      function fillParams(p) {
+        for (const b of ["older", "recent"]) {
+          $(b + "-lr").value = p[b].lr; $(b + "-steps").value = p[b].steps; $(b + "-restore").checked = p[b].restore_best;
         }
+        showEquals();
+      }
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      function showEquals() {
+        const eq = BASE && same(readParams(), BASE);
+        $("equals").innerHTML = eq ? `<span class="tag ok">M2 기본 설정과 동일</span>` : `<span class="tag m4">M2 기본 설정과 다름</span>`;
+      }
+      const sideText = (s) => `${s.lr} · ${s.steps} · ${s.restore_best ? "복원" : "미복원"}`;
+
+      async function loadPresets() {
+        const d = await api("GET", "/api/unlearning-methods/presets");
+        presets = d.items;
+        BASE = presets.find((p) => p.preset === "baseline").params;
+        $("preset").innerHTML = presets.map((p) => `<option value="${p.preset}">${esc(p.label)}</option>`).join("");
+        applyPreset();
+      }
+      function applyPreset() {
+        const p = presets.find((x) => x.preset === $("preset").value);
+        $("preset-desc").textContent = p.description;
+        fillParams(p.params);
       }
 
-      async function waitForJob(jobId, barId, boxId, msgId) {
-        $(boxId).classList.remove("hidden");
+      async function loadList() {
+        const d = await api("GET", "/api/unlearning-methods/");
+        $("list").innerHTML = d.items.length
+          ? d.items.map((m) => `<tr><td><code>${esc(m.unlearning_method_id)}</code></td><td>${esc(m.name || "")}</td>
+              <td>${m.equals_m2 ? `<span class="tag ok">M2와 동일</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}</td>
+              <td>${sideText(m.params.older)}</td><td>${sideText(m.params.recent)}</td>
+              <td>${new Date(m.created_at).toLocaleString("ko-KR")}</td>
+              <td><button class="ghost" data-use="${esc(m.unlearning_method_id)}">성능 평가에 적용</button>
+                  <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">삭제 실험에 적용</a></td></tr>`).join("")
+          : `<tr><td colspan="7" class="note">저장된 Unlearning 방법이 없습니다.</td></tr>`;
+      }
+
+      async function create() {
+        const body = { preset: "baseline", name: $("name").value.trim(), params: readParams() };
+        setMsg("msg-create", "방법 저장 중…");
+        const m = await api("POST", "/api/unlearning-methods/", body);
+        $("created").innerHTML = `<b>방법 저장 완료</b> ID: <code>${esc(m.unlearning_method_id)}</code>
+          ${m.equals_m2 ? `<span class="tag ok">M2 기본 설정과 동일</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}<br />
+          <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">생성한 방법을 삭제 실험에 적용</a>
+          `;
+        $("created").classList.remove("hidden");
+        $("um-pick").value = m.unlearning_method_id;
+        setMsg("msg-create", "");
+        await loadList();
+      }
+
+      async function waitForJob(jobId) {
+        $("job").classList.remove("hidden");
         try {
           for (;;) {
             const job = await api("GET", `/api/jobs/${jobId}`);
             const p = job.progress || {};
             const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
-            $(barId).style.width = percent + "%";
-            setMsg(msgId, `작업 ${job.job_id} · ${job.status}` + (p.message ? ` · ${p.message}` : "") + ` (${Math.round(percent)}%)`);
+            $("job-bar").style.width = percent + "%";
+            setMsg("msg-try", `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
             if (job.status === "succeeded") return job;
-            if (job.status === "failed")
-              throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
+            if (job.status === "failed") throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
             await sleep(1500);
           }
-        } finally {
-          $(boxId).classList.add("hidden");
-        }
+        } finally { $("job").classList.add("hidden"); }
       }
 
-      const tagCell = (tag) =>
-        `<span class="tag model" style="background:${(TAGS[tag] || {}).color || "#888"}">${tag || "?"}</span>`;
-
-      function remember(key, id) {
-        try {
-          const list = JSON.parse(localStorage.getItem(key) || "[]");
-          localStorage.setItem(key, JSON.stringify([id, ...list.filter((x) => x !== id)].slice(0, 10)));
-        } catch (e) {}
+      let tryRows = [];
+      let tryCtx = null;
+      // 시험 결과 비교표를 CSV 로 저장합니다 (Excel 에서 한글이 깨지지 않도록 UTF-8 BOM 포함).
+      function downloadTryCsv() {
+        if (!tryCtx) return;
+        const { exp, mid, hist, rows } = tryCtx;
+        const head = ["experiment_id", "unlearning_method_id", "history", "method", "forget_acc", "retain_acc", "test_acc",
+          "gap_forget", "gap_retain", "gap_test", "gap_reduction_forget", "mia_auc", "seconds", "gradient_updates"];
+        const cell = (v) => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        const lines = rows.map((r) => {
+          const c = r.cost || {}, a = r.accuracy || {}, g = r.gap || {};
+          return [exp, r.method === "M4" ? mid : "", hist, r.method, a.forget, a.retain, a.test, g.forget, g.retain, g.test,
+            r.method === "M0" ? "" : (r.gap_reduction || {}).forget, r.mia && r.mia.auc, c.seconds, c.gradient_updates].map(cell).join(",");
+        });
+        const blob = new Blob(["\ufeff" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `m4_trial_${exp}_${mid}_${hist}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
       }
-      function recall(key) {
-        try {
-          return JSON.parse(localStorage.getItem(key) || "[]");
-        } catch (e) {
-          return [];
-        }
+      function drawCharts() {
+        $("charts").classList.toggle("hidden", !tryRows.length);
+        $("charts-empty").classList.toggle("hidden", !!tryRows.length);
+        if (!tryRows.length) return;
+        const sub = $("cmp-subset").value, ck = $("cmp-cost").value;
+        const subName = { forget: "Forget", retain: "Retain", test: "Public Test" }[sub];
+        $("scatter-title").textContent = `계산 비용과 Prediction Gap의 관계 (${subName})`;
+        UCharts.bars($("bars"), tryRows);
+        UCharts.scatter($("scatter"), tryRows, sub, ck, $("cmp-cost").selectedOptions[0].textContent);
+        UCharts.roc($("roc"), $("roc-legend"), tryRows);
+      }
+      $("cmp-subset").addEventListener("change", drawCharts);
+      $("cmp-cost").addEventListener("change", drawCharts);
+
+      async function tryRun() {
+        const exp = $("um-exp").value.trim(), mid = $("um-pick").value.trim(), hist = $("try-history").value;
+        if (!exp || !mid) throw new Error("실험과 Unlearning 방법이 필요합니다.");
+        setMsg("msg-try", "M4 실행 중…");
+        const r = await api("POST", "/api/unlearning", { experiment_id: exp, history: hist, method: "M4", config: { unlearning_method_id: mid } });
+        await waitForJob(r.job_id);
+        const m = await api("GET", `/api/experiments/${exp}/metrics`);
+        const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === r.unlearning_id));
+        tryRows = rows.map((x) => ({
+          label: x.method === "M4" ? `M4 ${mid}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original",
+          short: x.method, color: `var(--${x.method.toLowerCase()})`,
+          acc: x.accuracy, gap: x.gap, cost: x.cost || {},
+          auc: x.mia && x.mia.auc, fpr: x.mia && x.mia.fpr, tpr: x.mia && x.mia.tpr,
+        }));
+        tryCtx = { exp, mid, hist, rows };
+        $("try-csv-row").classList.remove("hidden");
+        drawCharts();
+        $("try-table").innerHTML = rows.map((x) => {
+          const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">M4</span> ${esc(mid)}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original";
+          const gr = x.method === "M0" ? null : (x.gap_reduction || {}).forget;
+          return `<tr><td>${name}${x.m4 ? ` <span class="tag">${x.m4.bin} · lr ${x.m4.applied.lr} · ${x.m4.applied.steps} Update</span>` : ""}</td>
+            <td class="num">${pct(x.accuracy.forget)}</td><td class="num">${pct(x.accuracy.retain)}</td><td class="num">${pct(x.accuracy.test)}</td>
+            <td class="num">${num(x.gap.forget)}</td><td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>
+            <td class="num">${num(x.mia && x.mia.auc)}</td><td class="num">${c.gradient_updates ?? "–"}</td><td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td></tr>`;
+        }).join("");
+        $("try-wrap").classList.remove("hidden");
+        setMsg("msg-try", `M4 실행 완료 · ${r.unlearning_id}`);
       }
 
-      // ------------------------------------------------------------------ SVG 도우미
-      const scale = (d0, d1, r0, r1) => (v) =>
-        d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
-      function niceTicks(lo, hi, count = 5) {
-        if (hi === lo) return [lo];
-        const raw = (hi - lo) / count;
-        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-        const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
-        const ticks = [];
-        for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(10));
-        return ticks;
+      async function guarded(btn, msg, fn) {
+        btn.disabled = true;
+        try { await fn(); } catch (e) { setMsg(msg, e.message, true); } finally { btn.disabled = false; }
       }
-      function yAxis(ticks, y, x0, x1, label) {
-        return ticks
-          .map(
-            (t) =>
-              `<line class="grid-line" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/>` +
-              `<text x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${label(t)}</text>`,
-          )
-          .join("");
+      $("preset").addEventListener("change", applyPreset);
+      document.querySelectorAll("fieldset input").forEach((i) => i.addEventListener("input", showEquals));
+      $("btn-create").addEventListener("click", (e) => guarded(e.target, "msg-create", create));
+      $("btn-try-csv").addEventListener("click", downloadTryCsv);
+      $("btn-try").addEventListener("click", (e) => guarded(e.target, "msg-try", tryRun));
+      document.addEventListener("click", (e) => { if (e.target.dataset.use) { $("um-pick").value = e.target.dataset.use; $("um-pick").scrollIntoView({ block: "center" }); } });
+
+      // ------------------------------------------------------------------ B3 : 일반 M2 설정 바꾸기 (/improve ④ 에서 옮겨 옴)
+      const short = (id) => (id ? id.slice(0, 12) : "–");
+      const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString("ko-KR"));
+      const TAG_COLOR = { B1: "var(--b1)", B2: "var(--b2)", B3: "var(--b3)" };
+      const tagCell = (t) => `<span class="tag model" style="background:${TAG_COLOR[t] || "#888"}">${t || "?"}</span>`;
+      let b3Exp = null;
+
+      function setMode(mode) {
+        $("mode-m4").classList.toggle("hidden", mode === "b3");
+        $("mode-b3").classList.toggle("hidden", mode !== "b3");
+        $("tab-m4").classList.toggle("on", mode !== "b3");
+        $("tab-b3").classList.toggle("on", mode === "b3");
       }
-      const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
+      const basisCnn = () => $("b3-basis").value === "cnn";
+      const b3Acc = (r, k) => (basisCnn() ? ((r.cnn || {}).accuracy || {})[k] : (r.accuracy || {})[k]);
+      const b3Gap = (r, k) => (basisCnn() ? ((r.cnn || {}).gap || {})[k] : (r.gap || {})[k]);
+      const b3Auc = (r) => (basisCnn() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
 
-      // ------------------------------------------------------------------ 1. 학습 설정
-      const FIELDS = ["architecture", "dropout", "optimizer", "lr", "lr_schedule", "weight_decay",
-        "label_smoothing", "augmentation", "epochs", "batch_size"];
-
-      function fillForm(cfg) {
-        for (const k of FIELDS) $("f-" + k).value = cfg[k];
-        $("f-batchnorm").checked = !!cfg.batchnorm;
-        $("f-es-enabled").checked = !!cfg.early_stopping.enabled;
-        $("f-es-monitor").value = cfg.early_stopping.monitor;
-        $("f-es-patience").value = cfg.early_stopping.patience;
-        showPreview();
-      }
-
-      function readForm() {
-        const cfg = {};
-        for (const k of FIELDS) {
-          const el = $("f-" + k);
-          cfg[k] = el.type === "number" ? Number(el.value) : el.value;
-        }
-        cfg.batchnorm = $("f-batchnorm").checked;
-        cfg.early_stopping = {
-          enabled: $("f-es-enabled").checked,
-          monitor: $("f-es-monitor").value,
-          patience: Number($("f-es-patience").value),
-        };
-        if ($("f-model_tag").value) cfg.model_tag = $("f-model_tag").value;
+      function readB3() {
+        const cfg = { ft_steps: Number($("b3-steps").value), ft_lr: Number($("b3-lr").value), ft_layers: $("b3-layers").value, ft_retain: $("b3-retain").value };
+        if ($("b3-es").checked) cfg.ft_early_stopping = { check_every: Number($("b3-es-every").value), patience: Number($("b3-es-patience").value) };
         return cfg;
       }
-
-      // 명세서 7장 기본값과 다른 설정만 보여 줍니다.
-      function changedKeys(cfg) {
-        const base = PRESETS.B1;
-        const out = [];
-        for (const k of [...FIELDS, "batchnorm"]) if (cfg[k] !== undefined && cfg[k] !== base[k]) out.push(`${k}=${cfg[k]}`);
-        if (cfg.early_stopping && cfg.early_stopping.enabled)
-          out.push(`조기종료(${cfg.early_stopping.monitor === "val_loss" ? "val loss" : "val acc"}, ${cfg.early_stopping.patience})`);
-        return out;
-      }
-
-      function showPreview() {
-        const ch = changedKeys(readForm());
-        $("config-preview").textContent = ch.length ? `기본값과 다른 설정: ${ch.join(", ")}` : "명세서 7장 기본 설정 (B1)";
-      }
-
-      async function startTraining() {
-        const body = { split_id: $("split-id").value.trim(), config: readForm() };
-        const del = $("del-id").value.trim();
-        if (del) body.deletion_request_id = del;
-        if (!body.split_id) throw new Error("분할 ID 를 넣으십시오.");
-        try {
-          localStorage.setItem("step4-split", body.split_id);
-          localStorage.setItem("step4-del", del);
-        } catch (e) {}
-        setMsg("msg-train", "학습을 요청하는 중…");
-        const m = await api("POST", "/api/models/train", body);
-        await loadModels();
-        await waitForJob(m.job_id, "job-bar", "job", "msg-train");
-        shownModels.add(m.model_id);
-        await loadModels();
-        const b = models.find((x) => x.model_id === m.model_id) || {};
-        setMsg(
-          "msg-train",
-          `${m.model_id} (${b.model_tag}) 학습 완료 · ${num(b.training_seconds, 1)}초 · Val Acc ${pct(b.val_accuracy)}` +
-            (b.stopped_early ? ` · ${b.epochs_run} 에폭에서 조기 종료 (최고 ${b.best_epoch})` : ""),
-        );
-      }
-
-      // ------------------------------------------------------------------ 2. 모델 목록과 학습 곡선
-      async function loadModels() {
-        const split = $("split-id").value.trim();
-        const q = split ? `?split_id=${encodeURIComponent(split)}` : "";
-        const data = await api("GET", `/api/models/${q}`);
-        models = data.items;
-        setMsg("msg-models", models.length ? `${split || "모든 분할"} · 모델 ${models.length}개` : "학습한 모델이 없습니다.");
-        await Promise.all([...shownModels].map(loadDetail));
-        drawModelTable();
-        drawCurve();
-      }
-
-      async function loadDetail(id) {
-        const m = models.find((x) => x.model_id === id);
-        if (!m || m.status !== "succeeded") return;
-        if (!modelDetail[id]) modelDetail[id] = await api("GET", `/api/models/${id}`);
-      }
-
-      function configSummary(cfg) {
-        if (!cfg) return "–";
-        const ch = changedKeys(cfg);
-        return ch.length ? ch.join(" · ") : "기본 (명세서 7장)";
-      }
-
-      function drawModelTable() {
-        $("model-table").innerHTML = models
-          .map((m) => {
-            const color = lineColor(m.model_id);
-            const done = m.status === "succeeded";
-            return (
-              `<tr><td>${done ? `<input type="checkbox" data-model="${m.model_id}" ${shownModels.has(m.model_id) ? "checked" : ""}/>` : ""}` +
-              (shownModels.has(m.model_id) ? `<span class="dot" style="background:${color};margin-left:6px"></span>` : "") +
-              `</td><td>${tagCell(m.model_tag)}</td><td title="${m.model_id}">${short(m.model_id)}${m.deletion_request_id ? "" : ' <span class="tag">Train 전체</span>'}</td>` +
-              `<td style="white-space:normal;max-width:300px">${esc(configSummary(m.config))}</td>` +
-              `<td class="num">${m.epochs_run ?? "–"}${m.best_epoch ? ` (${m.best_epoch})` : ""}${m.stopped_early ? " ⏹" : ""}</td>` +
-              `<td class="num">${m.training_seconds == null ? "–" : num(m.training_seconds, 1) + "초"}</td>` +
-              `<td class="num">${pct(m.val_accuracy)}</td><td class="num" style="color:var(--muted)">${pct(m.test_accuracy)}</td>` +
-              `<td class="num">${fmt(m.num_parameters)}</td><td>${m.status}</td></tr>`
-            );
-          })
-          .join("");
-        $("model-table")
-          .querySelectorAll("input[data-model]")
-          .forEach((x) =>
-            x.addEventListener("change", async () => {
-              if (x.checked) shownModels.add(x.dataset.model);
-              else shownModels.delete(x.dataset.model);
-              try {
-                await loadDetail(x.dataset.model);
-              } catch (e) {
-                setMsg("msg-models", e.message, true);
-              }
-              drawModelTable();
-              drawCurve();
-            }),
-          );
-      }
-
-      function lineColor(id) {
-        const ids = [...shownModels];
-        const i = ids.indexOf(id);
-        return LINE_COLORS[(i < 0 ? 0 : i) % LINE_COLORS.length];
-      }
-
-      // Line Chart: 모델마다 색 하나, Train 은 점선 · Validation 은 실선. ★ = 가장 좋았던 에폭
-      function drawCurve() {
-        const metric = $("curve-metric").value;
-        const isAcc = metric === "accuracy";
-        const series = [...shownModels]
-          .map((id) => ({ id, d: modelDetail[id] }))
-          .filter((s) => s.d && s.d.result && s.d.result.history);
-        $("curve-title").textContent = `에폭별 ${isAcc ? "Accuracy" : "Loss"} · 실선 Validation, 점선 Train`;
-        if (!series.length) {
-          $("curve").innerHTML = `<p class="note">표의 "곡선" 칸을 눌러 모델을 고르십시오.</p>`;
-          $("curve-legend").innerHTML = "";
-          return;
-        }
-        const W = 900, H = 300, L = 56, R = 20, T = 14, B = 34;
-        const maxEpoch = Math.max(...series.map((s) => s.d.result.history.length), 2);
-        const vals = series.flatMap((s) =>
-          s.d.result.history.flatMap((h) => [h["train_" + metric], h["val_" + metric]]),
-        );
-        let lo = isAcc ? Math.max(0, Math.floor(Math.min(...vals) * 10) / 10) : 0;
-        let hi = isAcc ? Math.min(1, Math.ceil(Math.max(...vals) * 10) / 10) : Math.max(...vals) * 1.1;
-        if (hi <= lo) {
-          // 값이 모두 같을 때 (예: 정확도 100%) 축이 100% 를 넘지 않게 아래로 넓힙니다.
-          if (isAcc && hi >= 1) lo = Math.max(0, hi - 0.1);
-          else hi = lo + 0.1;
-        }
-        const x = scale(1, maxEpoch, L, W - R);
-        const y = scale(lo, hi, H - B, T);
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(lo, hi), y, L, W - R, isAcc ? (t) => Math.round(t * 100) + "%" : (t) => t);
-        for (let e = 1; e <= maxEpoch; e++)
-          if (maxEpoch <= 20 || e % 5 === 0 || e === 1)
-            s += `<text x="${x(e)}" y="${H - B + 16}" text-anchor="middle">${e}</text>`;
-        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">에폭</text>`;
-        for (const { id, d } of series) {
-          const c = lineColor(id);
-          const hist = d.result.history;
-          for (const [k, dash] of [["train_", "5 4"], ["val_", ""]]) {
-            const path = hist.map((h, i) => `${i ? "L" : "M"}${x(h.epoch)},${y(h[k + metric])}`).join(" ");
-            s += `<path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="${dash}"/>`;
-          }
-          for (const h of hist)
-            s += `<circle cx="${x(h.epoch)}" cy="${y(h["val_" + metric])}" r="3" fill="${c}"><title>${short(id)} · epoch ${h.epoch} · val ${isAcc ? pct(h.val_accuracy) : num(h.val_loss)} · train ${isAcc ? pct(h.train_accuracy) : num(h.train_loss)}${h.seconds != null ? ` · ${h.seconds}초` : ""}</title></circle>`;
-          const best = d.result.best_epoch;
-          const bh = hist.find((h) => h.epoch === best);
-          if (bh) s += `<text x="${x(best)}" y="${y(bh["val_" + metric]) - 8}" text-anchor="middle" style="fill:${c};font-size:13px">★</text>`;
-        }
-        $("curve").innerHTML = s + "</svg>";
-        $("curve-legend").innerHTML =
-          series
-            .map(({ id, d }) => {
-              const m = models.find((x) => x.model_id === id) || {};
-              return `<span><i style="background:${lineColor(id)}"></i>${m.model_tag || ""} ${short(id)}${d.result.training_seconds != null ? ` · ${num(d.result.training_seconds, 1)}초` : ""}</span>`;
-            })
-            .join("") + `<span>★ 가장 좋았던 Validation 에폭</span>`;
-      }
-
-      // ------------------------------------------------------------------ 3. B0~B3 비교
-      const cnnOnly = () => $("cmp-basis").value === "cnn";
-      const accOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : (r.accuracy || {})[sub]);
-      const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : (r.gap || {})[sub]);
-      const aucOf = (r) => (cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
-
-      async function loadCompare() {
-        const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.length) throw new Error("실험 ID 를 하나 이상 넣으십시오.");
-        setMsg("msg-compare", "불러오는 중…");
-        compare = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(ids.join(","))}`);
-        ids.forEach((id) => remember("step3-exps", id));
-        showRecent();
-        const notDone = compare.experiments.filter((e) => e.status !== "succeeded");
-        setMsg(
-          "msg-compare",
-          `실험 ${compare.experiments.length}개 · B0 ${compare.baselines.length}개` +
-            (notDone.length ? ` · 결과 없음: ${notDone.map((e) => `${short(e.experiment_id)}(${e.status})`).join(", ")}` : "") +
-            (compare.experiments.some((e) => e.run_mode === "mock") ? " · mock 결과는 정식 결과에 섞지 마십시오" : ""),
-          notDone.length > 0,
-        );
-        $("cmp-body").classList.remove("hidden");
-        if (!$("ft-exp").value) {
-          const first = compare.experiments.find((e) => e.status === "succeeded");
-          if (first) $("ft-exp").value = first.experiment_id;
-        }
-        drawCompareAll();
-        drawFineTuning();
-      }
-
-      // 비교할 행: B0 + (B1/B2 실험의 고른 방법 행) + (B3 = 개선 Fine-tuning 으로 다시 실행한 M2 행)
-      function compareRows() {
-        if (!compare) return [];
-        const hist = $("cmp-history").value;
-        const method = $("cmp-method").value;
-        const rows = [];
-        for (const b of compare.baselines) {
-          if (b.history && b.history !== hist) continue;
-          rows.push({
-            tag: "B0", label: b.name, sub: `${b.dataset_id}${b.scenario ? " · " + b.scenario : ""}${b.commit_hash ? " · " + b.commit_hash.slice(0, 7) : ""}`,
-            accuracy: b.metrics.accuracy, gap: b.metrics.gap || {}, mia: { auc: b.metrics.mia_auc },
-            cnn: null, cost: b.cost || {}, train_seconds: b.training_seconds, isB0: true,
-          });
-        }
-        for (const e of compare.experiments) {
-          for (const r of e.rows || []) {
-            if (r.history !== hist) continue;
-            const isB3 = r.model_tag === "B3";
-            if (!isB3 && (r.method !== method || r.run_id)) continue;
-            rows.push({
-              ...r,
-              tag: r.model_tag,
-              label: `${short(e.experiment_id)} · ${e.dataset_id} ${e.scenario || ""}`,
-              sub: isB3 ? `M2 · ${ftSummary(r.config)}` : `${r.method}${e.run_mode === "mock" ? " · mock" : ""}`,
-              train_seconds: e.base_model ? e.base_model.training_seconds : null,
-              exp: e,
-            });
-          }
-        }
-        return rows;
-      }
-
       function ftSummary(cfg) {
         if (!cfg) return "기본";
         const parts = [`${cfg.ft_steps ?? 50} step`, `lr ${cfg.ft_lr ?? 0.0001}`];
-        if (cfg.ft_layers && cfg.ft_layers !== "all") parts.push(`층 ${cfg.ft_layers}`);
+        if (cfg.ft_layers && cfg.ft_layers !== "all") parts.push(`학습 계층 ${cfg.ft_layers}`);
         if (cfg.ft_retain && cfg.ft_retain !== "random") parts.push(`retain ${cfg.ft_retain}`);
-        if (cfg.ft_early_stopping) parts.push(`조기종료 ${cfg.ft_early_stopping.check_every}/${cfg.ft_early_stopping.patience}`);
+        if (cfg.ft_early_stopping) parts.push(`조기 종료: 검증 주기 ${cfg.ft_early_stopping.check_every} · Patience ${cfg.ft_early_stopping.patience}`);
         return parts.join(" · ");
       }
-
-      function drawCompareAll() {
-        const rows = compareRows();
-        drawCompareBars(rows);
-        drawCompareTable(rows);
-        drawScatter(rows);
+      async function waitB3Job(jobId) {
+        $("b3-job").classList.remove("hidden");
+        try {
+          for (;;) {
+            const job = await api("GET", `/api/jobs/${jobId}`);
+            const p = job.progress || {};
+            const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
+            $("b3-job-bar").style.width = percent + "%";
+            setMsg("b3-msg", `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
+            if (job.status === "succeeded") return job;
+            if (job.status === "failed") throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
+            await sleep(1500);
+          }
+        } finally { $("b3-job").classList.add("hidden"); }
       }
-
-      // Grouped Bar Chart: 행마다 Forget/Retain/Test 정확도 막대 + Gap(◆) · MIA AUC(●)
-      function drawCompareBars(rows) {
-        const sub = $("cmp-subset").value;
-        const W = 900, H = 280, L = 46, R = 46, T = 12, B = 46;
-        const y = scale(0, 1, H - B, T);
-        const gw = (W - L - R) / Math.max(rows.length, 1);
-        const bw = Math.min(20, (gw - 18) / 3);
-        let s = svgOpen(W, H);
-        s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
-        for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${y(t) + 4}">${t}</text>`;
-        rows.forEach((r, i) => {
-          const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
-          ["forget", "retain", "test"].forEach((k, j) => {
-            const v = accOf(r, k);
-            if (v == null) return;
-            s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${k})"><title>${r.tag} ${esc(r.label)} · ${k} ${pct(v)}</title></rect>`;
-          });
-          const cx = L + i * gw + gw / 2;
-          const g = gapOf(r, sub);
-          if (g != null)
-            s += `<rect x="${cx - 5}" y="${y(g) - 5}" width="10" height="10" transform="rotate(45 ${cx} ${y(g)})" fill="var(--text)"><title>Gap (${sub}) ${num(g)}</title></rect>`;
-          const a = aucOf(r);
-          if (a != null)
-            s += `<circle cx="${cx + 12}" cy="${y(a)}" r="4.5" fill="#fff" stroke="var(--text)" stroke-width="2"><title>MIA AUC ${num(a)}</title></circle>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.tag] || {}).color};font-weight:700">${r.tag}</text>`;
-          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle">${esc(r.isB0 ? r.label.slice(0, 14) : short((r.exp || {}).experiment_id))}</text>`;
-        });
-        $("cmp-bars").innerHTML = s + "</svg>";
+      async function loadB3() {
+        const exp = $("b3-exp").value.trim();
+        if (!exp) throw new Error("대상 실험이 선택되지 않았습니다.");
+        const d = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(exp)}`);
+        b3Exp = d.experiments.find((e) => e.experiment_id === exp) || null;
+        try {
+          const list = JSON.parse(localStorage.getItem("step3-exps") || "[]");
+          localStorage.setItem("step3-exps", JSON.stringify([exp, ...list.filter((x) => x !== exp)].slice(0, 10)));
+        } catch (e) {}
+        drawB3();
+        if (b3Exp && b3Exp.status !== "succeeded") setMsg("b3-msg", `이 실험의 결과가 없습니다 (${b3Exp.status}).`, true);
+        else setMsg("b3-msg", "");
       }
-
-      // 표에 나온 첫 B1 행과 비교해 좋아졌으면 초록(ok), 나빠졌으면 빨강(bad)
-      function delta(cur, ref, higherBetter) {
-        if (cur == null || ref == null || Math.abs(cur - ref) < 1e-9) return "";
-        return (cur > ref) === higherBetter ? "ok" : "bad";
-      }
-
-      function drawCompareTable(rows) {
-        const sub = $("cmp-subset").value;
-        const b1 = rows.find((x) => x.tag === "B1");
-        $("cmp-table").innerHTML = rows
-          .map((r) => {
-            const ref = r === b1 ? null : b1;
-            const cls = (cur, refv, hb) => (ref ? delta(cur, refv, hb) : "");
-            const fa = accOf(r, "forget"), ra = accOf(r, "retain"), ta = accOf(r, "test");
-            const g = gapOf(r, sub), a = aucOf(r);
-            return (
-              `<tr><td>${tagCell(r.tag)}</td><td>${esc(r.label)}</td><td style="white-space:normal;max-width:260px">${esc(r.sub)}</td>` +
-              `<td class="num">${pct(fa)}</td>` +
-              `<td class="num ${cls(ra, ref && accOf(ref, "retain"), true)}">${pct(ra)}</td>` +
-              `<td class="num ${cls(ta, ref && accOf(ref, "test"), true)}">${pct(ta)}</td>` +
-              `<td class="num ${cls(g, ref && gapOf(ref, sub), false)}">${num(g)}</td>` +
-              `<td class="num ${cls(a == null ? null : Math.abs(a - 0.5), ref && aucOf(ref) != null ? Math.abs(aucOf(ref) - 0.5) : null, false)}">${num(a)}</td>` +
-              `<td class="num ${cls(r.cost && r.cost.seconds, ref && ref.cost && ref.cost.seconds, false)}">${r.cost && r.cost.seconds != null ? num(r.cost.seconds, 1) : "–"}</td>` +
-              `<td class="num">${fmt(r.cost && r.cost.gradient_updates)}</td>` +
-              `<td class="num">${r.train_seconds == null ? "–" : num(r.train_seconds, 1) + "초"}</td></tr>`
-            );
-          })
-          .join("");
-      }
-
-      // Scatter Plot: x = 학습/Unlearning 시간, y = 성능. 모델 구분별 색.
-      function drawScatter(rows) {
-        const sub = $("cmp-subset").value;
-        const xk = $("sc-x").value, yk = $("sc-y").value;
-        const xOf = (r) =>
-          xk === "train" ? r.train_seconds : xk === "unlearn" ? r.cost && r.cost.seconds : r.cost && r.cost.gradient_updates;
-        const yOf = (r) => (yk === "test_acc" ? accOf(r, "test") : yk === "gap" ? gapOf(r, sub) : aucOf(r));
-        const pts = rows.filter((r) => xOf(r) != null && yOf(r) != null);
-        const W = 900, H = 300, L = 56, R = 20, T = 14, B = 40;
-        const xhi = Math.max(...pts.map(xOf), 1) * 1.1;
-        const ys = pts.map(yOf);
-        const isAcc = yk === "test_acc";
-        const ylo = isAcc ? Math.max(0, Math.floor(Math.min(...ys, 1) * 10) / 10) : 0;
-        const yhi = isAcc ? Math.min(1, Math.ceil(Math.max(...ys, 0) * 10) / 10 || 1) : Math.max(...ys, 0.01) * 1.15;
-        const x = scale(0, xhi, L, W - R);
-        const y = scale(ylo, yhi > ylo ? yhi : ylo + 0.1, H - B, T);
-        const xLabel = $("sc-x").selectedOptions[0].textContent;
-        const yLabel = $("sc-y").selectedOptions[0].textContent;
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(ylo, yhi > ylo ? yhi : ylo + 0.1, 4), y, L, W - R, isAcc ? (t) => Math.round(t * 100) + "%" : (t) => t);
-        for (const t of niceTicks(0, xhi, 5)) s += `<text x="${x(t)}" y="${H - B + 15}" text-anchor="middle">${fmt(t)}</text>`;
-        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
-        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${xLabel}</text>`;
-        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yLabel}${yk === "test_acc" ? " ↑" : " ↓"} 좋음</text>`;
-        for (const r of pts) {
-          const c = (TAGS[r.tag] || {}).color || "#888";
-          s += `<circle cx="${x(xOf(r))}" cy="${y(yOf(r))}" r="7" fill="${c}" fill-opacity="0.85"><title>${r.tag} ${esc(r.label)} · ${esc(r.sub)} · x ${fmt(xOf(r))} · y ${num(yOf(r))}</title></circle>`;
-          s += `<text x="${x(xOf(r)) + 10}" y="${y(yOf(r)) - 8}" style="fill:var(--text)">${r.tag}</text>`;
-        }
-        if (!pts.length)
-          s += `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle">이 축으로 그릴 값이 없습니다 (Step 4 이전 모델은 학습 시간이 없습니다)</text>`;
-        $("scatter").innerHTML = s + "</svg>";
-        $("tag-legend").innerHTML = Object.entries(TAGS)
-          .map(([, v]) => `<span><i style="background:${v.color}"></i>${v.name}</span>`)
-          .join("");
-      }
-
-      // ------------------------------------------------------------------ 4. Fine-tuning 설정별 비교
-      function readFt() {
-        const cfg = {
-          ft_steps: Number($("ft-steps").value),
-          ft_lr: Number($("ft-lr").value),
-          ft_layers: $("ft-layers").value,
-          ft_retain: $("ft-retain").value,
-        };
-        if ($("ft-es").checked)
-          cfg.ft_early_stopping = {
-            check_every: Number($("ft-es-every").value),
-            patience: Number($("ft-es-patience").value),
-          };
-        return cfg;
-      }
-
-      async function runFineTuning() {
-        const exp = $("ft-exp").value.trim();
-        if (!exp) throw new Error("실험 ID 를 넣으십시오.");
-        const body = { experiment_id: exp, history: $("ft-history").value, method: "M2", config: readFt() };
-        setMsg("msg-ft", "M2 를 다시 실행하는 중…");
+      async function runB3() {
+        const exp = $("b3-exp").value.trim();
+        if (!exp) throw new Error("대상 실험이 선택되지 않았습니다.");
+        const body = { experiment_id: exp, history: $("b3-history").value, method: "M2", config: readB3() };
+        setMsg("b3-msg", "Fine-tuning 실행 중…");
         const r = await api("POST", "/api/unlearning", body);
-        await waitForJob(r.job_id, "ft-job-bar", "ft-job", "msg-ft");
-        const ids = $("cmp-ids").value.split(",").map((s) => s.trim()).filter(Boolean);
-        if (!ids.includes(exp)) $("cmp-ids").value = [...ids, exp].join(", ");
-        $("cmp-history").value = body.history;
-        await loadCompare();
-        setMsg("msg-ft", `${r.unlearning_id} 완료 · 아래 표에 추가되었습니다.`);
+        await waitB3Job(r.job_id);
+        await loadB3();
+        setMsg("b3-msg", `Fine-tuning 완료 · ${r.unlearning_id}`);
       }
-
-      function ftRows() {
-        if (!compare) return [];
-        const exp = compare.experiments.find((e) => e.experiment_id === $("ft-exp").value.trim());
-        if (!exp) return [];
-        const hist = $("ft-history").value;
-        return (exp.rows || []).filter((r) => r.history === hist && (r.method === "M2" || r.method === "M0"));
+      function b3Rows() {
+        if (!b3Exp) return [];
+        const hist = $("b3-history").value;
+        return (b3Exp.rows || []).filter((r) => r.history === hist && (r.method === "M2" || r.method === "M0"));
       }
-
-      function drawFineTuning() {
-        const rows = ftRows();
+      function drawB3() {
+        const rows = b3Rows();
         if (!rows.length) {
-          $("ft-table").innerHTML = `<tr><td colspan="10" class="note">위 3번에서 이 실험을 불러오면 M2 설정별 결과가 나옵니다.</td></tr>`;
-          $("ft-chart").innerHTML = "";
+          $("b3-table").innerHTML = `<tr><td colspan="10" class="note">저장된 Fine-tuning 결과가 없습니다.</td></tr>`;
+          $("b3-chart").innerHTML = "";
           return;
         }
-        $("ft-table").innerHTML = rows
-          .map((r) => {
-            const c = r.cost || {};
-            return (
-              `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>` +
-              `<td style="white-space:normal;max-width:260px">${r.method === "M0" ? "Unlearning 전" : esc(ftSummary(r.config || {}))}</td>` +
-              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
-              `<td class="num">${num(gapOf(r, "forget"))}</td><td class="num">${num(aucOf(r))}</td>` +
-              `<td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>` +
-              `<td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>` +
-              `<td>${c.stopped_early ? `<span class="tag">Step ${c.best_step} 로 되돌림 · Val ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 · 최고 Step ${c.best_step}</span>` : "–"}</td></tr>`
-            );
-          })
-          .join("");
+        $("b3-table").innerHTML = rows.map((r) => {
+          const c = r.cost || {};
+          return `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
+            <td style="white-space:normal;max-width:260px">${r.method === "M0" ? "삭제 전" : esc(ftSummary(r.config || {}))}</td>
+            <td class="num">${pct(b3Acc(r, "forget"))}</td><td class="num">${pct(b3Acc(r, "test"))}</td>
+            <td class="num">${num(b3Gap(r, "forget"))}</td><td class="num">${num(b3Auc(r))}</td>
+            <td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>
+            <td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>
+            <td>${c.stopped_early ? `<span class="tag">${c.best_step} Step으로 복원 · Validation Accuracy ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">전체 학습 완료 · 최적 Step ${c.best_step}</span>` : "–"}</td></tr>`;
+        }).join("");
         // Bar Chart: 설정별 Forget Gap (왼쪽 축) 과 Public Test Accuracy (오른쪽 축)
         const W = 900, H = 240, L = 46, R = 46, T = 12, B = 40;
-        const gmax = Math.max(...rows.map((r) => gapOf(r, "forget") || 0), 0.01) * 1.15;
-        const yg = scale(0, gmax, H - B, T);
-        const ya = scale(0, 1, H - B, T);
-        const gw = (W - L - R) / rows.length;
-        const bw = Math.min(26, (gw - 12) / 2);
-        let s = svgOpen(W, H);
-        s += yAxis(niceTicks(0, gmax, 4), yg, L, W - R, (t) => t);
+        const sc = (d0, d1, r0, r1) => (v) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
+        const gmax = Math.max(...rows.map((r) => b3Gap(r, "forget") || 0), 0.01) * 1.15;
+        const yg = sc(0, gmax, H - B, T), ya = sc(0, 1, H - B, T);
+        const gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 12) / 2);
+        let s = `<svg viewBox="0 0 ${W} ${H}" style="min-width:520px">`;
+        for (let i = 0; i <= 4; i++) {
+          const v = (gmax * i) / 4;
+          s += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${yg(v)}" y2="${yg(v)}"/><text x="${L - 6}" y="${yg(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`;
+        }
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap (Forget)</text>`;
         for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${ya(t) + 4}">${t * 100}%</text>`;
         rows.forEach((r, i) => {
-          const cx = L + i * gw + gw / 2;
-          const g = gapOf(r, "forget"), a = accOf(r, "test");
+          const cx = L + i * gw + gw / 2, g = b3Gap(r, "forget"), a = b3Acc(r, "test");
           if (g != null) s += `<rect x="${cx - bw}" y="${yg(g)}" width="${bw - 2}" height="${H - B - yg(g)}" fill="var(--forget)"><title>Gap ${num(g)}</title></rect>`;
           if (a != null) s += `<rect x="${cx}" y="${ya(a)}" width="${bw - 2}" height="${H - B - ya(a)}" fill="var(--test)"><title>Test ${pct(a)}</title></rect>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color};font-weight:700">${r.model_tag} ${r.method}</text>`;
+          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${TAG_COLOR[r.model_tag] || "#888"};font-weight:700">${r.model_tag} ${r.method}</text>`;
           s += `<text x="${cx}" y="${H - B + 29}" text-anchor="middle">${r.run_id ? short(r.run_id).slice(4) : "기본"}</text>`;
         });
-        $("ft-chart").innerHTML = s + "</svg>";
+        $("b3-chart").innerHTML = s + "</svg>";
       }
 
-      // ------------------------------------------------------------------ 5. B0 등록
-      async function registerB0() {
-        const val = (id) => ($(id).value === "" ? null : Number($(id).value));
-        const body = {
-          name: $("b0-name").value.trim(),
-          dataset_id: $("b0-dataset").value,
-          metrics: {
-            accuracy: { forget: val("b0-acc-forget"), retain: val("b0-acc-retain"), test: val("b0-acc-test") },
-            gap: { forget: val("b0-gap-forget") },
-            mia_auc: val("b0-mia"),
-          },
-        };
-        if (!body.name) throw new Error("이름을 넣으십시오.");
-        for (const [k, id] of [["scenario", "b0-scenario"], ["history", "b0-history"], ["source_url", "b0-url"], ["commit_hash", "b0-commit"]])
-          if ($(id).value.trim()) body[k] = $(id).value.trim();
-        if (val("b0-seconds") != null) body.cost = { seconds: val("b0-seconds") };
-        if (val("b0-train-seconds") != null) body.training_seconds = val("b0-train-seconds");
-        const b = await api("POST", "/api/baselines/", body);
-        setMsg("msg-b0", `${b.baseline_id} 를 B0 로 등록했습니다.`);
-        if (compare) await loadCompare();
-      }
-
-      // ------------------------------------------------------------------ 연결
-      function showRecent() {
-        $("recent-exps").innerHTML = recall("step3-exps").map((id) => `<option value="${id}">`).join("");
-      }
-
-      $("preset").addEventListener("change", () => fillForm(PRESETS[$("preset").value]));
-      document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
-      $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
-      $("btn-models").addEventListener("click", (e) => run(e.target, "msg-models", loadModels));
-      $("curve-metric").addEventListener("change", drawCurve);
-      $("btn-compare").addEventListener("click", (e) => run(e.target, "msg-compare", loadCompare));
-      for (const id of ["cmp-history", "cmp-method", "cmp-subset", "cmp-basis", "sc-x", "sc-y"])
-        $(id).addEventListener("change", () => {
-          drawCompareAll();
-          drawFineTuning();
-        });
-      for (const id of ["ft-exp", "ft-history"]) $(id).addEventListener("change", drawFineTuning);
-      $("btn-ft").addEventListener("click", (e) => run(e.target, "msg-ft", runFineTuning));
-      $("btn-b0").addEventListener("click", (e) => run(e.target, "msg-b0", registerB0));
-
-      fillForm(PRESETS.B1);
-      showRecent();
-      drawFineTuning();
+      $("tab-m4").addEventListener("click", () => setMode("m4"));
+      $("tab-b3").addEventListener("click", () => setMode("b3"));
+      $("b3-run").addEventListener("click", (e) => guarded(e.target, "b3-msg", runB3));
+      $("b3-load").addEventListener("click", (e) => guarded(e.target, "b3-msg", loadB3));
+      for (const id of ["b3-history", "b3-basis"]) $(id).addEventListener("change", drawB3);
       try {
-        $("split-id").value = localStorage.getItem("step4-split") || "";
-        $("del-id").value = localStorage.getItem("step4-del") || "";
+        $("b3-recent").innerHTML = JSON.parse(localStorage.getItem("step3-exps") || "[]").map((id) => `<option value="${esc(id)}">`).join("");
       } catch (e) {}
-      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 로 열면 바로 불러옵니다.
-      const params = new URLSearchParams(location.search);
-      if (params.get("split_id")) $("split-id").value = params.get("split_id");
-      if (params.get("deletion_request_id")) $("del-id").value = params.get("deletion_request_id");
-      if (params.get("experiment_ids")) {
-        $("cmp-ids").value = params.get("experiment_ids");
-        run($("btn-compare"), "msg-compare", loadCompare);
+      drawB3();
+      // /unlearning-improve?mode=b3&exp=<실험 ID>&history=early|late 로 열면 B3 화면이 바로 열립니다.
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("mode") === "b3") {
+        setMode("b3");
+        if (qs.get("history") === "late" || qs.get("history") === "early") $("b3-history").value = qs.get("history");
+        if (qs.get("exp")) { $("b3-exp").value = qs.get("exp"); guarded($("b3-load"), "b3-msg", loadB3); }
       }
-      if ($("split-id").value) run($("btn-models"), "msg-models", loadModels);
+      loadPresets().then(loadList).catch((e) => setMsg("msg-create", e.message, true));
     </script>
+    {% include "_library.html" %}
   </body>
 </html>

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -19,6 +20,7 @@ import numpy as np
 from flask import Flask, Blueprint, Response, render_template, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_restx import Api, Resource, fields
+from sqlalchemy.exc import IntegrityError
 
 # data_pipeline/ (A 담당 모듈)을 import 할 수 있게 경로에 추가합니다.
 # data_pipeline 코드는 수정하지 않고, 이 파일이 그 코드와 산출물 형식에 맞춥니다.
@@ -35,6 +37,7 @@ import cnn  # noqa: E402  (CNN 학습·예측, 명세서 6.1)
 import memory_bank  # noqa: E402  (Memory Bank·k-NN·결합 예측·M1, 명세서 6.2·6.3·9장)
 import history  # noqa: E402  (Step 3: Early/Late/Reference 학습, M2·M3, Gap·MIA, 명세서 8~10장)
 import improve  # noqa: E402  (Step 4: 학습 설정·학습 시간 기록, Fine-tuning 개선, B0~B3 구분)
+import s2_classes  # noqa: E402  (S2 대상 클래스 0~9 허용. 클래스 3 은 create_episode.py 그대로)
 
 improve.install()  # Step 4: 구조를 바꾼 CNN(B2) 체크포인트도 cnn.load / history 가 읽을 수 있게 합니다
 
@@ -53,7 +56,8 @@ ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 DATASET_VERSION = "v1"
 # create_episode.py / record_dataset.py 가 허용하는 시드
 PIPELINE_SEEDS = (21, 42)
-# create_episode.py 의 S2 는 클래스 3 에서 500장으로 고정입니다.
+# create_episode.py 의 S2 는 클래스 3 에서 500장으로 고정입니다 (기본값).
+# 다른 클래스는 s2_classes.py 가 같은 규칙으로 뽑습니다.
 S2_TARGET_CLASS = 3
 EPISODE_SIZE = 500
 
@@ -71,7 +75,7 @@ DATASETS = {
         "dataset_id": "cifar10",
         "name": "CIFAR-10",
         "modality": "image",
-        "purpose": "기본 모델 및 Unlearning 검증",
+        "purpose": "일반 사물 이미지 분류 데이터셋",
         "image_shape": [32, 32, 3],
         "num_classes": 10,
         "class_names": CIFAR10_CLASS_NAMES,
@@ -81,7 +85,7 @@ DATASETS = {
         "dataset_id": "svhn",
         "name": "SVHN",
         "modality": "image",
-        "purpose": "다른 이미지 도메인에서 결과 검증",
+        "purpose": "거리의 숫자 이미지 분류 데이터셋",
         "image_shape": [32, 32, 3],
         "num_classes": 10,
         # torchvision 의 0~9 라벨을 그대로 사용합니다 (파이프라인과 동일).
@@ -378,6 +382,8 @@ def train_rows(data_dir, dataset_id):
 
 def episode_ids(data_dir, request_id):
     """forget_requests.csv 에서 요청 하나의 Episode sample_id 목록."""
+    if s2_classes.is_extra_id(request_id):  # 클래스 3 이 아닌 S2
+        return s2_classes.episode_ids(request_id)
     return sorted(
         r["sample_id"]
         for r in read_csv(Path(data_dir) / "forget_requests.csv")
@@ -385,12 +391,16 @@ def episode_ids(data_dir, request_id):
     )
 
 
-def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
+def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_class=S2_TARGET_CLASS):
     """forget_requests.csv 의 요청 하나를 Base/Episode 요약으로 만듭니다 (DB 에 저장할 값)."""
     num_classes = DATASETS[dataset_id]["num_classes"]
     # create_episode.py 의 요청 ID 규칙: {dataset}_seed{seed}_{scenario}
-    request_id = f"{dataset_id}_seed{seed}_{scenario}"
+    request_id = s2_classes.request_id(dataset_id, seed, scenario, target_class)
+    extra = s2_classes.is_extra(scenario, target_class)
     train = train_rows(data_dir, dataset_id)
+    if extra:
+        s2_classes.ensure_episode(train, dataset_id, seed, target_class)
+    source_csv = s2_classes.csv_path(request_id) if extra else Path(data_dir) / "forget_requests.csv"
     train_ids = {r["sample_id"] for r in train}
     episode = episode_ids(data_dir, request_id)
     if not episode:
@@ -403,14 +413,17 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
     episode_counts = Counter(label_of[s] for s in episode_set if s in label_of)
 
     # create_episode.py 의 선택 함수로 같은 결과가 다시 나오는지도 확인합니다.
-    reproduced = create_episode.select_episode(train, scenario, seed) == episode_set
+    if extra:
+        reproduced = s2_classes.select_episode(train, seed, target_class) == episode_set
+    else:
+        reproduced = create_episode.select_episode(train, scenario, seed) == episode_set
 
     config = {
         "dataset_id": dataset_id,
         "split_id": split_id,
         "scenario": scenario,
         "seed": seed,
-        "target_class": S2_TARGET_CLASS if scenario == "S2" else None,
+        "target_class": target_class if scenario == "S2" else None,
     }
     request_hash = sha256_json({"config": config, "episode_ids": episode})
     return {
@@ -420,7 +433,7 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id):
         "seed": seed,
         "target_class": config["target_class"],
         "request_hash": request_hash,
-        "forget_requests_sha256": sha256_file(Path(data_dir) / "forget_requests.csv"),
+        "forget_requests_sha256": sha256_file(source_csv),
         "base_count": len(base_set),
         "episode_count": len(episode_set),
         "base_class_counts": [base_counts[c] for c in range(num_classes)],
@@ -488,7 +501,7 @@ class DeletionRequest(db.Model):
     split_id = db.Column(db.String(40), db.ForeignKey("split.split_id"), nullable=False)
     scenario = db.Column(db.String(2), nullable=False)
     seed = db.Column(db.Integer, nullable=False)
-    target_class = db.Column(db.Integer)  # S2 일 때만 (항상 3)
+    target_class = db.Column(db.Integer)  # S2 일 때만 (기본 3, 0~9 가능)
     request_hash = db.Column(db.String(64), nullable=False)
     forget_requests_sha256 = db.Column(db.String(64), nullable=False)
     base_count = db.Column(db.Integer, nullable=False)
@@ -585,10 +598,10 @@ def experiments_page():
     return render_template("experiments.html")
 
 
-@app.route("/predictions")
-def predictions_page():
-    """Step 2 화면 (개별 이미지 예측). 화면 안의 자바스크립트가 아래 /api 를 부릅니다."""
-    return render_template("predictions.html")
+@app.route("/compare")
+def compare_page():
+    """결과 비교 화면 (여러 실험을 한 표·그래프로 비교). /api/improvements/compare 를 부릅니다."""
+    return render_template("compare.html")
 
 
 # ----------------------------------------------------------------- API
@@ -798,9 +811,9 @@ class SplitGenerate(Resource):
             result = summarize_split(data_dir, dataset_id, seed)
         except PipelineError as e:
             abort_pipeline(ns_splits, e)
-        split = Split(**result)
-        db.session.add(split)
-        db.session.commit()
+        split, created = register_data_record(Split, result, "split_id")
+        if not created:
+            return split_view(split), 200
         return split_view(split), 201, {"Location": f"/api/splits/{split.split_id}"}
 
 
@@ -834,7 +847,7 @@ deletion_input = api.model(
         ),
         "scenario": fields.String(
             required=True, enum=list(SCENARIOS),
-            description="S1: 클래스마다 50장 · S2: 클래스 3 에서 500장", example="S1",
+            description="S1: 클래스마다 50장 · S2: 대상 클래스(기본 3)에서 500장", example="S1",
         ),
         "seed": fields.Integer(
             description="삭제 시드. create_episode.py 는 분할 시드를 그대로 쓰므로 분할 시드와 같아야 합니다",
@@ -842,7 +855,8 @@ deletion_input = api.model(
         ),
         "target_class": fields.Integer(
             min=0, max=9,
-            description=f"S2 의 대상 클래스. create_episode.py 규칙상 {S2_TARGET_CLASS} 만 가능",
+            description=f"S2 의 대상 클래스 0~9 (기본 {S2_TARGET_CLASS}). "
+            f"{S2_TARGET_CLASS} 이 아니면 요청 ID 뒤에 _c{{클래스}} 가 붙습니다",
             example=S2_TARGET_CLASS,
         ),
     },
@@ -921,7 +935,11 @@ def deletion_view(req):
         "episode_class_counts": req.episode_class_counts,
         "checks": req.checks,
         "files": {
-            "forget_requests": f"{split.data_dir}/forget_requests.csv",
+            "forget_requests": (
+                rel_path(s2_classes.csv_path(req.deletion_request_id))
+                if s2_classes.is_extra_id(req.deletion_request_id)
+                else f"{split.data_dir}/forget_requests.csv"
+            ),
             "train_labels": f"{split.data_dir}/labeled/train_labels.csv",
         },
         "request_hash": req.request_hash,
@@ -952,25 +970,29 @@ class DeletionRequestList(Resource):
                 400,
                 f"create_episode.py 는 분할 시드로 Episode 를 뽑습니다. seed 는 {split.seed} 이어야 합니다",
             )
-        if scenario == "S2" and api.payload.get("target_class", S2_TARGET_CLASS) != S2_TARGET_CLASS:
-            ns_deletions.abort(
-                400, f"create_episode.py 의 S2 는 클래스 {S2_TARGET_CLASS} 만 지원합니다"
-            )
+        target_class = None
+        if scenario == "S2":  # 대상 클래스 0~9 (안 주면 create_episode.py 와 같은 3)
+            target_class = api.payload.get("target_class")
+            target_class = S2_TARGET_CLASS if target_class is None else target_class
+        num_classes = DATASETS[split.dataset_id]["num_classes"]
+        if scenario == "S2" and not 0 <= target_class < num_classes:
+            ns_deletions.abort(400, f"S2 의 대상 클래스는 0~{num_classes - 1} 이어야 합니다")
 
-        request_id = f"{split.dataset_id}_seed{seed}_{scenario}"
+        request_id = s2_classes.request_id(split.dataset_id, seed, scenario, target_class)
         old = db.session.get(DeletionRequest, request_id)
         if old is not None:
             return deletion_view(old), 200
 
         try:
             result = summarize_deletion(
-                PROJECT_ROOT / split.data_dir, split.dataset_id, seed, scenario, split.split_id
+                PROJECT_ROOT / split.data_dir, split.dataset_id, seed, scenario, split.split_id,
+                target_class=target_class,
             )
         except PipelineError as e:
             abort_pipeline(ns_deletions, e)
-        req = DeletionRequest(**result)
-        db.session.add(req)
-        db.session.commit()
+        req, created = register_data_record(DeletionRequest, result, "deletion_request_id")
+        if not created:
+            return deletion_view(req), 200
         return (
             deletion_view(req),
             201,
@@ -1045,6 +1067,23 @@ DEFAULT_TRAIN_CONFIG = {"epochs": 5, "batch_size": 50, "lr": 0.001}
 def new_id(prefix):
     """[팀규칙] 실행 ID 는 접두사 + UUID."""
     return f"{prefix}_{uuid.uuid4().hex}"
+
+
+def register_data_record(model, values, primary_key):
+    """SQLite 기본키 충돌만 내용 확인 후 기존 등록으로 처리합니다."""
+    record = model(**values)
+    try:
+        db.session.add(record)
+        db.session.commit()
+        return record, True
+    except IntegrityError as err:
+        db.session.rollback()
+        if getattr(err.orig, "sqlite_errorcode", None) != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
+            raise
+        existing = db.session.get(model, values[primary_key])
+        if existing is None or any(getattr(existing, key) != value for key, value in values.items()):
+            raise
+        return existing, False
 
 
 def start_job(job_id, work):
@@ -1364,22 +1403,48 @@ class ExperimentList(Resource):
         run_mode = api.payload.get("run_mode", "mock")
         config = {**history.DEFAULT_CONFIG, **(api.payload.get("config") or {})}
         config.setdefault("seed", split.seed)
-        model_id = api.payload.get("model_id") or start_base_for_experiment(split, req, run_mode)
-        check_base_model(ns_experiments, model_id, req)
-        config["model_id"] = model_id
+        try:  # Unlearning 방법(M4) ID 가 있으면 그 설정을 실험에 복사 (m4_api.py)
+            m4_api.prepare_config(config)
+        except ValueError as err:
+            ns_experiments.abort(400, str(err))
+        pending_jobs = []
+        try:
+            model_id = api.payload.get("model_id")
+            if model_id:
+                check_base_model(ns_experiments, model_id, req)
+            else:
+                base = start_base_for_experiment(split, req, run_mode)
+                model_id = base.model_id
+                pending_jobs.append((base.job_id, train_work(
+                    base.model_id, {"data_dir": split.data_dir, "dataset_id": split.dataset_id},
+                    base.deletion_request_id, base.config)))
+            config["model_id"] = model_id
+            e = Experiment(
+                experiment_id=new_id("exp"), job_id=new_id("job"),
+                split_id=split.split_id, deletion_request_id=req.deletion_request_id,
+                run_mode=run_mode, config=config,
+            )
+            db.session.add(e)
+            db.session.add(Job(job_id=e.job_id, operation="experiment", target_id=e.experiment_id))
+            pending_jobs.append((e.job_id, experiment_work(e.experiment_id, experiment_context_values(e))))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
 
-        e = Experiment(
-            experiment_id=new_id("exp"),
-            job_id=new_id("job"),
-            split_id=split.split_id,
-            deletion_request_id=req.deletion_request_id,
-            run_mode=run_mode,
-            config=config,
-        )
-        db.session.add(e)
-        db.session.add(Job(job_id=e.job_id, operation="experiment", target_id=e.experiment_id))
-        db.session.commit()
-        start_job(e.job_id, experiment_work(e.experiment_id, experiment_context_values(e)))
+        # 단일 worker 큐에 Base부터 제출합니다. 제출하지 못한 작업은 실패로 남깁니다.
+        for index, (job_id, work) in enumerate(pending_jobs):
+            try:
+                start_job(job_id, work)
+            except Exception as err:
+                db.session.rollback()
+                for failed_id, _ in pending_jobs[index:]:
+                    job = db.session.get(Job, failed_id)
+                    job.status = "failed"
+                    job.error = {"code": "job_submission_failed", "message": str(err)}
+                    job.updated_at = utc_now()
+                db.session.commit()
+                raise
         return experiment_view(e), 202, {"Location": f"/api/experiments/{e.experiment_id}"}
 
 
@@ -1448,7 +1513,7 @@ unlearning_input = api.model(
                                        example="exp_3f2a..."),
         "history": fields.String(enum=["early", "late"], description="experiment_id 와 함께: 어느 학습 이력에 적용",
                                  example="early"),
-        "method": fields.String(required=True, enum=["M1", "M2", "M3"], description="model_id 는 M1 만", example="M1"),
+        "method": fields.String(required=True, enum=["M1", "M2", "M3", "M4"], description="model_id 는 M1 만. M4 는 config.unlearning_method_id 필요", example="M1"),
         "config": fields.Raw(description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr). Step 4 M2 개선: "
                                          "ft_layers(all/last/classifier), ft_retain(random/class_balanced/"
                                          "episode_classes), ft_early_stopping{check_every, patience}",
@@ -1666,7 +1731,7 @@ def experiment_dir(experiment_id):
 
 
 def start_base_for_experiment(split, req, run_mode):
-    """model_id 없이 실험을 요청하면 Base(M0 + Memory Bank)를 먼저 학습합니다 (#7 과 같은 작업).
+    """Base 모델과 Job을 준비합니다. 커밋과 실행은 실험 등록 호출자가 담당합니다.
 
     작업은 한 번에 하나씩 순서대로 실행되므로, 실험 작업은 이 학습이 끝난 뒤에 시작됩니다.
     """
@@ -1677,10 +1742,7 @@ def start_base_for_experiment(split, req, run_mode):
                      deletion_request_id=req.deletion_request_id, config=config)
     db.session.add(m)
     db.session.add(Job(job_id=m.job_id, operation="train_base", target_id=m.model_id))
-    db.session.commit()
-    start_job(m.job_id, train_work(m.model_id, {"data_dir": split.data_dir, "dataset_id": split.dataset_id},
-                                   m.deletion_request_id, config))
-    return m.model_id
+    return m
 
 
 def check_base_model(namespace, model_id, req):
@@ -1843,6 +1905,8 @@ def run_method(ctx, exp_out, hist, method, config, final_probs):
         saved.update({f"ref_ft_{s}": ref_probs[s] for s in history.SUBSETS})
         extra["gap_vs_reference_ft"] = evaluate_state(ctx, probs, "del", ref_probs)["gap"]
         cost = {**c, "checkpoint_bytes": 0}
+    elif method == "M4":  # Unlearning 개선: 노출 시점별 Retain Fine-tuning (m4.py)
+        return m4_api.run_m4_method(ctx, exp_out, hist, config, final_probs)
     else:  # M3 Rollback + Replay
         model, c = history.rollback_replay(hist, ckpt_dir, ctx["base_path"], batches, ctx["store"], config, seed)
         probs = cnn_probs(model, ctx)
@@ -1918,12 +1982,13 @@ def experiment_work(experiment_id, v):
         # 3) Unlearning M0~M3 (Early, Late 각각)
         final = {cond: step_probs[cond][FINAL_STEP] for cond in history.SCHEDULES}
         rows, saved = [], {}
+        methods = ("M1", "M2", "M3") + (("M4",) if config.get("m4") else ())  # M4 는 Unlearning 방법 ID 가 있을 때만
         for j, hist in enumerate(("early", "late")):
             ref_p = final[history.REFERENCE_OF[hist]]
             m0 = evaluate_state(ctx, final[hist], "orig", ref_p)
             rows.append(make_row(ctx, hist, "M0", m0, m0["gap"], run_info[hist]["cost"]))
-            for k, method in enumerate(("M1", "M2", "M3")):
-                report("unlearning", 0.7 + 0.28 * (j * 3 + k) / 6, f"{hist} · {method}")
+            for k, method in enumerate(methods):
+                report("unlearning", 0.7 + 0.28 * (j * len(methods) + k) / (2 * len(methods)), f"{hist} · {method}")
                 probs, cost, rb, extra, more = run_method(ctx, out, hist, method, config, final)
                 state = evaluate_state(ctx, probs, "del", ref_p)
                 rows.append(make_row(ctx, hist, method, state, m0["gap"], cost, rb, extra=extra))
@@ -2020,6 +2085,8 @@ def start_experiment_unlearning(payload):
     config = {**e.config, **(payload.get("config") or {})}
     try:  # Step 4: Fine-tuning 개선 설정 확인
         improve.check_unlearning_config(config)
+        if payload["method"] == "M4":  # Unlearning 개선: 방법 ID 의 설정을 복사
+            m4_api.prepare_config(config, require=True)
     except ValueError as err:
         ns_unlearning.abort(400, str(err))
     run = ExperimentRun(run_id=new_id("unl"), job_id=new_id("job"), experiment_id=e.experiment_id,
@@ -2159,7 +2226,7 @@ SAMPLE_SORTS = ("gap_change", "-gap_change", "gap_after", "-gap_after", "gap_bef
 @ns_experiments.route("/<string:experiment_id>/samples")
 @ns_experiments.param("experiment_id", "실험 ID (exp_...)")
 @ns_experiments.param("history", "early / late (기본 early)", _in="query")
-@ns_experiments.param("method", "M0 / M1 / M2 / M3 (기본 M0)", _in="query")
+@ns_experiments.param("method", "M0 / M1 / M2 / M3 / M4 (기본 M0. M4 는 Unlearning 방법 ID 로 실험한 경우)", _in="query")
 @ns_experiments.param("run_id", "POST /api/unlearning 로 다시 실행한 결과 (unl_...). 주면 history·method 는 그 실행의 값",
                       _in="query")
 @ns_experiments.param("subset", "forget / retain / test (기본 forget)", _in="query")
@@ -2191,8 +2258,8 @@ class ExperimentSamples(Resource):
             if run is None or run.experiment_id != experiment_id or job_status(run.job_id) != "succeeded":
                 ns_experiments.abort(400, f"{run_id} 는 이 실험에서 끝난 실행이 아닙니다")
             hist, method = run.history, run.method
-        if hist not in ("early", "late") or method not in ("M0", "M1", "M2", "M3"):
-            ns_experiments.abort(400, "history 는 early/late, method 는 M0~M3 입니다")
+        if hist not in ("early", "late") or method not in ("M0", "M1", "M2", "M3", "M4"):
+            ns_experiments.abort(400, "history 는 early/late, method 는 M0~M4 입니다")
         if subset not in history.SUBSETS or sort not in SAMPLE_SORTS:
             ns_experiments.abort(400, f"subset 은 {history.SUBSETS}, sort 는 {SAMPLE_SORTS} 중 하나입니다")
 
@@ -2203,7 +2270,7 @@ class ExperimentSamples(Resource):
         ref = memory_bank.combine(pred[f"cnn_{history.REFERENCE_OF[hist]}_step{FINAL_STEP:03d}_{subset}"], knn_del)
         if run is not None and method != "M1":
             cnn_after = np.load(ARTIFACTS_DIR / "unlearning" / run.run_id / "predictions.npz")[f"cnn_{subset}"]
-        elif method in ("M2", "M3"):
+        elif method in ("M2", "M3", "M4"):
             cnn_after = pred[f"cnn_{hist}_{method}_{subset}"]
         else:
             cnn_after = pred[f"cnn_{hist}_step{FINAL_STEP:03d}_{subset}"]
@@ -2241,6 +2308,55 @@ class ExperimentSamples(Resource):
 import step4_api  # noqa: E402
 
 step4_api.register(sys.modules[__name__])
+
+# Unlearning 개선(M4 방법 만들기, /unlearning-improve)은 m4_api.py (+ m4.py) 에 있습니다.
+import m4_api  # noqa: E402
+
+m4_api.register(sys.modules[__name__])
+
+# 저장소(닉네임 + 선택 목록)는 library_api.py 에 있습니다.
+import library_api  # noqa: E402
+
+library_api.register(sys.modules[__name__])
+
+# 개별 이미지 및 실패 사례(V4, /cases)는 cases_api.py 에 있습니다.
+import cases_api  # noqa: E402
+
+cases_api.register(sys.modules[__name__])
+
+# 최종 평가(V6, Holdout: 확정 → 정답 없이 예측 → 정답 대조, /holdout)는 holdout_api.py 에 있습니다.
+import holdout_api  # noqa: E402
+
+holdout_api.register(sys.modules[__name__])
+
+# 내보내기(V6: 분할·정답·예측·설정 zip, /export)는 export_api.py 에 있습니다.
+import export_api  # noqa: E402
+
+export_api.register(sys.modules[__name__])
+
+# 모델 → 그 모델로 돌린 실험 연결(읽기 전용, /improve 모델 비교)은 model_links_api.py 에 있습니다.
+import model_links_api  # noqa: E402
+
+model_links_api.register(sys.modules[__name__])
+
+# Ablation(M4 의 요소별 효과 비교, /ablation)은 ablation_api.py (+ ablation.py) 에 있습니다.
+import ablation_api  # noqa: E402
+
+ablation_api.register(sys.modules[__name__])
+
+# 실험 지표 내려받기(GET /api/experiments/{id}/export)는 experiment_export_api.py 에 있습니다.
+import experiment_export_api  # noqa: E402
+
+experiment_export_api.register(sys.modules[__name__])
+
+# Holdout 정답 파일 올리기·교체(V6)와 Holdout 추가 평가(MIA)는 holdout_files_api.py / holdout_extra_api.py 에 있습니다.
+import holdout_files_api  # noqa: E402
+
+holdout_files_api.register(sys.modules[__name__])
+
+import holdout_extra_api  # noqa: E402
+
+holdout_extra_api.register(sys.modules[__name__])
 
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)

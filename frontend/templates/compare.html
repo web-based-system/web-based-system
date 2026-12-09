@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>실험 결과 비교</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #fff;
+        --text: #1d2330;
+        --muted: #677085;
+        --line: #dfe3ea;
+        --accent: #2f6fde;
+        --base: #8fb3ef;
+        --episode: #e2574c;
+        --fill: #f2b84b;
+        --ok: #1f8a4c;
+        --bad: #c62f2f;
+        /* 학습 시점 */
+        --early: #d9480f;
+        --late: #1c64c9;
+        /* 평가 집합 */
+        --forget: #e2574c;
+        --retain: #8fb3ef;
+        --test: #6b7280;
+        /* Unlearning 방법 */
+        --m0: #6b7280;
+        --m1: #f08c00;
+        --m2: #2f6fde;
+        --m3: #1f8a4c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          "Malgun Gothic",
+          sans-serif;
+        font-size: 14px;
+      }
+      header {
+        padding: 20px 24px 8px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      header p {
+        margin: 4px 0 0;
+        color: var(--muted);
+      }
+      header nav {
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      header nav a {
+        color: var(--accent);
+        margin-right: 12px;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 12px 16px 40px;
+        display: grid;
+        gap: 16px;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      section h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      h3 {
+        margin: 18px 0 8px;
+        font-size: 13px;
+      }
+      .step {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        line-height: 22px;
+        text-align: center;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 12px;
+        margin-right: 6px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      label.check {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--text);
+        font-size: 13px;
+      }
+      select,
+      input {
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        min-width: 110px;
+      }
+      input[type="checkbox"] {
+        min-width: 0;
+      }
+      button,
+      a.button {
+        font: inherit;
+        padding: 7px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button.ghost,
+      a.button.ghost {
+        background: #e9eef8;
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .msg {
+        margin-top: 10px;
+        color: var(--muted);
+        min-height: 18px;
+      }
+      .msg.error {
+        color: var(--bad);
+      }
+      .hidden {
+        display: none !important;
+      }
+      .cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 14px;
+        min-width: 120px;
+      }
+      .card .k {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .card .v {
+        font-size: 18px;
+        font-weight: 600;
+        margin-top: 2px;
+        word-break: break-all;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      .legend i.dash {
+        height: 0;
+        border-top: 2px dashed currentColor;
+        border-radius: 0;
+        width: 16px;
+        vertical-align: 3px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .two > div {
+        min-width: 0;
+      }
+      @media (max-width: 760px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 작업 진행 막대 */
+      .progress {
+        height: 8px;
+        background: #eef1f5;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .progress div {
+        height: 100%;
+        background: var(--accent);
+        width: 0;
+        transition: width 0.3s;
+      }
+
+      /* 그래프 (SVG) */
+      .tabs { display: inline-flex; border: 1px solid var(--border, #d0d7e2); border-radius: 6px; overflow: hidden; }
+      .tabs button { border: 0; border-radius: 0; background: #fff; color: var(--text); padding: 5px 11px; font-size: 12px; cursor: pointer; }
+      .tabs button + button { border-left: 1px solid var(--border, #d0d7e2); }
+      .tabs button.on { background: #2f5fd0; color: #fff; }
+      .tabs.sub button { padding: 3px 9px; font-size: 11px; }
+      .chart {
+        width: 100%;
+        overflow-x: auto;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        font-size: 11px;
+        font-family: inherit;
+      }
+      .chart svg text {
+        fill: var(--muted);
+      }
+      .chart .grid-line {
+        stroke: #eef1f5;
+      }
+      .chart .axis {
+        stroke: var(--line);
+      }
+      .chart .clickable {
+        cursor: pointer;
+      }
+
+      /* 표 */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 8px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 6px 8px;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      tbody tr.clickable {
+        cursor: pointer;
+      }
+      tbody tr.clickable:hover {
+        background: #f4f7fd;
+      }
+      tbody tr.selected {
+        background: #e9eef8;
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: 0;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        background: #eef1f5;
+        color: var(--muted);
+      }
+      .tag.ok {
+        background: #e3f4ea;
+        color: var(--ok);
+      }
+      .tag.bad {
+        background: #fbe7e7;
+        color: var(--bad);
+      }
+      #s-table img {
+        width: 112px;
+        height: 112px;
+      }
+      #s-table td {
+        vertical-align: middle;
+      }
+      td img {
+        width: 32px;
+        height: 32px;
+        image-rendering: pixelated;
+        background: #eef1f5;
+        vertical-align: middle;
+      }
+      .exp-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+      .exp-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+        border-radius: 8px; padding: 6px 10px; background: #fafbfd; }
+      .exp-list li.empty { color: var(--muted); border-style: dashed; background: none; }
+      .exp-list .nm { font-weight: 600; }
+      .exp-list .eid { color: var(--muted); font-size: 12px; word-break: break-all; }
+      .exp-list button { margin-left: auto; padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 0 0;
+      }
+      .item-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+      .item-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+        border-radius: 8px; padding: 6px 10px; background: #fafbfd; flex-wrap: wrap; }
+      .item-list li.empty { color: var(--muted); border-style: dashed; background: none; }
+      .item-list .nm { font-weight: 600; }
+      .item-list .sub { color: var(--muted); font-size: 12px; word-break: break-all; }
+      .item-list button { margin-left: auto; padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
+      .item-list .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+      .exp-key { color: var(--muted); font-size: 12px; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+      .warn { color: #a15c00; background: #fff6e5; border: 1px solid #f3d9a4; border-radius: 6px; padding: 6px 10px; margin-top: 8px; font-size: 12px; }
+      .chart svg .clickable { cursor: default; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+      .chips .lab { color: var(--muted); font-size: 12px; min-width: 64px; }
+      .chip { background: #fff; color: var(--text); border: 1px solid #c3cbd9; border-radius: 999px; padding: 5px 14px; font-size: 13px; }
+      .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+      .chip.dim { opacity: 0.45; }
+      .chip.h-early.on { background: var(--early); border-color: var(--early); }
+      .chip.h-late.on { background: var(--late); border-color: var(--late); }
+      .sel-summary { margin-top: 10px; font-size: 13px; }
+  </style>
+  </head>
+  <body>
+    {% include "_nav.html" %}
+    {% include "_charts.html" %}
+    <header>
+      <h1>실험 결과 비교</h1>
+      <p>
+        데이터 분할·삭제 요청·평가 조건이 다른 실험은 수치만으로 우열을 판단하기 어렵습니다. <a href="/experiments">새 실험 실행</a>
+      </p>
+    </header>
+
+    <main>
+      <!-- 1. 비교할 항목 고르기 -->
+      <section id="sec-pick">
+        <h2><span class="step">1</span>비교 대상</h2>
+        <div class="row">
+          <label
+            >실험 ID
+            <input id="exp-id" type="text" list="recent-exps" style="min-width: 280px" placeholder="실험 ID (저장소 선택 또는 직접 입력)" />
+          </label>
+          <button type="button" id="btn-add">실험 추가</button>
+          <button type="button" class="ghost" id="btn-recent" title="최근 실험의 ID를 입력란에 불러옵니다.">최근 실험 불러오기</button>
+        </div>
+        <datalist id="recent-exps"></datalist>
+        <div class="msg" id="msg-pick"></div>
+        <ul id="item-list" class="item-list"></ul>
+        <div id="exp-key" class="exp-key"></div>
+        <h3 style="margin-top: 16px">비교 조건 설정 <span style="color: var(--muted); font-weight: 400">· 복수 선택 가능</span></h3>
+        <div class="chips"><span class="lab">Episode 노출 시점</span><span id="chips-h"></span></div>
+        <div class="chips"><span class="lab">Unlearning 방법</span><span id="chips-m"></span></div>
+        <div id="sel-summary" class="sel-summary note"></div>
+        <div class="row" style="margin-top: 12px; gap: 18px">
+          <label
+            >Prediction Gap 평가 데이터
+            <select id="cmp-subset">
+              <option value="forget">Forget</option>
+              <option value="retain">Retain</option>
+              <option value="test">Public Test</option>
+            </select>
+          </label>
+          <label
+            >계산 비용 지표
+            <select id="cmp-cost">
+              <option value="seconds">실행 시간 (초)</option>
+              <option value="gradient_updates">가중치 업데이트 횟수</option>
+              <option value="checkpoint_bytes">Checkpoint 용량 (byte)</option>
+            </select>
+          </label>
+          <label
+            >예측 기준
+            <select class="basis">
+              <option value="combined">결합 예측 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 단독 예측</option>
+            </select>
+          </label>
+          <button class="ghost" id="btn-clear">실험 목록 비우기</button>
+        </div>
+        <div id="mock-warn" class="warn hidden"></div>
+      </section>
+
+      <!-- 2. 결과 비교 (삭제 실험 화면의 'Unlearning 방법별 결과 비교' 와 같은 구성) -->
+      <section id="sec-result" class="hidden">
+        <h2><span class="step">2</span>비교 결과</h2>
+
+        <div class="three">
+          <div>
+            <h3>Accuracy (Forget / Retain / Public Test)</h3>
+            <div class="chart" id="bars"></div>
+            <div class="legend">
+              <span><i style="background: var(--forget)"></i>Forget</span>
+              <span><i style="background: var(--retain)"></i>Retain</span>
+              <span><i style="background: var(--test)"></i>Public Test</span>
+              <span>가로축: 실험 · Episode 노출 시점 · 방법</span>
+            </div>
+          </div>
+          <div>
+            <h3 id="scatter-title">계산 비용과 Prediction Gap의 관계</h3>
+            <div class="chart" id="scatter"></div>
+            <div class="legend" id="scatter-legend"></div>
+          </div>
+          <div>
+            <h3>MIA ROC 곡선 (Loss 기반)</h3>
+            <div class="chart" id="roc"></div>
+            <div class="legend" id="roc-legend"></div>
+          </div>
+        </div>
+
+        <h3>
+          실험 조건별 성능 및 비용 비교
+          <span style="color: var(--muted); font-weight: 400">· Prediction Gap은 노출 시점별 Reference 대비 차이입니다. F / R / T는 Forget / Retain / Public Test입니다.</span>
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>항목</th>
+                <th>모델 구분</th>
+                <th>데이터셋 · 시나리오</th>
+                <th class="num">Forget Accuracy</th>
+                <th class="num">Retain Accuracy</th>
+                <th class="num">Public Test Accuracy</th>
+                <th class="num">Prediction Gap (F / R / T)</th>
+                <th class="num">Gap Reduction (Forget)</th>
+                <th class="num">MIA AUC</th>
+                <th class="num">실행 시간 (초)</th>
+                <th class="num">업데이트 횟수</th>
+                <th>Rollback 일치 여부</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-table"></tbody>
+          </table>
+        </div>
+        <p class="note">
+          B1: 기본 학습 설정 · B2: 변경된 Base 학습 설정 · B3: <a href="/unlearning-improve?mode=b3">M2 Fine-tuning 설정 변경</a>. 구분명은 성능 순위가 아닙니다.
+        </p>
+
+        <h3 id="classwise-title">클래스별 Public Test Accuracy</h3>
+        <div class="chart" id="classwise-chart"></div>
+        <div class="legend" id="classwise-legend"></div>
+
+        <h3 id="line-title" style="margin-bottom: 0">학습 Step별 지표 변화</h3>
+        <div style="display: flex; justify-content: flex-end; flex-direction: column; align-items: flex-end; gap: 4px">
+          <div class="tabs" id="line-tabs" role="tablist">
+            <button type="button" data-tab="gap">Prediction Gap</button>
+            <button type="button" data-tab="loss">Loss</button>
+            <button type="button" data-tab="forget_acc">Forget Accuracy</button>
+            <button type="button" data-tab="retain_acc">Retain Accuracy</button>
+            <button type="button" data-tab="test_acc">Public Test Accuracy</button>
+          </div>
+          <div class="tabs sub" id="line-sub" role="tablist">
+            <button type="button" data-ver="forget">Forget</button>
+            <button type="button" data-ver="retain">Retain</button>
+            <button type="button" data-ver="test">Public Test</button>
+          </div>
+        </div>
+        <div class="chart" id="line"></div>
+        <div class="legend" id="line-legend"></div>
+        <p class="note">
+          학습 이력은 Unlearning 적용 전의 기록이며 동일 실험·노출 시점의 방법들은 하나의 곡선을 공유합니다.
+          MIA AUC는 지정된 Member·Non-member 표본의 구분 정도로, 단독으로 개인정보 삭제 여부를 입증하지 않습니다.
+        </p>
+
+        <div class="row" style="margin-top: 16px">
+          <button id="btn-csv">비교 결과 다운로드 (CSV)</button>
+          <span id="srv-export" style="align-self:center;font-size:13px;margin-left:10px"></span>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // ------------------------------------------------------------------ 공통
+      const $ = (id) => document.getElementById(id);
+      async function api(url) {
+        const res = await fetch(url);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detail = data.errors ? " " + JSON.stringify(data.errors) : "";
+          throw new Error(`${res.status} · ${data.message || "요청 실패"}${detail}`);
+        }
+        return data;
+      }
+      function setMsg(text, isError = false) {
+        $("msg-pick").textContent = text;
+        $("msg-pick").className = "msg" + (isError ? " error" : "");
+      }
+      const fmt = (n) => (n == null ? "–" : n.toLocaleString("ko-KR"));
+      const pct = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
+      const num = (x, d = 3) => (x == null ? "–" : Number(x).toFixed(d));
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+      const SUBSET_NAMES = { forget: "Forget", retain: "Retain", test: "Public Test" };
+      const HISTORY_NAMES = { early: "Early", late: "Late" };
+      const METHOD_NAMES = {
+        M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning",
+        M3: "M3 Rollback + Replay", M4: "M4 History-aware Fine-tuning",
+      };
+      const TAG_COLORS = { B0: "#6b7280", B1: "#f08c00", B2: "#2f6fde", B3: "#1f8a4c" };
+      // 항목마다 겹치지 않는 색 (색약에도 구분되도록 명도·색상을 섞음)
+      const PALETTE = ["#2f6fde", "#d9480f", "#1f8a4c", "#9c36b5", "#c2255c", "#0b7285", "#a67c00", "#5c6370", "#e8590c", "#3b5bdb", "#2b8a3e", "#862e9c"];
+
+      // 예측 기준: 결합 예측(기본) 또는 CNN 만. 백엔드는 CNN 값을 cnn 아래에 따로 줍니다.
+      const cnnOnly = () => document.querySelector(".basis").value === "cnn";
+      const pv = (p, key) => (cnnOnly() && key !== "loss" ? (p.cnn || {})[key] : p[key]);
+      const accOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).accuracy || {})[sub] : r.accuracy[sub]);
+      const gapOf = (r, sub) => (cnnOnly() ? ((r.cnn || {}).gap || {})[sub] : r.gap[sub]);
+      const aucOf = (r) => (cnnOnly() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
+
+      // ------------------------------------------------------------------ 상태
+      // exps[id] = {id, name, letter, info (GET /api/experiments/id), metrics, history}
+      const exps = {};
+      const expOrder = [];
+      // items = [{exp, history, method, run_id, color}]
+      let items = []; // 담은 실험 × 고른 학습 시점 × 고른 방법 (rebuildItems 가 만듭니다)
+      let selH = new Set(["early"]); // 고른 학습 시점
+      let selM = new Set(["M0"]); // 고른 방법
+      let skipped = []; // 고른 조합 중 결과가 없는 것
+      const colorMap = new Map();
+      let expNames = {}; // 실험 ID → 저장소 별명
+
+      const itemKey = (it) => `${it.exp}|${it.history}|${it.method}|${it.run_id || ""}`;
+      const expLetter = (id) => String.fromCharCode(65 + (expOrder.indexOf(id) % 26));
+      const expName = (id) => expNames[id] || (exps[id] && exps[id].name) || id.slice(0, 12);
+      const rowOf = (it) =>
+        exps[it.exp].metrics.rows.find((r) => r.history === it.history && r.method === it.method && (r.run_id || "") === (it.run_id || ""));
+      const itemLabel = (it) =>
+        `${expName(it.exp)} · ${HISTORY_NAMES[it.history]} · ${it.method}` + (it.run_id ? ` (${it.run_id.slice(0, 8)})` : "");
+      const itemShort = (it) =>
+        `${expLetter(it.exp)}·${it.history === "early" ? "E" : "L"}·${it.method}` + (it.run_id ? "*" : "");
+
+      async function loadNames() {
+        try {
+          const r = await fetch("/api/library/?kind=experiment");
+          const list = (await r.json()).items || [];
+          expNames = Object.fromEntries(list.map((i) => [i.ref_id, i.display_name]));
+        } catch (e) {}
+        renderAll();
+      }
+
+      // 실험 하나의 결과를 불러와 기억해 둡니다 (같은 실험은 한 번만 부름).
+      async function ensureExperiment(id) {
+        if (exps[id]) return exps[id];
+        // dataset_id · scenario · run_mode · status 는 /api/improvements/compare 가 한 번에 줍니다.
+        const info = ((await api(`/api/improvements/compare?experiment_ids=${encodeURIComponent(id)}`)).experiments || [])[0] || { status: "not_found" };
+        if (info.status === "not_found") throw new Error(`${id.slice(0, 14)} 실험을 찾을 수 없습니다.`);
+        if (info.status !== "succeeded")
+          throw new Error(`${id.slice(0, 14)} 실험의 결과가 아직 생성되지 않았습니다 (상태: ${info.status}).`);
+        const [metrics, history] = await Promise.all([
+          api(`/api/experiments/${encodeURIComponent(id)}/metrics`),
+          api(`/api/experiments/${encodeURIComponent(id)}/history`).catch(() => null),
+        ]);
+        exps[id] = { id, info, metrics, history };
+        expOrder.push(id);
+        return exps[id];
+      }
+
+      function colorFor(key) {
+        if (!colorMap.has(key)) {
+          const used = new Set(colorMap.values());
+          colorMap.set(key, PALETTE.find((c) => !used.has(c)) || PALETTE[colorMap.size % PALETTE.length]);
+        }
+        return colorMap.get(key);
+      }
+      const METHOD_ORDER = ["M0", "M1", "M2", "M3", "M4"];
+      function allMethods() {
+        const extra = new Set();
+        expOrder.forEach((id) => exps[id].metrics.rows.forEach((r) => extra.add(r.method)));
+        return [...new Set([...METHOD_ORDER, ...[...extra].sort(), ...selM])];
+      }
+      function rebuildItems() {
+        items = [];
+        skipped = [];
+        for (const id of expIds) {
+          const e = exps[id];
+          if (!e) continue;
+          for (const h of ["early", "late"]) {
+            if (!selH.has(h)) continue;
+            for (const m of allMethods()) {
+              if (!selM.has(m)) continue;
+              const rows = e.metrics.rows.filter((r) => r.history === h && r.method === m);
+              if (!rows.length) { skipped.push(`${expName(id)} · ${HISTORY_NAMES[h]} · ${m}`); continue; }
+              rows.forEach((r) => {
+                const it = { exp: id, history: h, method: m, run_id: r.run_id || "" };
+                items.push({ ...it, color: colorFor(itemKey(it)) });
+              });
+            }
+          }
+        }
+      }
+
+      // 실험을 목록에 담습니다 (같은 실험은 한 번만).
+      let expIds = [];
+      async function addExperiment(id) {
+        id = (id || "").trim();
+        if (!id) throw new Error("실험 ID가 필요합니다.");
+        await ensureExperiment(id);
+        if (expIds.includes(id)) { setMsg("이미 비교 목록에 추가된 실험입니다."); return; }
+        expIds.push(id);
+        renderAll();
+        setMsg(`${expName(id)} 실험을 비교 목록에 추가했습니다.`);
+        syncUrl();
+      }
+
+      function removeExperiment(i) {
+        expIds.splice(i, 1);
+        renderAll();
+        syncUrl();
+      }
+
+      // ------------------------------------------------------------------ 목록 그리기
+      function renderList() {
+        $("item-list").innerHTML = expIds.length
+          ? expIds
+              .map((id, i) => {
+                const ex = exps[id];
+                return (
+                  `<li><b>${expLetter(id)}</b>` +
+                  `<span class="nm">${esc(expName(id))}</span>` +
+                  `<span class="sub">${esc(id)}</span>` +
+                  (ex && ex.info.dataset_id ? `<span class="tag">${esc(ex.info.dataset_id)}${ex.info.scenario ? " · " + esc(ex.info.scenario) : ""}</span>` : "") +
+                  (ex && ex.info.run_mode === "mock" ? `<span class="tag bad">mock</span>` : "") +
+                  `<button type="button" data-rm="${i}" title="비교 목록에서 제외합니다.">제외</button></li>`
+                );
+              })
+              .join("")
+          : '<li class="empty">비교할 실험이 없습니다.</li>';
+        $("exp-key").innerHTML = "";
+        const mocks = expIds.filter((id) => exps[id].info.run_mode === "mock");
+        $("mock-warn").classList.toggle("hidden", !mocks.length);
+        $("mock-warn").textContent = mocks.length
+          ? `Mock 결과 포함: ${mocks.map(expName).join(", ")}. 실제 모델 성능이 아닙니다.`
+          : "";
+      }
+
+      function renderChips() {
+        $("chips-h").innerHTML = ["early", "late"]
+          .map((h) => `<button type="button" class="chip h-${h}${selH.has(h) ? " on" : ""}" data-h="${h}">${HISTORY_NAMES[h]}</button>`)
+          .join(" ");
+        $("chips-m").innerHTML = allMethods()
+          .map((m) => {
+            const any = expOrder.length === 0 || expIds.some((id) => exps[id].metrics.rows.some((r) => r.method === m));
+            return `<button type="button" class="chip${selM.has(m) ? " on" : ""}${any ? "" : " dim"}" data-m="${m}" title="${esc(METHOD_NAMES[m] || m)}${any ? "" : " · 선택한 실험에 결과 없음"}">${m}</button>`;
+          })
+          .join(" ");
+        const hs = ["early", "late"].filter((h) => selH.has(h)).map((h) => HISTORY_NAMES[h]);
+        const ms = allMethods().filter((m) => selM.has(m));
+        let t = !hs.length || !ms.length
+          ? "비교 조건 미선택: Episode 노출 시점·Unlearning 방법"
+          : `비교 조건: ${hs.join(" + ")} × ${ms.join(" + ")} → 실험 ${expIds.length}개 × ${hs.length * ms.length}조합 = 비교 항목 ${items.length}개` +
+            (ms.length ? ` (${ms.map((m) => METHOD_NAMES[m] || m).join(", ")})` : "");
+        if (skipped.length) t += ` · 결과가 없는 조합: ${skipped.join(", ")}`;
+        $("sel-summary").textContent = t;
+      }
+
+      $("item-list").addEventListener("click", (e) => {
+        const i = e.target.dataset && e.target.dataset.rm;
+        if (i != null) removeExperiment(+i);
+      });
+      function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); renderAll(); syncUrl(); }
+      $("chips-h").addEventListener("click", (e) => { if (e.target.dataset.h) toggle(selH, e.target.dataset.h); });
+      $("chips-m").addEventListener("click", (e) => { if (e.target.dataset.m) toggle(selM, e.target.dataset.m); });
+
+      // ------------------------------------------------------------------ 그래프에 넘길 행
+      function seriesRows() {
+        return items.map((it) => {
+          const r = rowOf(it);
+          if (!r) return null;
+          return {
+            key: itemKey(it), label: itemLabel(it), short: itemShort(it), color: it.color, it, r,
+            acc: { forget: accOf(r, "forget"), retain: accOf(r, "retain"), test: accOf(r, "test") },
+            gap: { forget: gapOf(r, "forget"), retain: gapOf(r, "retain"), test: gapOf(r, "test") },
+            cost: r.cost || {}, auc: aucOf(r),
+            fpr: r.mia && r.mia.fpr, tpr: r.mia && r.mia.tpr,
+          };
+        }).filter(Boolean);
+      }
+
+      function renderAll() {
+        rebuildItems();
+        renderList();
+        renderChips();
+        const rows = seriesRows();
+        $("sec-result").classList.toggle("hidden", !expIds.length);
+        if (!rows.length) {
+          for (const id of ["bars", "scatter", "roc", "classwise-chart", "line"]) $(id).innerHTML = '<p class="note">선택한 조건의 결과가 없습니다.</p>';
+          for (const id of ["scatter-legend", "roc-legend", "classwise-legend", "line-legend"]) $(id).innerHTML = "";
+          $("cmp-table").innerHTML = "";
+          return;
+        }
+        drawCompare(rows);
+        $("srv-export").innerHTML = expIds.length
+          ? "실험별 전체 지표 다운로드 (CSV): " + expIds.map((id) => `<a href="/api/experiments/${encodeURIComponent(id)}/export?format=csv">${esc(expName(id) || id.slice(0, 14))}</a>`).join(" · ")
+          : "";
+      }
+
+      function drawCompare(rows) {
+        UCharts.bars($("bars"), rows);
+        const sub = $("cmp-subset").value;
+        const costKey = $("cmp-cost").value;
+        const costLabel = $("cmp-cost").selectedOptions[0].textContent;
+        $("scatter-title").textContent = `계산 비용과 Prediction Gap의 관계 (${SUBSET_NAMES[sub]})`;
+        UCharts.scatter($("scatter"), rows, sub, costKey, costLabel);
+        $("scatter-legend").innerHTML = rows.map((r) => `<span><i style="background:${r.color}"></i>${esc(r.short)} = ${esc(r.label)}</span>`).join("");
+        UCharts.roc($("roc"), $("roc-legend"), rows);
+        if (cnnOnly()) $("roc-legend").innerHTML += `<span>ROC: 결합 예측 기준 · CNN 단독 AUC: 비교표 기준</span>`;
+        drawTable(rows);
+        drawClasswise(rows);
+        drawLine();
+      }
+
+      // Gap 감소 = 같은 실험·같은 학습 시점 M0 의 Forget Gap − 이 항목의 Forget Gap
+      function gapReduction(it, r) {
+        if (r.method === "M0") return null;
+        if (!cnnOnly()) return r.gap_reduction ? r.gap_reduction.forget : null;
+        const m0 = exps[it.exp].metrics.rows.find((x) => x.history === it.history && x.method === "M0" && !x.run_id);
+        const a = m0 && gapOf(m0, "forget"), b = gapOf(r, "forget");
+        return a == null || b == null ? null : a - b;
+      }
+
+      function m4Tag(r) {
+        if (r.method !== "M4" || !r.m4) return "";
+        const a = r.m4.applied || {};
+        return ` <span class="tag" title="Episode 마지막 노출 Step ${r.m4.timing.last} → ${r.m4.bin}. 방법 ${r.unlearning_method_id}">${r.m4.bin} · lr ${a.lr} · ${a.steps} Update${a.restore_best ? " · 최적 Step 복원" : ""}${r.m4.equals_m2 ? " · M2 기본 설정과 동일" : ""}</span>`;
+      }
+
+      function drawTable(rows) {
+        $("cmp-table").innerHTML = rows
+          .map(({ it, r, color, label }) => {
+            const rc = r.rollback_check;
+            const rcCell = rc
+              ? `<span class="tag ${rc.passed ? "ok" : "bad"}">${rc.passed ? "일치" : "불일치"} · 최대 절대 차이 ${Number(rc.max_abs_diff).toExponential(1)}</span>`
+              : `<span class="tag">해당 없음</span>`;
+            const gr = gapReduction(it, r);
+            const e = exps[it.exp].info;
+            return (
+              `<tr><td><span class="dot" style="background:${color}"></span>${esc(label)}${m4Tag(r)}</td>` +
+              `<td>${r.model_tag ? `<span class="tag" style="background:${TAG_COLORS[r.model_tag] || "#888"};color:#fff">${r.model_tag}</span>` : "–"}</td>` +
+              `<td>${esc(e.dataset_id || "")}${e.scenario ? " · " + esc(e.scenario) : ""}</td>` +
+              `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
+              `<td class="num">${num(gapOf(r, "forget"))} / ${num(gapOf(r, "retain"))} / ${num(gapOf(r, "test"))}</td>` +
+              `<td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>` +
+              `<td class="num">${num(aucOf(r))}</td>` +
+              `<td class="num">${r.cost ? num(r.cost.seconds, 1) : "–"}</td>` +
+              `<td class="num">${r.cost ? fmt(r.cost.gradient_updates) : "–"}</td>` +
+              `<td>${rcCell}</td></tr>`
+            );
+          })
+          .join("");
+      }
+
+      // ------------------------------------------------------------------ SVG 도우미
+      const scale = (d0, d1, r0, r1) => (v) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
+      function niceTicks(lo, hi, count = 5) {
+        if (hi === lo) return [lo];
+        const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+        const t = [];
+        for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) t.push(+v.toFixed(10));
+        return t;
+      }
+      const yAxis = (ticks, y, x0, x1, label) =>
+        ticks.map((t) => `<line class="grid-line" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/><text x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${label(t)}</text>`).join("");
+      const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
+
+      // 클래스별 Public Test Accuracy: 클래스마다 항목 수만큼 막대
+      function drawClasswise(rows) {
+        const withCls = rows.filter((x) => x.r.class_accuracy);
+        const el = $("classwise-chart");
+        if (!withCls.length) { el.innerHTML = '<p class="note">표시할 클래스별 Accuracy 결과가 없습니다.</p>'; $("classwise-legend").innerHTML = ""; return; }
+        const names = (exps[withCls[0].it.exp].metrics.class_names) || withCls[0].r.class_accuracy.map((_, i) => i);
+        const n = withCls[0].r.class_accuracy.length;
+        const W = Math.max(900, n * (withCls.length * 12 + 16)), H = 240, L = 46, R = 10, T = 12, B = 34;
+        const y = scale(0, 1, H - B, T), gw = (W - L - R) / n, bw = Math.min(22, (gw - 8) / withCls.length);
+        let s = svgOpen(W, H) + yAxis([0, 0.5, 1], y, L, W - R, (t) => t * 100 + "%");
+        for (let c = 0; c < n; c++) {
+          const gx = L + c * gw + gw / 2 - (bw * withCls.length) / 2;
+          withCls.forEach((x, j) => {
+            const v = x.r.class_accuracy[c];
+            if (v == null) return;
+            s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 1}" height="${H - B - y(v)}" fill="${x.color}"><title>${esc(x.label)} · ${names[c]} ${pct(v)}</title></rect>`;
+          });
+          s += `<text x="${L + c * gw + gw / 2}" y="${H - B + 15}" text-anchor="middle">${names[c]}</text>`;
+        }
+        el.innerHTML = s + "</svg>";
+        $("classwise-legend").innerHTML = withCls.map((x) => `<span><i style="background:${x.color}"></i>${esc(x.label)}</span>`).join("");
+      }
+
+      // ------------------------------------------------------------------ 학습 Step별 지표 변화 (학습 이력)
+      let lineMetric = "gap_forget";
+      const LINE_NAMES = {
+        loss: "학습 Loss", forget_acc: "Forget Accuracy", retain_acc: "Retain Accuracy", test_acc: "Public Test Accuracy",
+        gap_forget: "Prediction Gap (Forget)", gap_retain: "Prediction Gap (Retain)", gap_test: "Prediction Gap (Public Test)",
+      };
+      function syncLineTabs() {
+        const tab = lineMetric.startsWith("gap") ? "gap" : lineMetric;
+        document.querySelectorAll("#line-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+        $("line-sub").style.visibility = tab === "gap" ? "visible" : "hidden";
+        const ver = lineMetric.startsWith("gap") ? lineMetric.slice(4) : "";
+        document.querySelectorAll("#line-sub button").forEach((b) => b.classList.toggle("on", b.dataset.ver === ver));
+      }
+      document.querySelectorAll("#line-tabs button").forEach((b) =>
+        b.addEventListener("click", () => {
+          const t = b.dataset.tab;
+          lineMetric = t === "gap" ? "gap_" + (lineMetric.startsWith("gap") ? lineMetric.slice(4) : "forget") : t;
+          drawLine();
+        }),
+      );
+      document.querySelectorAll("#line-sub button").forEach((b) =>
+        b.addEventListener("click", () => { lineMetric = "gap_" + b.dataset.ver; drawLine(); }),
+      );
+
+      // 담은 실험 × 고른 학습 시점 마다 선 하나
+      function trainSeries() {
+        const out = [];
+        for (const id of expIds)
+          for (const h of ["early", "late"]) {
+            if (!selH.has(h)) continue;
+            const methods = [...new Set(items.filter((i) => i.exp === id && i.history === h).map((i) => i.method))];
+            if (!methods.length) continue;
+            const run = exps[id].history && exps[id].history.runs.find((r) => r.run === h);
+            out.push({ exp: id, history: h, methods, run, color: PALETTE[expOrder.indexOf(id) % PALETTE.length], dash: h === "late" ? "7 4" : "",
+              label: `${expName(id)} · ${HISTORY_NAMES[h]} 학습` });
+          }
+        return out;
+      }
+
+      function drawLine() {
+        syncLineTabs();
+        const metric = lineMetric, isAcc = metric.endsWith("_acc");
+        $("line-title").textContent = "학습 Step별 " + LINE_NAMES[metric] + (cnnOnly() ? " · CNN 단독 예측" : " · 결합 예측");
+        const all = trainSeries();
+        const series = all.filter((s) => s.run && s.run.points.some((p) => pv(p, metric) != null));
+        const noHist = all.filter((s) => !s.run);
+        if (!series.length) {
+          $("line").innerHTML = '<p class="note">표시할 학습 이력 데이터가 없습니다.</p>';
+          $("line-legend").innerHTML = "";
+          return;
+        }
+        const W = 900, H = 300, L = 56, R = 20, T = 14, B = 34;
+        const maxStep = Math.max(...series.flatMap((s) => s.run.points.map((p) => p.step)), 1);
+        const vals = series.flatMap((s) => s.run.points.map((p) => pv(p, metric)).filter((v) => v != null));
+        let lo = Math.min(...vals, isAcc ? 1 : Infinity), hi = Math.max(...vals, 0);
+        if (metric.startsWith("gap") || metric === "loss") lo = 0;
+        if (isAcc) { lo = Math.max(0, Math.floor(lo * 10) / 10); hi = Math.min(1, Math.ceil(hi * 10) / 10); }
+        const x = scale(0, maxStep, L, W - R), y = scale(lo, hi || 1, H - B, T);
+        const label = isAcc ? (t) => Math.round(t * 100) + "%" : (t) => t;
+        let s = svgOpen(W, H) + yAxis(niceTicks(lo, hi || 1), y, L, W - R, label);
+        const steps = [...new Set(series.flatMap((q) => (q.run.checkpoints || []).map((c) => c.step)))].sort((a, b) => a - b);
+        for (const t of steps) {
+          s += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="#b9c0cc" stroke-dasharray="2 3"/>`;
+          s += `<text x="${x(t)}" y="${H - B + 16}" text-anchor="middle">${t}</text>`;
+        }
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">학습 Step</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${LINE_NAMES[metric]}</text>`;
+        // 겹치는 선도 보이도록: 먼저 그린 선일수록 굵게(아래), 나중 선일수록 가늘게(위)
+        const sig = (q) => q.run.points.filter((p) => pv(p, metric) != null).map((p) => p.step + ":" + pv(p, metric)).join("|");
+        const groups = new Map();
+        series.forEach((q) => { const k = sig(q); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
+        const overlaps = [...groups.values()].filter((g) => g.length > 1);
+        const n = series.length;
+        for (const [qi, q] of series.entries()) {
+          const sw = n > 1 ? 2 + (n - 1 - qi) * 3 : 2, mr = n > 1 ? 3.5 + (n - 1 - qi) * 2 : 3.5;
+          const pts = q.run.points.filter((p) => pv(p, metric) != null);
+          const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.step)},${y(pv(p, metric))}`).join(" ");
+          s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${sw}" stroke-opacity="${n > 1 ? 0.85 : 1}" stroke-linecap="round" stroke-dasharray="${q.dash}"><title>${esc(q.label)}</title></path>`;
+          const ck = new Set((q.run.checkpoints || []).map((c) => c.step));
+          for (const p of pts.filter((p) => ck.has(p.step)))
+            s += `<circle cx="${x(p.step)}" cy="${y(pv(p, metric))}" r="${mr}" fill="${q.color}" stroke="#fff" stroke-width="1"><title>${esc(q.label)} · Step ${p.step} · ${isAcc ? pct(pv(p, metric)) : num(pv(p, metric))}</title></circle>`;
+        }
+        $("line").innerHTML = s + "</svg>";
+        $("line-legend").innerHTML =
+          series.map((q) => `<span style="color:${q.color}">${q.dash ? '<i class="dash"></i>' : '<i style="background:' + q.color + '"></i>'}<span style="color:var(--muted)">${esc(q.label)} (${q.methods.join("·")})</span></span>`).join("") +
+          (noHist.length ? `<span>학습 기록 없음: ${noHist.map((q) => esc(q.label)).join(", ")}</span>` : "") +
+          `<span>점 = Checkpoint · 실선 Early · 점선 Late</span>` +
+          (n > 1 ? `<span>같거나 유사한 학습 곡선은 겹쳐 표시됩니다.</span>` : "") +
+          overlaps.map((g) => `<span style="color:#b45309">동일한 학습 곡선: ${g.map((q) => esc(q.label)).join(" = ")}</span>`).join("");
+      }
+
+      // ------------------------------------------------------------------ CSV
+      function downloadCsv() {
+        const head = ["experiment_id", "experiment_name", "run_id", "history", "method", "model_tag", "basis",
+          "forget_acc", "retain_acc", "test_acc", "gap_forget", "gap_retain", "gap_test", "gap_reduction_forget",
+          "mia_auc", "seconds", "gradient_updates", "checkpoint_bytes", "rollback_passed"];
+        const q = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v);
+        const lines = seriesRows().map(({ it, r }) =>
+          [it.exp, expName(it.exp), it.run_id, it.history, it.method, r.model_tag, cnnOnly() ? "cnn" : "combined",
+            accOf(r, "forget"), accOf(r, "retain"), accOf(r, "test"), gapOf(r, "forget"), gapOf(r, "retain"), gapOf(r, "test"),
+            gapReduction(it, r), aucOf(r), r.cost ? r.cost.seconds : "", r.cost ? r.cost.gradient_updates : "",
+            r.cost ? r.cost.checkpoint_bytes : "", r.rollback_check ? r.rollback_check.passed : ""].map(q).join(","));
+        const blob = new Blob(["﻿" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "compare_items.csv";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      // ------------------------------------------------------------------ 주소 · 최근 실험
+      // /compare?ids=expA,expB&h=early,late&m=M0,M2  (이전 주소 ?items=expA:early:M0,... 도 읽습니다)
+      function syncUrl() {
+        if (!expIds.length) return history.replaceState(null, "", location.pathname);
+        const q = `ids=${encodeURIComponent(expIds.join(","))}&h=${[...selH].join(",")}&m=${[...selM].join(",")}`;
+        history.replaceState(null, "", "?" + q);
+      }
+      function recentList() {
+        try { return JSON.parse(localStorage.getItem("step3-exps") || "[]"); } catch (e) { return []; }
+      }
+      function showRecent() {
+        $("recent-exps").innerHTML = recentList().map((id) => `<option value="${id}">`).join("");
+      }
+      function rememberExperiment(id) {
+        try { localStorage.setItem("step3-exps", JSON.stringify([id, ...recentList().filter((x) => x !== id)].slice(0, 8))); } catch (e) {}
+        showRecent();
+      }
+
+      async function guarded(button, work) {
+        button.disabled = true;
+        try { await work(); } catch (e) { setMsg(e.message, true); } finally { button.disabled = false; }
+      }
+      $("btn-add").addEventListener("click", (e) =>
+        guarded(e.target, async () => {
+          const id = $("exp-id").value;
+          await addExperiment(id);
+          rememberExperiment(id.trim());
+          $("exp-id").value = "";
+        }),
+      );
+      $("exp-id").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("btn-add").click(); } });
+      $("btn-recent").addEventListener("click", () => {
+        const r = recentList();
+        if (!r.length) return setMsg("최근 실험이 없습니다.", true);
+        $("exp-id").value = r[0];
+      });
+      $("btn-clear").addEventListener("click", () => { expIds = []; renderAll(); syncUrl(); setMsg(""); });
+      $("btn-csv").addEventListener("click", downloadCsv);
+      ["cmp-subset", "cmp-cost"].forEach((id) => $(id).addEventListener("change", renderAll));
+      document.querySelectorAll(".basis").forEach((sel) => sel.addEventListener("change", renderAll));
+
+      showRecent();
+      renderAll();
+      loadNames();
+      (async function preload() {
+        const q = new URLSearchParams(location.search);
+        try {
+          const ids = (q.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
+          let hs = (q.get("h") || "").split(",").filter((x) => x in HISTORY_NAMES);
+          let ms = (q.get("m") || "").split(",").filter(Boolean);
+          // 이전 형식 ?items=exp:early:M0,exp:late:M2 : 실험은 담고, 학습 시점·방법은 미리 눌러 둡니다
+          for (const tok of (q.get("items") || "").split(",").filter(Boolean)) {
+            const [id, h, m] = tok.split(":");
+            if (id && !ids.includes(id)) ids.push(id);
+            if (h in HISTORY_NAMES && !hs.includes(h)) hs.push(h);
+            if (m && !ms.includes(m)) ms.push(m);
+          }
+          if (hs.length) selH = new Set(hs);
+          if (ms.length) selM = new Set(ms);
+          for (const id of ids) await addExperiment(id);
+          renderAll();
+          syncUrl();
+        } catch (e) { setMsg(e.message, true); }
+      })();
+    </script>
+    {% include "_library.html" %}
+  </body>
+</html>

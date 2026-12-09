@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>실험 항목 저장소</title>
+    <style>
+      body { margin: 0; background: #f6f7f9; color: #1d2330; font: 14px system-ui, "Malgun Gothic", sans-serif; }
+      header, main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+      header h1 { margin: 0; font-size: 20px; }
+      header p { color: #677085; margin: 4px 0 0; }
+      nav a { color: #2f6fde; margin-right: 12px; font-size: 13px; }
+      section { background: #fff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+      h2 { margin: 0 0 10px; font-size: 16px; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f4; }
+      th { color: #677085; font-weight: 600; }
+      td.id { font-family: ui-monospace, monospace; font-size: 12px; color: #677085; word-break: break-all; }
+      input.nick { width: 300px; padding: 4px 6px; }
+      button { background: #2f6fde; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      .ok { color: #1f8a4c; font-size: 12px; margin-left: 6px; }
+      .empty { color: #677085; }
+      a.go { display: inline-block; background: #1f8a4c; color: #fff; border-radius: 6px; padding: 4px 10px; margin-left: 4px; text-decoration: none; }
+      a.go:hover { background: #18703d; }
+      a.go.exp { background: #5b6b8c; }
+      .chips { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+      .chip { background: #eef2fb; color: #3a4a6b; border-radius: 10px; padding: 1px 8px; font-size: 11.5px; white-space: nowrap; }
+      .chip.tag { background: #2f6fde; color: #fff; font-weight: 600; }
+      button.more { background: none; color: #2f6fde; padding: 0 4px; font-size: 12px; margin-left: 6px; }
+      tr.detail td { background: #f8f9fc; padding: 8px 14px 12px; }
+      dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 8px; font-size: 12.5px; }
+      dl.kv dt { color: #677085; } dl.kv dd { margin: 0; }
+      .links a { display: inline-block; margin: 2px 8px 2px 0; font-size: 12.5px; color: #2f6fde; cursor: pointer; }
+      tr.flash td { background: #fff7d6; }
+      a.go.off { background: #c9ced8; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    {% include "_nav.html" %}
+    <header>
+      <h1>실험 항목 저장소</h1>
+      <p>
+        이름을 비워 두면 자동 생성된 이름이 표시됩니다.
+      </p>
+    </header>
+    <main id="main"></main>
+    <script>
+      const SECTIONS = [
+        ["pair", "데이터 분할·삭제 요청"],
+        ["model", "모델"],
+        ["experiment", "실험"],
+        ["unlearning", "Unlearning 재실행 결과 (M1~M4)"],
+        ["method", "Unlearning 방법 (M4)"],
+      ];
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      // "실험하기": 삭제 실험 화면을 이 항목으로 채운 채 엽니다.
+      //   분할+삭제 → 분할 ID, 삭제 요청 ID / 모델 → + 시작 모델 / 실험 → 그 실험 열기 / 재실행 → 원래 실험 열기
+      // "내보내기": 분할·정답·예측·설정 zip 화면을 이 항목으로 채운 채 엽니다
+      function exportLink(i) {
+        if (i.kind === "pair" && i.deletion_request_id)
+          return `<a class="go exp" href="/export?split_id=${encodeURIComponent(i.split_id)}&deletion_request_id=${encodeURIComponent(i.deletion_request_id)}">내보내기</a>`;
+        if (i.kind === "experiment")
+          return `<a class="go exp" href="/export?experiment_id=${encodeURIComponent(i.ref_id)}">내보내기</a>`;
+        return "";
+      }
+      function goLink(i) {
+        if (i.kind === "method")
+          return `<a class="go" href="/experiments?unlearning_method_id=${encodeURIComponent(i.ref_id)}" title="선택한 방법 ID를 삭제 실험 설정에 적용합니다.">삭제 실험에 적용</a>` +
+            `<a class="go exp" href="/unlearning-improve" title="Unlearning 방법을 설계하거나 저장된 설정을 확인합니다">Unlearning 방법 설계</a>`;
+        const q = new URLSearchParams({ from: "library", name: i.display_name || "" });
+        if (i.kind === "experiment") q.set("id", i.ref_id);
+        else if (i.kind === "unlearning") {
+          const exp = (i.detail || "").split("← ")[1];
+          if (!exp) return "";
+          q.set("id", exp.trim());
+        } else {
+          if (!i.deletion_request_id)
+            return `<a class="go off" title="연결된 삭제 요청 없음">삭제 실험에 적용</a>`;
+          q.set("split_id", i.split_id);
+          q.set("deletion_request_id", i.deletion_request_id);
+          if (i.kind === "model") q.set("model_id", i.ref_id);
+        }
+        const tip = i.kind === "experiment" || i.kind === "unlearning"
+          ? "선택한 실험 결과를 삭제 실험 화면에서 조회합니다." : "선택한 항목을 삭제 실험 설정에 적용합니다";
+        return `<a class="go" href="/experiments?${q}" title="${tip}">삭제 실험 열기</a>` + exportLink(i);
+      }
+      // 행 옆 작은 칩: summary.tags 중 처음 하나는 강조(모델 태그·데이터셋 등), '—' 가 들어간 칩은 숨김
+      const chips = (i) => ((i.summary && i.summary.tags) || []).filter((t) => t && !String(t).includes("—"))
+        .map((t, n) => `<span class="chip${n === 0 ? " tag" : ""}">${esc(t)}</span>`).join("");
+      function detailRow(i) {
+        const sm = i.summary || { fields: [], links: [] };
+        const kv = sm.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join("");
+        const links = sm.links.length
+          ? `<div class="links">연결된 항목: ${sm.links.map((l) => `<a data-goto="${esc(l.item_id)}">${esc(l.label)}</a>`).join("")}</div>` : "";
+        return `<tr class="detail" id="d-${esc(i.item_id)}" hidden><td colspan="2"><dl class="kv">${kv}</dl>${links}</td></tr>`;
+      }
+      function toggle(id) {
+        const d = document.getElementById("d-" + id);
+        if (!d) return;
+        d.hidden = !d.hidden;
+        const b = document.querySelector(`button.more[data-more="${CSS.escape(id)}"]`);
+        if (b) b.textContent = d.hidden ? "자세히 ▾" : "접기 ▴";
+      }
+      function gotoItem(id) {  // 연결 항목으로 이동해서 펼치고 잠깐 강조
+        const row = document.getElementById("r-" + id);
+        if (!row) return;
+        const d = document.getElementById("d-" + id);
+        if (d && d.hidden) toggle(id);
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        row.classList.add("flash");
+        setTimeout(() => row.classList.remove("flash"), 1800);
+      }
+      async function load() {
+        const { items } = await (await fetch("/api/library/")).json();
+        document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
+          const rows = items.filter((i) => i.kind === kind);
+          const body = rows.length
+            ? rows.map((i) => `<tr id="r-${esc(i.item_id)}">
+                <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
+                  <button data-save="${esc(i.item_id)}">이름 저장</button>${goLink(i)}<button class="more" data-more="${esc(i.item_id)}">자세히 ▾</button>
+                  <span class="ok" id="ok-${esc(i.item_id)}"></span>
+                  <div class="chips">${chips(i)}</div></td>
+                <td class="id">${i.kind === "pair"
+                  ? `분할 ${esc(i.split_id)}<br>삭제 요청 ${esc(i.deletion_request_id || "(없음)")}`
+                  : esc(i.ref_id)}</td></tr>${detailRow(i)}`).join("")
+            : `<tr><td class="empty" colspan="2">저장된 항목이 없습니다.</td></tr>`;
+          return `<section><h2>${title} (${rows.length})</h2><table>
+            <tr><th>이름 (미입력 시 자동 지정) · 요약</th><th>ID</th></tr>${body}</table></section>`;
+        }).join("");
+      }
+      async function save(id) {
+        const input = document.querySelector(`input.nick[data-id="${CSS.escape(id)}"]`);
+        const r = await fetch("/api/library/" + encodeURIComponent(id), {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nickname: input.value }),
+        });
+        const ok = document.getElementById("ok-" + id);
+        ok.textContent = r.ok ? "이름 저장 완료" : "실패: " + ((await r.json()).message || r.status);
+        ok.style.color = r.ok ? "" : "#c62f2f";
+        // 새 이름을 "실험하기" 링크에도 반영
+        const go = input.closest("tr").querySelector("a.go[href]");
+        if (r.ok && go) {
+          const u = new URL(go.href);
+          u.searchParams.set("name", input.value.trim() || input.placeholder);
+          go.href = u.pathname + u.search;
+        }
+      }
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (t.dataset.save) save(t.dataset.save);
+        else if (t.dataset.more) toggle(t.dataset.more);
+        else if (t.dataset.goto) gotoItem(t.dataset.goto);
+        else if (t.closest("tr[id^='r-']") && !t.closest("input,button,a")) toggle(t.closest("tr").id.slice(2));  // 행을 눌러도 펼침
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
+      load();
+    </script>
+  </body>
+</html>
