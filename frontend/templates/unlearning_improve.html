@@ -129,13 +129,13 @@
       <section id="sec-m4-list">
         <h2><span class="step">2</span>만든 방법</h2>
         <button class="ghost" type="button" id="reload-methods">만든 방법 불러오기</button>
-        <div id="msg-list" class="msg"></div>
+        <div id="msg-list" class="msg" role="status"></div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Unlearning 방법 ID</th><th>이름</th><th>구분</th>
-                <th>older (lr · steps · 복원)</th><th>recent (lr · steps · 복원)</th><th>만든 시각</th><th></th>
+                <th>older (lr · steps · 복원)</th><th>recent (lr · steps · 복원)</th><th>만든 시각</th><th>관리</th>
               </tr>
             </thead>
             <tbody id="list"></tbody>
@@ -243,6 +243,8 @@
       let tryResult = null;
       let trialJob = null;
       let trialLookup = 0;
+      let deletingMethod = false;
+      const deletedMethods = new Set();
 
       async function api(method, url, body) {
         const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -287,7 +289,7 @@
         methodsVisible = true;
         const revision = ++revisions["msg-list"];
         const d = await api("GET", "/api/unlearning-methods/");
-        if (revision !== revisions["msg-list"] || !methodsVisible) return;
+        if (revision !== revisions["msg-list"] || !methodsVisible) return false;
         setMsg("msg-list", "");
         $("list").innerHTML = d.items.length
           ? d.items.map((m) => `<tr><td><code>${esc(m.unlearning_method_id)}</code></td><td>${esc(m.name || "")}</td>
@@ -295,8 +297,67 @@
               <td>${sideText(m.params.older)}</td><td>${sideText(m.params.recent)}</td>
               <td>${new Date(m.created_at).toLocaleString("ko-KR")}</td>
               <td><button class="ghost" data-use="${esc(m.unlearning_method_id)}">시험에 쓰기</button>
-                  <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">실험하기</a></td></tr>`).join("")
+                  <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">실험하기</a>
+                  <button class="danger" type="button" data-delete-method="${esc(m.unlearning_method_id)}"
+                          aria-label="방법 ${esc(m.unlearning_method_id)} 삭제"${deletingMethod ? " disabled" : ""}>삭제</button></td></tr>`).join("")
           : `<tr><td colspan="7" class="note">아직 만든 방법이 없습니다. 위에서 만들어 보세요.</td></tr>`;
+        return true;
+      }
+
+      function setMethodDeletionPending(pending) {
+        deletingMethod = pending;
+        $("reload-methods").disabled = pending;
+        for (const button of $("list").querySelectorAll("[data-delete-method]")) button.disabled = pending;
+      }
+
+      async function deleteMethod(mid) {
+        if (deletingMethod) return;
+        const scope = "방법과 별명, 이 방법으로 별도 실행한 M4 재실행·Ablation의 DB 기록과 전용 결과 파일을 함께 삭제합니다. 원본 실험은 보관합니다.";
+        if (!window.confirm(`Unlearning 방법 ${mid}을 삭제할까요?\n\n${scope}`)) return;
+        setMethodDeletionPending(true);
+        let revision = ++revisions["msg-list"];
+        setMsg("msg-list", "");
+        try {
+          const result = await api("DELETE", `/api/unlearning-methods/${encodeURIComponent(mid)}`);
+          deletedMethods.add(mid);
+          if ($("um-pick").value.trim() === mid) $("um-pick").value = "";
+          if (createdMethod?.unlearning_method_id === mid) {
+            createdMethod = null;
+            drawCreated();
+          }
+          if (trialJob?.mid === mid) {
+            clearNotice("msg-try", "btn-try", "job", "job-bar");
+            trialJob = null;
+          }
+          if (tryResult?.mid === mid) {
+            if (!trialJob) setMsg("msg-try", "");
+            clearTrialResult();
+          }
+          document.dispatchEvent(new CustomEvent("library:refresh", { detail: "method" }));
+          if (!methodsVisible) return;
+          for (const button of $("list").querySelectorAll("[data-delete-method]")) {
+            if (button.dataset.deleteMethod === mid) button.closest("tr").remove();
+          }
+          const summary = `방법을 삭제했습니다. 함께 정리한 기록은 M4 재실행 ${result.deleted_runs}개와 Ablation ${result.deleted_ablations}개입니다.`;
+          const cleanup = result.cleanup_pending
+            ? result.cleanup_message || "일부 파일 정리가 대기 중입니다."
+            : `결과 파일 ${result.deleted_files}개를 삭제했습니다.`;
+          const message = `${summary} ${cleanup}`;
+          const reload = loadList();
+          revision = revisions["msg-list"];
+          try {
+            if (await reload) setMsg("msg-list", message, result.cleanup_pending);
+          } catch {
+            if (revision === revisions["msg-list"] && methodsVisible) {
+              setMsg("msg-list", `${message} 최신 목록을 불러오지 못했습니다.`, true);
+            }
+          }
+        } catch (error) {
+          if (revision === revisions["msg-list"] && methodsVisible) setMsg("msg-list", error.message, true);
+        } finally {
+          setMethodDeletionPending(false);
+          view?.save();
+        }
       }
 
       async function create() {
@@ -382,7 +443,7 @@
         if (!exp || !mid) throw new Error("실험 ID 와 Unlearning 방법 ID 를 모두 넣어 주세요.");
         setMsg("msg-try", "M4 를 시작하는 중…");
         const r = await api("POST", "/api/unlearning", { experiment_id: exp, history: hist, method: "M4", config: { unlearning_method_id: mid } });
-        if (revision !== revisions["msg-try"]) return;
+        if (revision !== revisions["msg-try"] || deletedMethods.has(mid)) return;
         trialJob = { exp, mid, hist, runId: r.unlearning_id, jobId: r.job_id };
         view?.save();
         await finishTrial(trialJob, revision);
@@ -402,10 +463,10 @@
         let m;
         try { m = await api("GET", `/api/experiments/${encodeURIComponent(exp)}/metrics`); }
         catch (e) {
-          if (lookup === trialLookup && revision === revisions["msg-try"]) throw e;
+          if (lookup === trialLookup && revision === revisions["msg-try"] && !deletedMethods.has(mid)) throw e;
           return;
         }
-        if (lookup !== trialLookup || revision !== revisions["msg-try"]) return;
+        if (lookup !== trialLookup || revision !== revisions["msg-try"] || deletedMethods.has(mid)) return;
         if (!m.rows.some((row) => row.run_id === runId)) throw new Error("저장된 M4 시험 결과가 없습니다.");
         const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === runId));
         tryResult = { exp, mid, hist, runId };
@@ -448,6 +509,10 @@
       $("reload-methods").addEventListener("click", () => loadList().catch((e) => {
         if (methodsVisible) setMsg("msg-list", e.message, true);
       }));
+      $("list").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-delete-method]");
+        if (button) deleteMethod(button.dataset.deleteMethod);
+      });
       document.addEventListener("click", (e) => { if (e.target.dataset.use) { $("um-pick").value = e.target.dataset.use; $("um-pick").scrollIntoView({ block: "center" }); } });
 
       // 예전 주소(/unlearning-improve?mode=b3 ...)로 들어오면 모델 개선 ④ 로 보냅니다.
@@ -471,7 +536,12 @@
 
       function clearTrial() {
         clearNotice("msg-try", "btn-try", "job", "job-bar");
-        trialJob = tryResult = tryCtx = null;
+        trialJob = null;
+        clearTrialResult();
+      }
+
+      function clearTrialResult() {
+        tryResult = tryCtx = null;
         tryRows = [];
         $("try-table").textContent = "";
         for (const id of ["try-wrap", "try-csv-row"]) $(id).classList.add("hidden");

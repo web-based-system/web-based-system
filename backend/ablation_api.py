@@ -191,7 +191,7 @@ def register(A):
             except ValueError as err:
                 ns.abort(400, str(err))
             r = Run(ablation_id=A.new_id("abl"), job_id=A.new_id("job"), experiment_id=e.experiment_id,
-                    method_id=b["unlearning_method_id"], history=b["history"])
+                    method_id=config["m4"]["method_id"], history=b["history"])
             db.session.add(r)
             db.session.add(A.Job(job_id=r.job_id, operation="ablation", target_id=r.ablation_id))
             db.session.commit()

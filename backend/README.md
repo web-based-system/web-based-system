@@ -343,7 +343,8 @@ Early/Late × M0~M3 8줄. #12에 `experiment_id`로 다시 실행해 끝난 결�
 | `/api/deletion-requests/<deletion_request_id>` | 삭제 요청 DB 기록과 해당 저장소 항목 | 모델 또는 실험이 요청을 참조하는 경우 |
 | `/api/models/<model_id>` | 모델, 연결된 M1 실행, 각 작업과 전용 결과 폴더 | 실험이 모델을 참조하거나 관련 작업이 대기 또는 실행 중인 경우 |
 | `/api/experiments/<experiment_id>` | 실험, 연결된 재실행, 각 작업과 전용 결과 폴더 | Holdout 확정 기록이나 Ablation이 실험을 참조하거나 관련 작업이 대기 또는 실행 중인 경우 |
-| `/api/experiments/<experiment_id>/runs/<run_id>` | 해당 실험의 B3(M2) 재실행, 작업, 전용 결과 폴더 | Holdout 확정 기록이 재실행을 참조하거나 작업이 대기 또는 실행 중인 경우 |
+| `/api/experiments/<experiment_id>/runs/<run_id>` | 해당 실험의 재실행, 작업, 전용 결과 폴더 | Holdout 확정 기록이 재실행을 참조하거나 작업이 대기 또는 실행 중인 경우 |
+| `/api/unlearning-methods/<method_id>` | M4 방법 설정과 저장소 항목, 이 방법을 사용한 별도 M4 재실행 및 Ablation의 기록·작업·전용 결과 폴더 | 원본 실험 결과가 방법을 포함한 경우, Holdout이 연결된 재실행을 참조하는 경우, 연결된 작업이 대기 또는 실행 중인 경우 |
 
 분할과 삭제 요청의 등록을 지워도 공유 CSV와 원본 이미지는 보관되므로 같은 설정으로 다시 등록할 수 있습니다. 참조가 있는 경우 서버는 HTTP 409와 관련 ID를 반환합니다.
 

@@ -1187,6 +1187,8 @@ def artifact_owner_exists(bucket, identifier):
         return db.session.get(TrainedModel, identifier) is not None
     if bucket == "experiments":
         return db.session.get(Experiment, identifier) is not None
+    if bucket == "ablation":
+        return db.session.get(AblationRun, identifier) is not None
     return (db.session.get(ExperimentRun, identifier) is not None
             or db.session.get(UnlearningRun, identifier) is not None)
 
@@ -1201,29 +1203,40 @@ def recover_artifact_deletions(database_key):
 def delete_run_records(namespace, record, target_id, bucket, runs):
     """대상과 연결된 실행·작업 기록과 전용 결과 폴더를 삭제합니다."""
     targets = {record.job_id: target_id, **{run.job_id: run_id for run, run_id in runs}}
-    jobs = Job.query.filter(Job.job_id.in_(targets)).all()
-    if any(job.target_id != targets[job.job_id] for job in jobs):
+    owners = [(bucket, target_id), *(("unlearning", run_id) for _, run_id in runs)]
+    item_kind = {"models": "model", "experiments": "experiment", "unlearning": "unlearning"}[bucket]
+    item_ids = [f"{item_kind}:{target_id}", *(f"unlearning:{run_id}" for _, run_id in runs)]
+    result = delete_record_with_artifacts(
+        namespace, record, owners=owners, dependent_records=[run for run, _ in runs],
+        job_targets=targets, item_ids=item_ids,
+    )
+    return {**result, "deleted_runs": len(runs)}
+
+
+def delete_record_with_artifacts(namespace, record, *, owners, dependent_records, job_targets, item_ids):
+    """DB 커밋이 끝날 때까지 전용 결과를 복구할 수 있는 상태로 둡니다."""
+    jobs = Job.query.filter(Job.job_id.in_(job_targets)).all() if job_targets else []
+    if any(job.target_id != job_targets[job.job_id] for job in jobs):
         namespace.abort(409, "연결된 작업 기록의 대상 ID가 일치하지 않아 삭제할 수 없습니다.")
     active_ids = sorted(job.job_id for job in jobs if job.status in ("queued", "running"))
     if active_ids:
         namespace.abort(409, f"대기 중이거나 실행 중인 작업이 있습니다. {', '.join(active_ids)}",
                         job_ids=active_ids)
 
-    database_key = artifact_database_key()
-    recover_artifact_deletions(database_key)
-    owners = [(bucket, target_id), *(("unlearning", run_id) for _, run_id in runs)]
-    try:
-        staged = artifact_cleanup.stage(ARTIFACTS_DIR, database_key, owners)
-    except (OSError, ValueError):
-        app.logger.warning("삭제할 결과 폴더를 준비하지 못했습니다.", exc_info=True)
-        namespace.abort(409, "결과 폴더를 정리할 수 없습니다. 열려 있는 파일과 폴더 권한을 확인한 뒤 다시 시도하십시오.")
+    staged = None
+    if owners:
+        database_key = artifact_database_key()
+        recover_artifact_deletions(database_key)
+        try:
+            staged = artifact_cleanup.stage(ARTIFACTS_DIR, database_key, owners)
+        except (OSError, ValueError):
+            app.logger.warning("삭제할 결과 폴더를 준비하지 못했습니다.", exc_info=True)
+            namespace.abort(409, "결과 폴더를 정리할 수 없습니다. 열려 있는 파일과 폴더 권한을 확인한 뒤 다시 시도하십시오.")
 
-    item_kind = {"models": "model", "experiments": "experiment", "unlearning": "unlearning"}[bucket]
-    item_ids = [f"{item_kind}:{target_id}", *(f"unlearning:{run_id}" for _, run_id in runs)]
     try:
         db.session.execute(db.delete(LibraryItem).where(LibraryItem.item_id.in_(item_ids)))
-        for run, _ in runs:
-            db.session.delete(run)
+        for dependent in dependent_records:
+            db.session.delete(dependent)
         db.session.flush()  # 부모의 외래 키를 참조하는 실행을 먼저 지웁니다.
         db.session.delete(record)
         for job in jobs:
@@ -1231,7 +1244,8 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
         db.session.commit()
     except Exception:
         try:
-            staged.restore()
+            if staged is not None:
+                staged.restore()
         except (OSError, ValueError):
             app.logger.error("결과 폴더 복원을 완료하지 못했습니다.", exc_info=True)
         finally:
@@ -1239,7 +1253,7 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
         raise
 
     deleted_files = remaining = 0
-    if staged.entries:
+    if staged is not None and staged.entries:
         try:
             lock_job_records()
             deleted_files, remaining = staged.purge()
@@ -1248,7 +1262,7 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
             remaining = len(staged.entries)
         finally:
             db.session.rollback()
-    result = {"schema_version": SCHEMA_VERSION, "deleted_runs": len(runs), "deleted_jobs": len(jobs),
+    result = {"schema_version": SCHEMA_VERSION, "deleted_jobs": len(jobs),
               "deleted_files": deleted_files, "cleanup_pending": bool(remaining),
               "remaining_artifact_dirs": remaining}
     if remaining:

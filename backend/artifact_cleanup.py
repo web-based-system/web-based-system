@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 
-PREFIXES = {"models": "model_", "experiments": "exp_", "unlearning": "unl_"}
+PREFIXES = {"models": "model_", "experiments": "exp_", "unlearning": "unl_", "ablation": "abl_"}
 STAGING_ROOT = ".pending-deletions"
 
 
