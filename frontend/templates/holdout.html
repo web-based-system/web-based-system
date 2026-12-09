@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>최종 평가</title>
     <style>
-      :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; }
+      :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; --holdout:#1f8a4c; }
       * { box-sizing: border-box; }
       body { margin:0; background:var(--bg); color:var(--text); font:14px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
       header { padding:18px 24px 8px; max-width:1440px; margin:0 auto; }
@@ -87,11 +87,11 @@
             </label>
             <label>방법
               <select id="method">
-                <option value="M1">M1 Memory Deletion</option>
-                <option value="M2" selected>M2 Retain Fine-tuning</option>
-                <option value="M3">M3 Rollback + Replay</option>
-                <option value="M4">M4 Unlearning 개선 방법</option>
-                <option value="M0">M0 Original (비교용)</option>
+                <option value="M1">메모리만 삭제</option>
+                <option value="M2" selected>남길 데이터 재학습</option>
+                <option value="M3">복원 후 다시 학습</option>
+                <option value="M4">맞춤 삭제 방법</option>
+                <option value="M0">삭제 전 (비교용)</option>
               </select>
             </label>
           </div>
@@ -163,12 +163,18 @@
       </div>
     </main>
 
+    {% include "_charts.html" %}
     <script>
       const $ = (id) => document.getElementById(id);
       const pct = (v) => (v == null ? "-" : (v * 100).toFixed(1) + "%");
       const num = (v, d = 4) => (v == null ? "-" : Number(v).toFixed(d));
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-      const MNAME = { M0: "원래 모델 (삭제 전)", M1: "메모리에서만 삭제", M2: "남길 데이터로 재학습", M3: "되돌린 뒤 다시 학습", M4: "Unlearning 개선 방법 (M4)" };
+      const MNAME = { M0: "삭제 전 (원본)", M1: "메모리만 삭제", M2: "남길 데이터 재학습", M3: "복원 후 다시 학습", M4: "맞춤 삭제 방법" };
+      const MSHORT = { M0: "삭제 전", M1: "메모리 삭제", M2: "재학습", M3: "복원·재학습", M4: "맞춤 삭제" };
+      const TAG_TEXT = { B0: "공개 기준", B1: "기본 모델", B2: "개선 모델", B3: "재학습 튜닝" };
+      const SCEN_TEXT = { S1: "고르게 삭제", S2: "특정 클래스 집중 삭제" };
+      const tagName = (t) => TAG_TEXT[t] || t || "";
+      const scenName = (s) => SCEN_TEXT[s] || s || "";
       const MODEL_TEXT = { final: "최종 모델", M0: "삭제 전 모델", reference: "기준 모델 (지울 데이터를 안 본 모델)", reference_ft: "기준 모델 + 같은 추가 학습" };
       const KIND_TEXT = { combined: "결합 예측 (CNN 80% + 메모리 20%)", model: "CNN만", knn: "메모리(k-NN)만" };
       let OPTIONS = [];
@@ -199,7 +205,7 @@
         const e = curExp();
         const run = $("run");
         run.innerHTML = '<option value="">없음 — 실험 기본 결과 사용</option>' +
-          (e ? e.runs.map((r) => `<option value="${r.run_id}">${r.model_tag} · ${r.method} 재실행 (${r.history === "early" ? "초반" : "후반"}) · ${r.run_id.slice(0, 14)}</option>`).join("") : "");
+          (e ? e.runs.map((r) => `<option value="${r.run_id}">${tagName(r.model_tag)} · ${MSHORT[r.method] || r.method} 재실행 (${r.history === "early" ? "초반" : "후반"}) · ${r.run_id.slice(0, 14)}</option>`).join("") : "");
         syncRunFields();
       }
       function syncRunFields() {
@@ -209,14 +215,14 @@
         // M4 는 Unlearning 방법 ID 로 실행한 실험에서만 고를 수 있습니다
         const m4opt = $("method").querySelector('option[value="M4"]');
         m4opt.disabled = !(e0 && e0.has_m4);
-        m4opt.textContent = "M4 Unlearning 개선 방법 (웹에서 만든 설정)" + (e0 && e0.has_m4 ? (e0.m4_name ? " · " + e0.m4_name : "") : " — 이 실험에는 없음");
+        m4opt.textContent = "맞춤 삭제 방법 (웹에서 만든 설정)" + (e0 && e0.has_m4 ? (e0.m4_name ? " · " + e0.m4_name : "") : " — 이 실험에는 없음");
         if (m4opt.disabled && $("method").value === "M4") $("method").value = "M2";
         const e = curExp(), t = target();
         if (!e || !t) { $("pick-info").textContent = ""; $("go").disabled = true; return; }
         const used = e.evaluations[key()] || 0;
         $("pick-info").innerHTML =
-          `선택: <b>CNN 모델 ${t.tag}</b> · ${t.history === "early" ? "초반에 배운 경우" : "후반에 배운 경우"} · <b>${t.method} ${MNAME[t.method]}</b>` +
-          ` · 데이터 ${e.dataset_id} ${e.scenario} · 실행 방식 ${e.run_mode === "mock" ? "빠른 미리보기" : "정식 실행"}` +
+          `선택: <b>${tagName(t.tag)}</b> · ${t.history === "early" ? "초반에 배운 경우" : "후반에 배운 경우"} · <b>${MNAME[t.method] || t.method}</b>` +
+          ` · 데이터 ${e.dataset_id} ${scenName(e.scenario)} · 실행 방식 ${e.run_mode === "mock" ? "빠른 미리보기" : "정식 실행"}` +
           (used ? ` <span class="wl">· 이 조합은 이미 ${used}번 평가했습니다</span>` : "");
         $("go").disabled = !$("agree").checked;
         loadFiles(e.split_id);
@@ -239,7 +245,7 @@
         try { (await api("GET", "/api/library/?kind=experiment")).items.forEach((i) => (names[i.ref_id] = i.display_name)); } catch (e) {}
         const cur = $("exp").value;
         $("exp").innerHTML = OPTIONS.length
-          ? OPTIONS.map((e) => `<option value="${e.experiment_id}">${esc(names[e.experiment_id] || e.experiment_id.slice(0, 16))} · ${e.model_tag} 모델 · ${e.dataset_id} ${e.scenario} (${e.run_mode === "mock" ? "빠른 미리보기" : "정식"})</option>`).join("")
+          ? OPTIONS.map((e) => `<option value="${e.experiment_id}">${esc(names[e.experiment_id] || e.experiment_id.slice(0, 16))} · ${tagName(e.model_tag)} · ${e.dataset_id} ${scenName(e.scenario)} (${e.run_mode === "mock" ? "빠른 미리보기" : "정식"})</option>`).join("")
           : '<option value="">끝난 실험이 없습니다 — 먼저 삭제 실험을 실행해 주세요</option>';
         if (cur && OPTIONS.some((e) => e.experiment_id === cur)) $("exp").value = cur;
         refreshPick();
@@ -278,43 +284,156 @@
         $("agree").checked = false; $("go").disabled = true;
       }
 
+      let holdoutChartRows = [];
+      function drawHoldoutGroupedBars(el, rows, field, { yLabel, maxFixed = null, fmtVal, fmtTick }) {
+        const subs = ["forget", "retain", "test", "holdout"];
+        const subNames = { forget: "Forget", retain: "Retain", test: "Public Test", holdout: "Holdout" };
+        const subColors = { forget: "var(--forget)", retain: "var(--retain)", test: "var(--test)", holdout: "var(--holdout)" };
+        const activeSubs = subs.filter((s) => rows.some((r) => r[field] && r[field][s] != null));
+        if (!rows.length || !activeSubs.length) { el.innerHTML = '<p class="hint">표시할 데이터가 없습니다.</p>'; return; }
+        const W = Math.max(420, rows.length * (activeSubs.length * 24 + 28) + 56), H = 300, L = 48, R = 10, T = 14, B = 42, pxH = 240;
+        const rawHi = maxFixed != null ? maxFixed : Math.max(...rows.flatMap((r) => activeSubs.map((s) => (r[field] && r[field][s]) || 0)), 0.02) * 1.18;
+        const y = (v) => H - B - (v / (rawHi || 1)) * (H - B - T);
+        const ticks = maxFixed === 1 ? [0, 0.25, 0.5, 0.75, 1] : [0, rawHi * 0.25, rawHi * 0.5, rawHi * 0.75, rawHi];
+        const gw = (W - L - R) / rows.length, bw = Math.min(22, (gw - 16) / activeSubs.length);
+        let s = `<svg viewBox="0 0 ${W} ${H}" style="height:${pxH}px;width:${Math.round((W / H) * pxH)}px;min-width:100%">`;
+        s += ticks.map((t) => `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${fmtTick(t)}</text>`).join("");
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+        rows.forEach((r, i) => {
+          const gx = L + i * gw + gw / 2 - (bw * activeSubs.length) / 2;
+          activeSubs.forEach((sub, j) => {
+            const v = r[field] && r[field][sub];
+            if (v == null) return;
+            const h = Math.max(0, H - B - y(v));
+            s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${h}" fill="${subColors[sub]}"><title>${esc(r.label)} · ${subNames[sub]} ${fmtVal(v)}</title></rect>`;
+            s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle" style="font-size:10px">${fmtVal(v, true)}</text>`;
+          });
+          s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${esc(r.short)}</text>`;
+        });
+        el.innerHTML = s + "</svg>";
+      }
+
+      function renderHoldoutCharts() {
+        const rows = holdoutChartRows;
+        if (!rows.length || !$("h-bars")) return;
+        const sub = $("h-cmp-subset") ? $("h-cmp-subset").value : "holdout";
+        const ck = $("h-cmp-cost") ? $("h-cmp-cost").value : "seconds";
+        const costLabel = $("h-cmp-cost") ? $("h-cmp-cost").selectedOptions[0].textContent : "실행 시간 (초)";
+        const subNames = { holdout: "Holdout", forget: "Forget", retain: "Retain", test: "Public Test" };
+        drawHoldoutGroupedBars($("h-bars"), rows, "acc", {
+          yLabel: "Accuracy", maxFixed: 1,
+          fmtVal: (v, compact) => compact ? (v * 100).toFixed(0) : pct(v),
+          fmtTick: (t) => Math.round(t * 100) + "%",
+        });
+        const gapRows = rows.filter((r) => r.key !== "reference");
+        drawHoldoutGroupedBars($("h-gap-bars"), gapRows, "gap", {
+          yLabel: "Prediction Gap ↓ 좋음",
+          fmtVal: (v) => Number(v).toFixed(2),
+          fmtTick: (t) => Number(t).toFixed(2),
+        });
+        const costRows = rows.filter((r) => r.key !== "reference");
+        UCharts.metricBars($("h-update-bars"), costRows, (r) => r.cost && r.cost.gradient_updates, {
+          yLabel: "Gradient Update 수", format: (v) => Number(Math.round(v)).toLocaleString("ko-KR"),
+        });
+        UCharts.metricBars($("h-cost-bars"), costRows, (r) => r.cost && r.cost.seconds, {
+          yLabel: "실행 시간 (초)", format: (v) => num(v, 1) + "s",
+        });
+        $("h-scatter-title").textContent = `계산 비용 vs Prediction Gap (${subNames[sub] || sub})`;
+        UCharts.scatter($("h-scatter"), costRows, sub, ck, costLabel);
+      }
+
       function metricRow(name, m) {
         return `<tr><td>${MODEL_TEXT[name]}</td>` +
           ["combined", "model", "knn"].map((k) => `<td class="num">${pct(m[k].accuracy)}</td>`).join("") +
           `<td class="num">${num(m.combined.cross_entropy)}</td><td class="num">${num(m.combined.macro_f1, 3)}</td></tr>`;
       }
-      function showResult(ev, pred) {
+      async function showResult(ev, pred) {
         const r = ev.result, h = r.holdout, g = h.gap.combined, fin = h.models.final.combined, t = r.target;
         const warn = (r.warnings || []).map((w) => `<div class="warnbox" style="margin:8px 0">⚠️ ${esc(w)}</div>`).join("");
         const row = r.experiment_row;
+        const predId = (pred && pred.predictions_id) || ev.predictions_id;
         let html = warn +
-          `<p class="hint">평가 번호 <b>${esc(ev.evaluation_id)}</b> · 이 조합의 ${r.evaluation_number}번째 최종 평가 · CNN 모델 <b>${t.model_tag}</b> · ${t.method} ${MNAME[t.method]} · 이미지 ${h.n_samples}장</p>` +
+          `<p class="hint">평가 번호 <b>${esc(ev.evaluation_id)}</b> · 이 조합의 ${r.evaluation_number}번째 최종 평가 · <b>${tagName(t.model_tag)}</b> · ${MNAME[t.method] || t.method} · 이미지 ${h.n_samples}장</p>` +
           `<div class="kpis">` +
-          `<div class="kpi"><small>최종 모델 Accuracy (결합)</small><b>${pct(fin.accuracy)}</b></div>` +
-          `<div class="kpi"><small>기준 모델과의 차이 (작을수록 좋음)</small><b>${num(g.final_vs_reference)}</b></div>` +
-          (g.gap_reduction != null ? `<div class="kpi"><small>차이 감소량 (삭제 전 ${num(g.m0_vs_reference)} → ${num(g.final_vs_reference)})</small><b>${num(g.gap_reduction)}</b></div>` : "") +
+          `<div class="kpi"><small>최종 모델 Accuracy (Holdout · 결합)</small><b>${pct(fin.accuracy)}</b></div>` +
+          `<div class="kpi"><small>Prediction Gap (Holdout · 작을수록 좋음)</small><b>${num(g.final_vs_reference)}</b></div>` +
+          (g.gap_reduction != null ? `<div class="kpi"><small>Gap Reduction (삭제 전 ${num(g.m0_vs_reference)} → ${num(g.final_vs_reference)})</small><b>${num(g.gap_reduction)}</b></div>` : "") +
           `<div class="kpi"><small>macro F1 / Cross-Entropy Loss</small><b>${num(fin.macro_f1, 3)} / ${num(fin.cross_entropy, 3)}</b></div>` +
           `</div>` +
+          `<div class="row" style="margin-top:14px">` +
+            `<label>Gap 기준 (점도표 Y축)<select id="h-cmp-subset"><option value="holdout" selected>Holdout</option><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>` +
+            `<label>비용 기준 (점도표 X축)<select id="h-cmp-cost"><option value="seconds">실행 시간 (초)</option><option value="gradient_updates">Gradient Update 수</option><option value="checkpoint_bytes">Checkpoint 용량</option></select></label>` +
+          `</div>` +
+          `<div class="metric-group perf">` +
+            `<div class="metric-group-head"><span class="metric-group-badge">성능 · 삭제 효과 지표</span><span class="metric-group-desc">Accuracy · Prediction Gap · Holdout 기준 MIA ROC</span></div>` +
+            `<div class="three">` +
+              `<div><h3>Accuracy (Forget / Retain / Test / Holdout)</h3><div class="chart" id="h-bars"></div>` +
+                `<div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span><span><i style="background:var(--holdout)"></i>Holdout</span></div></div>` +
+              `<div><h3>Prediction Gap (Forget / Retain / Test / Holdout)</h3><div class="chart" id="h-gap-bars"></div>` +
+                `<div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span><span><i style="background:var(--holdout)"></i>Holdout</span></div></div>` +
+              `<div><h3>MIA ROC 곡선 (Loss 기반 · Holdout 기준)</h3><div class="chart" id="h-roc"><p class="hint">계산 중…</p></div><div class="legend" id="h-roc-legend"></div></div>` +
+            `</div>` +
+          `</div>` +
+          `<div class="metric-group cost">` +
+            `<div class="metric-group-head"><span class="metric-group-badge">계산 비용 · 효율 지표</span><span class="metric-group-desc">Gradient Update 수 · 실행 시간 · 비용 대비 Prediction Gap</span></div>` +
+            `<div class="three">` +
+              `<div><h3>Gradient Update 수</h3><div class="chart" id="h-update-bars"></div><div class="legend"><span>낮을수록 연산량이 적음 (계산 비용의 핵심 요인)</span></div></div>` +
+              `<div><h3>계산 비용 (실행 시간 · 초)</h3><div class="chart" id="h-cost-bars"></div><div class="legend"><span>낮을수록 빠름</span></div></div>` +
+              `<div><h3 id="h-scatter-title">계산 비용 vs Prediction Gap (Holdout)</h3><div class="chart" id="h-scatter"></div>` +
+                `<div class="legend"><span><i style="background:#888"></i>삭제 전</span><span><i style="background:#2f6fde"></i>${esc(MSHORT[t.method] || t.method)} (최종 모델)</span></div></div>` +
+            `</div>` +
+          `</div>` +
+          `<p class="hint" id="h-mia-note" style="margin-top:8px"></p>` +
           `<h3 style="font-size:13px;margin:16px 0 0">모델별 Holdout Accuracy</h3>` +
           `<table><thead><tr><th>모델</th><th>결합</th><th>CNN만</th><th>Memory만</th><th>Cross-Entropy Loss (결합)</th><th>macro F1 (결합)</th></tr></thead><tbody>` +
           Object.keys(h.models).map((n) => metricRow(n, h.models[n])).join("") + `</tbody></table>` +
           `<h3 style="font-size:13px;margin:16px 0 0">기준 모델과의 차이 (예측 확률 차이의 평균)</h3>` +
-          `<table><thead><tr><th>예측 방식</th><th>최종 vs Reference</th><th>M0 vs Reference</th><th>Gap Reduction</th>${g.final_vs_reference_ft != null ? "<th>최종 vs Reference(FT)</th>" : ""}</tr></thead><tbody>` +
+          `<table><thead><tr><th>예측 방식</th><th>최종 vs 기준 모델</th><th>삭제 전 vs 기준 모델</th><th>Gap Reduction</th>${g.final_vs_reference_ft != null ? "<th>최종 vs 기준(추가 학습)</th>" : ""}</tr></thead><tbody>` +
           Object.keys(h.gap).map((k) => `<tr><td>${KIND_TEXT[k]}</td><td class="num">${num(h.gap[k].final_vs_reference)}</td><td class="num">${num(h.gap[k].m0_vs_reference)}</td><td class="num">${num(h.gap[k].gap_reduction)}</td>${g.final_vs_reference_ft != null ? `<td class="num">${num(h.gap[k].final_vs_reference_ft)}</td>` : ""}</tr>`).join("") +
           `</tbody></table>`;
         const names = r.class_names;
         html += `<details><summary>클래스별 Accuracy (최종 모델, 결합)</summary><table><thead><tr>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody><tr>${fin.class_accuracy.map((v) => `<td class="num">${pct(v)}</td>`).join("")}</tr></tbody></table></details>`;
-        if (row) {
-          html += `<details><summary>같은 모델의 삭제 실험 결과와 비교 (Forget/Retain/Public Test)</summary><table><thead><tr><th></th><th>Forget</th><th>Retain</th><th>Public Test</th></tr></thead><tbody>` +
-            `<tr><td>Accuracy</td>${["forget", "retain", "test"].map((s) => `<td class="num">${pct(row.accuracy[s])}</td>`).join("")}</tr>` +
-            `<tr><td>Prediction Gap</td>${["forget", "retain", "test"].map((s) => `<td class="num">${num(row.gap[s])}</td>`).join("")}</tr></tbody></table>` +
-            `<p class="hint">MIA AUC ${num(row.mia_auc, 3)} · Unlearning Time ${num(row.cost && row.cost.seconds, 1)}초 · Gradient Updates ${row.cost ? row.cost.gradient_updates : "-"}번</p></details>`;
-        }
-        html += `<p class="hint">확인: 모델 파일·예측 파일 해시 일치 ✔ · 재현 확인(저장된 실험 결과와의 최대 차이 ${num(r.checks.reproduction.max_abs_diff, 6)}) ${r.checks.reproduction.passed ? "통과 ✔" : "실패 ✘"} · 정답 파일은 이 단계에서만 열었습니다 ·
-          <a href="/api/holdout/predictions/${pred.predictions_id}/file">holdout_predictions.csv 내려받기</a> · <a href="/api/holdout/evaluations/${ev.evaluation_id}" target="_blank">결과 JSON</a></p>`;
+        html += `<p class="hint">확인: 모델 파일·예측 파일 해시 일치 ✔ · 재현 확인(저장된 실험 결과와의 최대 차이 ${num(r.checks.reproduction.max_abs_diff, 6)}) ${r.checks.reproduction.passed ? "통과 ✔" : "실패 ✘"} · 정답 파일은 이 단계에서만 열었습니다` +
+          (predId ? ` · <a href="/api/holdout/predictions/${predId}/file">holdout_predictions.csv 내려받기</a>` : "") +
+          ` · <a href="/api/holdout/evaluations/${ev.evaluation_id}" target="_blank">결과 JSON</a></p>`;
         $("result-body").innerHTML = html;
         $("result").classList.remove("hidden");
         $("result").scrollIntoView({ behavior: "smooth" });
+        $("h-cmp-subset").addEventListener("change", renderHoldoutCharts);
+        $("h-cmp-cost").addEventListener("change", renderHoldoutCharts);
+
+        // 같은 실험의 M0 행을 가져와 Forget/Retain/Test 및 비용 지표를 함께 채웁니다.
+        let m0Row = null;
+        try {
+          const expM = await api("GET", `/api/experiments/${encodeURIComponent(t.experiment_id)}/metrics`);
+          m0Row = (expM.rows || []).find((x) => x.history === t.history && x.method === "M0" && !x.run_id) || null;
+        } catch (e) {}
+
+        const m0Acc = m0Row && m0Row.accuracy ? m0Row.accuracy : {};
+        const m0Gap = m0Row && m0Row.gap ? m0Row.gap : {};
+        const finAcc = row && row.accuracy ? row.accuracy : {};
+        const finGap = row && row.gap ? row.gap : {};
+        holdoutChartRows = [
+          {
+            key: "M0", label: "삭제 전 (원본)", short: "삭제 전", color: "#888",
+            acc: { forget: m0Acc.forget, retain: m0Acc.retain, test: m0Acc.test, holdout: h.models.M0 && h.models.M0.combined.accuracy },
+            gap: { forget: m0Gap.forget, retain: m0Gap.retain, test: m0Gap.test, holdout: g.m0_vs_reference },
+            cost: (m0Row && m0Row.cost) || { seconds: 0, gradient_updates: 0 },
+          },
+          {
+            key: "final", label: `${MNAME[t.method] || t.method} (최종 모델)`, short: MSHORT[t.method] || t.method, color: "#2f6fde",
+            acc: { forget: finAcc.forget, retain: finAcc.retain, test: finAcc.test, holdout: fin.accuracy },
+            gap: { forget: finGap.forget, retain: finGap.retain, test: finGap.test, holdout: g.final_vs_reference },
+            cost: (row && row.cost) || {},
+          },
+          {
+            key: "reference", label: "기준 모델 (Reference)", short: "기준 모델", color: "#1f8a4c",
+            acc: { holdout: h.models.reference && h.models.reference.combined.accuracy },
+            gap: { holdout: 0 },
+            cost: {},
+          },
+        ];
+        renderHoldoutCharts();
         showMia(ev.evaluation_id);
       }
 
@@ -325,12 +444,20 @@
         tb.innerHTML = d.items.map((i) => `<tr>
           <td>${esc(i.created_at.replace("T", " ").slice(0, 16))}</td>
           <td>${esc(i.target.experiment_id.slice(0, 16))}</td>
-          <td><span class="tag">${esc(i.target.model_tag)}</span></td>
-          <td>${esc(i.target.method)} · ${i.target.history === "early" ? "초반" : "후반"}</td>
+          <td><span class="tag">${esc(tagName(i.target.model_tag))}</span></td>
+          <td>${esc(MSHORT[i.target.method] || i.target.method)} · ${i.target.history === "early" ? "초반" : "후반"}</td>
           <td class="num">${i.evaluation_number}${i.evaluation_number > 1 ? ' <span class="wl">⚠</span>' : ""}</td>
           <td class="num">${pct(i.summary.accuracy)}</td><td class="num">${num(i.summary.gap)}</td><td class="num">${num(i.summary.gap_reduction)}</td>
-          <td><a href="/api/holdout/evaluations/${i.evaluation_id}" target="_blank">JSON</a></td></tr>`).join("");
+          <td><button type="button" class="ghost" data-view-ev="${esc(i.evaluation_id)}" style="padding:2px 8px;font-size:12px;margin-right:6px">결과 보기</button><a href="/api/holdout/evaluations/${i.evaluation_id}" target="_blank">JSON</a></td></tr>`).join("");
       }
+      $("hist-table").addEventListener("click", async (e) => {
+        const id = e.target && e.target.dataset && e.target.dataset.viewEv;
+        if (!id) return;
+        try {
+          const ev = await api("GET", "/api/holdout/evaluations/" + encodeURIComponent(id));
+          await showResult(ev, { predictions_id: ev.predictions_id });
+        } catch (err) { say("결과를 불러오지 못했습니다: " + err.message, "err"); }
+      });
 
 
       // ---- 정답 파일 올리기 · 교체
@@ -369,28 +496,28 @@
           : '<p class="hint">기록이 없습니다.</p>';
       });
 
-      // ---- Holdout 기준 MIA
-      function rocSvg(roc) {
-        const W = 260, H = 220, L = 34, T = 10, R = 10, B = 28, col = { final: "#2f6fde", M0: "#888", reference: "#1f8a4c" };
-        const x = (v) => L + v * (W - L - R), y = (v) => T + (1 - v) * (H - T - B);
-        let g = `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="#fff" stroke="#ccd"/><line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#bbb" stroke-dasharray="4 3"/>`;
-        Object.keys(roc).forEach((n) => { g += `<polyline fill="none" stroke="${col[n]}" stroke-width="2" points="${roc[n].fpr.map((f, i) => x(f) + "," + y(roc[n].tpr[i])).join(" ")}"/>`; });
-        g += `<text x="${L}" y="${H - 8}" font-size="10" fill="#666">FPR</text><text x="2" y="${T + 10}" font-size="10" fill="#666">TPR</text>`;
-        return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
-      }
+      // ---- Holdout 기준 MIA (상단 2×3 차트의 MIA ROC 슬롯에 공용 UCharts.roc 로 표시)
       async function showMia(evId) {
-        const box = document.createElement("div");
-        box.innerHTML = '<h3 style="font-size:13px;margin:16px 0 0">Holdout 기준 MIA (Loss 기반, CNN)</h3><p class="hint">계산 중…</p>';
-        $("result-body").appendChild(box);
+        const rocEl = $("h-roc"), legEl = $("h-roc-legend"), noteEl = $("h-mia-note");
+        if (!rocEl) return;
         try {
           const m = await api("POST", "/api/holdout/evaluations/" + evId + "/mia");
-          const names = { final: "최종 모델", M0: "삭제 전 모델", reference: "기준 모델" }, col = { final: "#2f6fde", M0: "#888", reference: "#1f8a4c" };
-          box.innerHTML = '<h3 style="font-size:13px;margin:16px 0 0">Holdout 기준 MIA (Loss 기반, CNN)</h3>' +
-            `<div class="row" style="align-items:flex-start;gap:20px">${rocSvg(m.roc)}<div>` +
-            `<table><thead><tr><th>모델</th><th>MIA ROC-AUC</th></tr></thead><tbody>` +
-            Object.keys(m.auc).map((n) => `<tr><td><span style="color:${col[n]}">●</span> ${names[n]}</td><td class="num">${num(m.auc[n], 3)}</td></tr>`).join("") + `</tbody></table>` +
-            `<p class="hint">Member ${m.members}장(지운 이미지) · Non-member ${m.nonmembers}장(Holdout) · 삭제 실험 화면(Public Test 기준) 값: ${num(m.experiment_auc.final, 3)}<br>${m.notes.map(esc).join("<br>")}</p></div></div>`;
-        } catch (err) { box.innerHTML = `<h3 style="font-size:13px;margin:16px 0 0">Holdout 기준 MIA</h3><p class="hint wl">계산하지 못했습니다: ${esc(err.message)}</p>`; }
+          const names = { final: "최종 모델", M0: "삭제 전", reference: "기준 모델" };
+          const col = { final: "#2f6fde", M0: "#888", reference: "#1f8a4c" };
+          const rocRows = Object.keys(m.roc || {}).map((k) => ({
+            label: names[k] || k, color: col[k] || "#666",
+            auc: m.auc && m.auc[k], fpr: m.roc[k].fpr, tpr: m.roc[k].tpr,
+          }));
+          UCharts.roc(rocEl, legEl, rocRows);
+          if (noteEl) {
+            noteEl.innerHTML =
+              `Holdout 기준 MIA (Loss 기반, CNN): Member ${m.members}장(지운 이미지) · Non-member ${m.nonmembers}장(Holdout) · 삭제 실험(Public Test 기준) 최종 AUC ${num(m.experiment_auc && m.experiment_auc.final, 3)}` +
+              (m.notes && m.notes.length ? ` · ${m.notes.map(esc).join(" / ")}` : "");
+          }
+        } catch (err) {
+          rocEl.innerHTML = `<p class="hint wl">MIA 계산 실패: ${esc(err.message)}</p>`;
+          if (legEl) legEl.innerHTML = "";
+        }
       }
 
       $("exp").addEventListener("change", refreshPick);
@@ -401,6 +528,7 @@
       loadHistory().catch(() => {});
     </script>
     {% include "_page_view.html" %}
+    {% include "_charts.html" %}
     <script>
       PageView.mount({
         sections: [{ selector: ".sidebar" }],

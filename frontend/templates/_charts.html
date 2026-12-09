@@ -15,6 +15,24 @@
   .three h3 { margin: 6px 0 2px; font-size: 13px; }
   .three .legend { margin: 4px 0 0; gap: 8px 10px; font-size: 11px; }
   .chart-title { margin: 14px 0 4px; font-size: 14px; }
+  .metric-group {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px;
+    margin-top: 14px; background: #fcfdff;
+  }
+  .metric-group.perf { border-left: 4px solid #2f6fde; background: #f9fbff; }
+  .metric-group.cost { border-left: 4px solid #d97706; background: #fffcf7; }
+  .metric-group-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px;
+    padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px dashed var(--line);
+  }
+  .metric-group-badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: #fff;
+  }
+  .metric-group.perf .metric-group-badge { background: #2f6fde; }
+  .metric-group.cost .metric-group-badge { background: #d97706; }
+  .metric-group-desc { font-size: 12px; color: var(--muted); }
+  .metric-group .three { margin-top: 6px; }
 </style>
 <script>
   const UCharts = (() => {
@@ -22,7 +40,7 @@
     const pctf = (v) => (v == null ? "–" : (v * 100).toFixed(1) + "%");
     const numf = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
     const fmt = (n) => (n == null ? "–" : n.toLocaleString("ko-KR"));
-    const NAMES = { forget: "Forget", retain: "Retain", test: "Public Test" };
+    const NAMES = { forget: "Forget", retain: "Retain", test: "Public Test", holdout: "Holdout" };
     const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.55)}px">`;
     const svgOpenBar = (w, h, pxH = 240) => `<svg viewBox="0 0 ${w} ${h}" style="height:${pxH}px;width:${Math.round((w / h) * pxH)}px;min-width:100%">`;
     function niceTicks(lo, hi, count = 5) {
@@ -35,6 +53,14 @@
     }
     const yAxis = (ticks, y, x0, x1, label) =>
       ticks.map((t) => `<line class="grid-line" x1="${x0}" x2="${x1}" y1="${y(t)}" y2="${y(t)}"/><text x="${x0 - 6}" y="${y(t) + 4}" text-anchor="end">${label(t)}</text>`).join("");
+    const xLabel = (cx, baseY, text, color) => {
+      const parts = String(text ?? "").split("\n");
+      if (parts.length >= 2) {
+        return `<text x="${cx}" y="${baseY + 14}" text-anchor="middle" style="fill:var(--muted);font-size:10px">${parts[0]}</text>` +
+          `<text x="${cx}" y="${baseY + 28}" text-anchor="middle" style="fill:${color};font-weight:600">${parts[1]}</text>`;
+      }
+      return `<text x="${cx}" y="${baseY + 16}" text-anchor="middle" style="fill:${color};font-weight:600">${parts[0]}</text>`;
+    };
     const empty = (el, msg) => { el.innerHTML = `<p class="note">${msg}</p>`; };
 
     // Grouped Bar Chart: 방법마다 Forget / Retain / Test 막대 3개
@@ -51,7 +77,7 @@
           s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${sub})"><title>${r.label} · ${NAMES[sub]} ${pctf(v)}</title></rect>`;
           s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle" style="font-size:10px">${(v * 100).toFixed(0)}</text>`;
         });
-        s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${r.short}</text>`;
+        s += xLabel(L + i * gw + gw / 2, H - B, r.short, r.color);
       });
       el.innerHTML = s + "</svg>";
     }
@@ -71,7 +97,7 @@
           s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - B - y(v))}" fill="var(--${sub})"><title>${r.label} · ${NAMES[sub]} Gap ${numf(v)}</title></rect>`;
           s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle" style="font-size:10px">${v.toFixed(2)}</text>`;
         });
-        s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${r.short}</text>`;
+        s += xLabel(L + i * gw + gw / 2, H - B, r.short, r.color);
       });
       el.innerHTML = s + "</svg>";
     }
@@ -95,7 +121,7 @@
           s += `<rect x="${cx - bw / 2}" y="${H - B - h}" width="${bw}" height="${h}" fill="${r.color}" rx="2"><title>${r.label} · ${yLabel} ${format(v)}</title></rect>`;
           s += `<text x="${cx}" y="${H - B - h - 4}" text-anchor="middle" style="font-size:10px;fill:var(--text)">${format(v)}</text>`;
         }
-        s += `<text x="${cx}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${r.short}</text>`;
+        s += xLabel(cx, H - B, r.short, r.color);
       });
       el.innerHTML = s + "</svg>";
     }
@@ -116,7 +142,8 @@
       for (const r of pts) {
         const cx = x(r.cost[costKey]), cy = y(r.gap[sub]);
         s += `<circle cx="${cx}" cy="${cy}" r="7" fill="${r.color}"><title>${r.label} · ${costLabel} ${fmt(r.cost[costKey])} · Gap ${numf(r.gap[sub])}</title></circle>`;
-        s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${r.short}</text>`;
+        const tag = String(r.short ?? "").replace(/\n/g, "·");
+        s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${tag}</text>`;
       }
       el.innerHTML = s + "</svg>";
     }
@@ -137,7 +164,7 @@
         s += `<path d="${d}" fill="none" stroke="${r.color}" stroke-width="2"><title>${r.label} · AUC ${numf(r.auc)}</title></path>`;
       }
       el.innerHTML = s + "</svg>";
-      legendEl.innerHTML = pts.map((r) => `<span><i style="background:${r.color}"></i>${r.label} AUC ${numf(r.auc)}</span>`).join("") + `<span>대각선 = AUC 0.5</span>`;
+      legendEl.innerHTML = pts.map((r) => `<span title="${r.label}"><i style="background:${r.color}"></i>${r.legendLabel || r.label} AUC ${numf(r.auc)}</span>`).join("") + `<span>대각선 = AUC 0.5</span>`;
     }
     return { bars, gapBars, metricBars, scatter, roc };
   })();

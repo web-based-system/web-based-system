@@ -392,8 +392,8 @@
     <header>
       <h1>모델 개선 실험</h1>
       <p>
-        학습 설정을 바꿔 가며 더 좋은 모델을 만들고, 기본 모델(B1)·개선 모델(B2·B3)을
-        나란히 비교합니다 (이미 등록된 외부 공개 결과 B0가 있으면 함께 보여 줍니다). 어떤 설정이 좋은지는 검증용 데이터
+        학습 설정을 바꿔 가며 더 좋은 모델을 만들고, 기본 모델·개선 모델·재학습 튜닝 모델을
+        나란히 비교합니다 (이미 등록된 외부 공개 기준 결과가 있으면 함께 보여 줍니다). 어떤 설정이 좋은지는 검증용 데이터
         결과로 판단하세요. 평가용 데이터 결과는 최종 기록용입니다.
       </p>
     </header>
@@ -402,7 +402,7 @@
       <aside class="sidebar">
         <!-- 비교할 모델 담기 (모델끼리 비교 탭에서만 표시) -->
         <section id="side-compare">
-          <h2 style="font-size: 14px"><span class="step">1</span>비교할 모델 담기 (B0 ~ B3)</h2>
+          <h2 style="font-size: 14px"><span class="step">1</span>비교할 모델 담기</h2>
           <div class="row">
             <label
               >모델 ID
@@ -434,16 +434,16 @@
               <label
                 >미리 채우기
                 <select id="preset">
-                  <option value="B1">B1 기본 (명세서 7장)</option>
-                  <option value="B2">B2 개선 예시</option>
+                  <option value="B1">기본 설정</option>
+                  <option value="B2">개선 설정 예시</option>
                 </select>
               </label>
               <label
                 >모델 구분
                 <select id="f-model_tag">
-                  <option value="">자동 (구조·Optimizer·학습률·정규화·증강·조기 종료를 바꾸면 B2)</option>
-                  <option value="B1">B1</option>
-                  <option value="B2">B2</option>
+                  <option value="">자동 (구조·Optimizer·학습률·정규화·증강·조기 종료를 바꾸면 개선 모델)</option>
+                  <option value="B1">기본 모델</option>
+                  <option value="B2">개선 모델</option>
                 </select>
               </label>
             </div>
@@ -527,9 +527,8 @@
 
       <div class="workspace-main">
         <div id="imp-tabs" class="res-tabs" role="tablist">
-          <button type="button" data-pane="sec-compare" class="on">모델끼리 비교 (B0~B3)</button>
+          <button type="button" data-pane="sec-compare" class="on">모델끼리 비교</button>
           <button type="button" data-pane="sec-models">학습 곡선</button>
-          <button type="button" data-pane="sec-b3-config">재학습(M2) 설정 바꾸기 (B3)</button>
         </div>
 
       <!-- 2. 선택한 모델의 학습 곡선 -->
@@ -554,7 +553,7 @@
 
       <!-- 3. 모델끼리 비교 (모델 ID 로 고르기) -->
       <section id="sec-compare" class="tab-pane active">
-        <h2>모델끼리 비교 (B0 ~ B3)</h2>
+        <h2>모델끼리 비교</h2>
         <p class="note" id="mdl-empty" style="margin-top: 0">
           왼쪽에서 비교할 모델을 하나씩 골라 담으세요. 담은 모델의 정확도·학습 시간·학습 곡선이 바로 표시됩니다.
           삭제 실험이 있는 모델은 왼쪽 목록에서 <b>Gap · MIA 보기</b>를 눌러 아래에 이어서 볼 수 있습니다.
@@ -585,7 +584,7 @@
             <button class="ghost" id="btn-mdl-csv">모델 지표 내려받기 (CSV)</button>
           </div>
           <p class="note">
-            Train Acc 는 마지막 에폭의 학습 중 정확도입니다. B0 는 등록된 공개 Baseline 결과이며 학습 곡선은 없습니다.
+            Train Acc 는 마지막 에폭의 학습 중 정확도입니다. 공개 기준 결과에는 학습 곡선이 없습니다.
           </p>
 
           <div class="two">
@@ -647,12 +646,12 @@
               </select>
             </label>
             <label
-              >방법 (B1·B2 행)
+              >삭제 방법
               <select id="cmp-method">
-                <option value="M2" selected>M2 Retain Fine-tuning</option>
-                <option value="M0">M0 Original</option>
-                <option value="M1">M1 Memory Deletion</option>
-                <option value="M3">M3 Rollback + Replay</option>
+                <option value="M2" selected>남길 데이터 재학습</option>
+                <option value="M0">삭제 전 (원본)</option>
+                <option value="M1">메모리만 삭제</option>
+                <option value="M3">복원 후 다시 학습</option>
               </select>
             </label>
             <label
@@ -703,74 +702,47 @@
             </table>
           </div>
           <p class="note">
-            초록은 좋아진 값, 빨강은 나빠진 값입니다. 같은 시점·같은 방법의 기본 모델(B1)과
+            초록은 좋아진 값, 빨강은 나빠진 값입니다. 같은 시점·같은 방법의 기본 모델과
             비교한 결과이며, 나빠진 값도 함께 확인하세요.
           </p>
         </div>
         </div>
-      </section>
 
-      <!-- 4. B3: 일반 M2 설정 바꾸기 (KIMJUNHYUK 방식대로 모델 개선 안에 통합) -->
-      <section id="sec-b3-config" class="tab-pane">
-        <h2>재학습(M2) 설정 바꿔 보기 (B3 · Fine-tuning 개선)</h2>
-        <p class="note" style="margin-top: 0">
-          끝난 실험의 Original 모델에서 시작해 Fine-tuning의 Step 수 · 학습률 · 계층 범위 · Retain 선택 · 조기 종료를 바꾼 M2를 다시 실행합니다.
-        </p>
-        <div class="row">
-          <label>실험 ID<input id="b3-exp" class="wide" type="text" list="recent-exps" placeholder="exp_..." /></label>
-          <label>학습 시점
-            <select id="b3-history"><option value="early">Early</option><option value="late">Late</option></select>
-          </label>
-          <label>Step 수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
-          <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
-          <label>계층 범위
-            <select id="b3-layers">
-              <option value="all">전체</option>
-              <option value="last">마지막 특징 층 + 분류기</option>
-              <option value="classifier">분류기만</option>
-            </select>
-          </label>
-          <label>Retain 선택
-            <select id="b3-retain">
-              <option value="random">무작위 (기존 M2)</option>
-              <option value="class_balanced">클래스 균형</option>
-              <option value="episode_classes">Episode 클래스 절반</option>
-            </select>
-          </label>
-          <label class="check"><input id="b3-es" type="checkbox" />조기 종료</label>
-          <label>확인 간격<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
-          <label>참는 횟수<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
-          <button id="b3-run">이 설정으로 재학습</button>
-          <button id="b3-load" class="ghost">이 실험의 결과 불러오기</button>
-        </div>
-        <div id="b3-job" class="hidden"><div class="progress"><div id="b3-job-bar"></div></div></div>
-        <div id="b3-msg" class="msg"></div>
-
-        <div class="row" style="margin-top: 14px">
-          <h3 style="margin: 0 12px 0 0">설정별 결과 (M0 · 실험 기본 M2 · 다시 실행한 M2 = B3)</h3>
-          <label>예측 기준
-            <select id="b3-basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
-            </select>
-          </label>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>구분</th><th>실행</th><th>설정</th>
-                <th class="num">Forget Acc</th><th class="num">Test Acc</th><th class="num">Gap (F)</th><th class="num">MIA AUC</th>
-                <th class="num">Step (계획)</th><th class="num">시간 (초)</th><th>조기 종료</th>
-              </tr>
-            </thead>
-            <tbody id="b3-table"></tbody>
-          </table>
-        </div>
-        <div class="chart" id="b3-chart" style="margin-top: 10px"></div>
-        <div class="legend">
-          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget · 왼쪽 눈금, 낮을수록 좋음)</span>
-          <span><i style="background: var(--test)"></i>Public Test Accuracy (오른쪽 눈금, 높을수록 좋음)</span>
+        <!-- 전체 모델 비교 표 (저장소의 모든 학습 모델 한눈에 비교) -->
+        <div id="all-models-box" style="margin-top: 22px; border-top: 2px solid var(--line); padding-top: 14px">
+          <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px">
+            <h3 style="margin: 0; font-size: 14px">전체 모델 비교 표 <span id="all-models-cnt" class="note" style="font-weight: 400"></span></h3>
+            <div class="row" style="gap: 8px; align-items: center">
+              <input id="all-models-q" type="search" placeholder="모델명 · ID · 구분 · 데이터셋 · 설정 검색" style="min-width: 220px; padding: 4px 8px; font-size: 12.5px" />
+              <label style="display: inline-flex; flex-direction: row; align-items: center; gap: 6px">
+                정렬
+                <select id="all-models-sort" style="min-width: 140px; padding: 4px 8px; font-size: 12.5px">
+                  <option value="recent">최신순</option>
+                  <option value="test">Public Test Acc 높은 순</option>
+                  <option value="val">Val Acc 높은 순</option>
+                  <option value="time">학습 시간 짧은 순</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>구분</th>
+                  <th>모델</th>
+                  <th>데이터셋</th>
+                  <th>설정 (구조 · 에폭 · Optimizer · lr)</th>
+                  <th class="num">Val Acc</th>
+                  <th class="num">Public Test Acc</th>
+                  <th class="num">학습 시간</th>
+                  <th>상태</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="all-models-table"></tbody>
+            </table>
+          </div>
         </div>
       </section>
       </div>
@@ -779,11 +751,14 @@
     <script>
       // ------------------------------------------------------------------ 공통
       const TAGS = {
-        B0: { name: "B0 공개 Baseline", color: "var(--b0)" },
-        B1: { name: "B1 직접 학습 기본", color: "var(--b1)" },
-        B2: { name: "B2 학습 설정 개선", color: "var(--b2)" },
-        B3: { name: "B3 Fine-tuning 개선", color: "var(--b3)" },
+        B0: { name: "공개 기준", color: "var(--b0)" },
+        B1: { name: "기본 모델", color: "var(--b1)" },
+        B2: { name: "개선 모델", color: "var(--b2)" },
+        B3: { name: "재학습 튜닝", color: "var(--b3)" },
       };
+      const tagShort = (t) => (TAGS[t] ? TAGS[t].name : t || "");
+      const METHOD_SHORT = { M0: "삭제 전", M1: "메모리 삭제", M2: "재학습", M3: "복원·재학습", M4: "맞춤 삭제" };
+      const SCEN_SHORT = { S1: "고르게 삭제", S2: "클래스 집중 삭제" };
       const PRESETS = {
         B1: {
           architecture: "spec", batchnorm: false, dropout: 0, optimizer: "adam", lr: 0.001,
@@ -866,7 +841,7 @@
       }
 
       const tagCell = (tag) =>
-        `<span class="tag model" style="background:${(TAGS[tag] || {}).color || "#888"}">${tag || "?"}</span>`;
+        `<span class="tag model" style="background:${(TAGS[tag] || {}).color || "#888"}">${esc(tagShort(tag) || "?")}</span>`;
 
       function remember(key, id) {
         try {
@@ -946,7 +921,26 @@
 
       function showPreview() {
         const ch = changedKeys(readForm());
-        $("config-preview").textContent = ch.length ? `기본값과 다른 설정: ${ch.join(", ")}` : "기본 설정 (B1)";
+        $("config-preview").textContent = ch.length ? `기본값과 다른 설정: ${ch.join(", ")}` : "기본 설정";
+      }
+
+      const TRAIN_RUN_KEY = "wb_imp_train_running";
+      const B3_RUN_KEY = "wb_imp_b3_running";
+      const saveRun = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
+      const loadRun = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+
+      async function finishTraining(modelId, splitId) {
+        if (splitId) delete briefCache[splitId];
+        await loadModelNames();
+        await addModel(modelId);
+        const p = picked.find((x) => x.id === modelId);
+        const r = (p && p.detail && p.detail.result) || {};
+        const tag = (p && p.brief && p.brief.model_tag) || "";
+        setMsg(
+          "msg-train",
+          `${modelId} (${tagShort(tag)}) 학습 완료 · ${num(r.training_seconds, 1)}초 · Val Acc ${pct((r.final && r.final.validation || {}).accuracy)}` +
+            (r.stopped_early ? ` · 더 나아지지 않아 ${r.epochs_run} 에폭에서 멈춤 (가장 좋았던 에폭 ${r.best_epoch})` : ""),
+        );
       }
 
       async function startTraining() {
@@ -960,18 +954,15 @@
         } catch (e) {}
         setMsg("msg-train", "학습을 시작하는 중…");
         const m = await api("POST", "/api/models/train", body);
-        await waitForJob(m.job_id, "job-bar", "job", "msg-train");
-        delete briefCache[body.split_id];
-        await loadModelNames();
-        await addModel(m.model_id);
-        const p = picked.find((x) => x.id === m.model_id);
-        const r = (p && p.detail && p.detail.result) || {};
-        const tag = (p && p.brief && p.brief.model_tag) || "";
-        setMsg(
-          "msg-train",
-          `${m.model_id} (${tag}) 학습 완료 · ${num(r.training_seconds, 1)}초 · Val Acc ${pct((r.final && r.final.validation || {}).accuracy)}` +
-            (r.stopped_early ? ` · 더 나아지지 않아 ${r.epochs_run} 에폭에서 멈춤 (가장 좋았던 에폭 ${r.best_epoch})` : ""),
-        );
+        saveRun(TRAIN_RUN_KEY, { jobId: m.job_id, modelId: m.model_id, splitId: body.split_id });
+        try {
+          await waitForJob(m.job_id, "job-bar", "job", "msg-train");
+          saveRun(TRAIN_RUN_KEY, null);
+        } catch (err) {
+          if (String(err && err.message || "").startsWith("작업 실패") || String(err && err.message || "").startsWith("404")) saveRun(TRAIN_RUN_KEY, null);
+          throw err;
+        }
+        await finishTraining(m.model_id, body.split_id);
       }
 
       function configSummary(cfg) {
@@ -1040,15 +1031,82 @@
       const picked = [];
       let b0All = []; // GET /api/baselines/
       let modelNames = {}; // model_id → 저장소 별명
+      let allLibraryModels = []; // GET /api/library/?kind=model 전체 목록
       const briefCache = {}; // split_id → 그 분할의 모델 목록
 
       const mdlColor = (id) => LINE_COLORS[Math.max(0, picked.findIndex((p) => p.id === id)) % LINE_COLORS.length];
       const mdlName = (id) => modelNames[id] || short(id);
 
+      function libField(item, label) {
+        const f = ((item.summary && item.summary.fields) || []).find((x) => x.label === label);
+        return f ? f.value : "—";
+      }
+      function parsePctVal(s) {
+        const m = String(s || "").match(/([\d.]+)%/);
+        return m ? parseFloat(m[1]) : -1;
+      }
+      function parseSecVal(s) {
+        const m = String(s || "").match(/([\d.]+)/);
+        return m ? parseFloat(m[1]) : Infinity;
+      }
+      function renderAllModelsTable() {
+        const tb = $("all-models-table");
+        if (!tb) return;
+        const q = (($("all-models-q") && $("all-models-q").value) || "").trim().toLowerCase();
+        const filtered = q
+          ? allLibraryModels.filter((i) => {
+              const hay = [
+                i.display_name, i.ref_id,
+                libField(i, "모델 태그"), tagShort(libField(i, "모델 태그")),
+                libField(i, "데이터셋"), libField(i, "구조"), libField(i, "에폭"),
+                libField(i, "Optimizer"), libField(i, "학습률(lr)"), libField(i, "상태"),
+              ].join(" ").toLowerCase();
+              return hay.includes(q);
+            })
+          : allLibraryModels;
+        $("all-models-cnt").textContent = q
+          ? `(${filtered.length} / 전체 ${allLibraryModels.length}개)`
+          : `(${allLibraryModels.length}개)`;
+        if (!filtered.length) {
+          tb.innerHTML = `<tr><td colspan="9" class="note">${q ? "검색 결과가 없습니다." : "아직 학습한 모델이 없습니다. 왼쪽에서 새 모델을 학습해 보세요."}</td></tr>`;
+          return;
+        }
+        const sortBy = ($("all-models-sort") && $("all-models-sort").value) || "recent";
+        const sorted = [...filtered];
+        if (sortBy === "test") sorted.sort((a, b) => parsePctVal(libField(b, "Public Test 정확도")) - parsePctVal(libField(a, "Public Test 정확도")));
+        else if (sortBy === "val") sorted.sort((a, b) => parsePctVal(libField(b, "Validation 정확도")) - parsePctVal(libField(a, "Validation 정확도")));
+        else if (sortBy === "time") sorted.sort((a, b) => parseSecVal(libField(a, "학습 시간")) - parseSecVal(libField(b, "학습 시간")));
+        const pickedSet = new Set(picked.map((p) => p.id));
+        const tagColorOf = (t) => (t === "기본 모델" || t === "B1" ? "var(--b1)" : t === "개선 모델" || t === "B2" ? "var(--b2)" : t === "재학습 튜닝" || t === "B3" ? "var(--b3)" : "#6b7280");
+        tb.innerHTML = sorted.map((i) => {
+          const tag = libField(i, "모델 태그");
+          const ds = libField(i, "데이터셋");
+          const cfg = `${libField(i, "구조")} · ${libField(i, "에폭")}ep · ${libField(i, "Optimizer")} · lr ${libField(i, "학습률(lr)")}`;
+          const valAcc = libField(i, "Validation 정확도");
+          const testAcc = libField(i, "Public Test 정확도");
+          const sec = libField(i, "학습 시간");
+          const st = libField(i, "상태");
+          const isPicked = pickedSet.has(i.ref_id);
+          const canPick = st === "succeeded" && !isPicked;
+          return `<tr>` +
+            `<td><span class="tag model" style="background:${tagColorOf(tag)}">${esc(tagShort(tag))}</span></td>` +
+            `<td title="${esc(i.ref_id)}">${esc(i.display_name)} <span class="tag">${esc(short(i.ref_id))}</span></td>` +
+            `<td>${esc(ds)}</td>` +
+            `<td>${esc(cfg)}</td>` +
+            `<td class="num">${esc(valAcc)}</td>` +
+            `<td class="num">${esc(testAcc)}</td>` +
+            `<td class="num">${esc(sec)}</td>` +
+            `<td><span class="tag">${esc(st)}</span></td>` +
+            `<td><button type="button" class="ghost" data-add-mdl="${esc(i.ref_id)}" ${canPick ? "" : "disabled"} style="padding:3px 9px;font-size:12px">${isPicked ? "담김 ✓" : "담기"}</button></td>` +
+            `</tr>`;
+        }).join("");
+      }
+
       async function loadModelNames() {
         try {
           const r = await fetch("/api/library/?kind=model");
           const list = (await r.json()).items || [];
+          allLibraryModels = list;
           modelNames = Object.fromEntries(list.map((i) => [i.ref_id, i.display_name]));
           $("mdl-pick").innerHTML =
             `<option value="">📚 저장소에서 모델 고르기 (${list.length})</option>` +
@@ -1127,6 +1185,7 @@
               })
               .join("")
           : '<li class="empty">아직 담은 모델이 없습니다. 위에서 모델 ID 를 넣거나 저장소에서 골라 [모델 추가]를 눌러 하나씩 담으세요.</li>';
+        renderAllModelsTable();
       }
 
       // 모델 지표 행: 담은 모델 + (같은 데이터셋의) 등록된 B0
@@ -1320,7 +1379,7 @@
         const notDone = compare.experiments.filter((e) => e.status !== "succeeded");
         setMsg(
           "msg-compare",
-          `실험 ${compare.experiments.length}개 · B0 ${compare.baselines.length}개` +
+          `실험 ${compare.experiments.length}개 · 공개 기준 ${compare.baselines.length}개` +
             (notDone.length ? ` · 결과 없음: ${notDone.map((e) => `${short(e.experiment_id)}(${e.status})`).join(", ")}` : "") +
             (compare.experiments.some((e) => e.run_mode === "mock") ? " · 빠른 미리보기 결과는 참고용으로만 보세요" : ""),
           notDone.length > 0,
@@ -1352,8 +1411,8 @@
             rows.push({
               ...r,
               tag: r.model_tag,
-              label: `${e.base_model ? mdlName(e.base_model.model_id) + " · " : ""}${short(e.experiment_id)} · ${e.dataset_id} ${e.scenario || ""}`,
-              sub: isB3 ? `M2 · ${ftSummary(r.config)}` : `${r.method}${e.run_mode === "mock" ? " · 미리보기" : ""}`,
+              label: `${e.base_model ? mdlName(e.base_model.model_id) + " · " : ""}${short(e.experiment_id)} · ${e.dataset_id} ${SCEN_SHORT[e.scenario] || e.scenario || ""}`,
+              sub: isB3 ? `재학습 · ${ftSummary(r.config)}` : `${METHOD_SHORT[r.method] || r.method}${e.run_mode === "mock" ? " · 미리보기" : ""}`,
               train_seconds: e.base_model ? e.base_model.training_seconds : null,
               exp: e,
             });
@@ -1461,7 +1520,13 @@
         b3Exp = d.experiments.find((e) => e.experiment_id === exp) || null;
         remember("step3-exps", exp);
         showRecent();
-        drawB3();
+        $("all-models-q").addEventListener("input", renderAllModelsTable);
+      $("all-models-sort").addEventListener("change", renderAllModelsTable);
+      $("all-models-table").addEventListener("click", (e) => {
+        const id = e.target && e.target.dataset && e.target.dataset.addMdl;
+        if (id) run(e.target, "msg-mdl", () => addModel(id));
+      });
+      drawB3();
         if (b3Exp && b3Exp.status !== "succeeded") setMsg("b3-msg", `이 실험은 아직 결과가 없습니다 (${b3Exp.status}).`, true);
         else setMsg("b3-msg", "");
       }
@@ -1471,9 +1536,14 @@
         const body = { experiment_id: exp, history: $("b3-history").value, method: "M2", config: readB3() };
         setMsg("b3-msg", "재학습하는 중…");
         const r = await api("POST", "/api/unlearning", body);
-        await waitForJob(r.job_id, "b3-job-bar", "b3-job", "b3-msg");
+        saveRun(B3_RUN_KEY, { jobId: r.job_id, exp, hist: body.history, unlearningId: r.unlearning_id });
+        try {
+          await waitForJob(r.job_id, "b3-job-bar", "b3-job", "b3-msg");
+        } finally {
+          saveRun(B3_RUN_KEY, null);
+        }
         await loadB3();
-        setMsg("b3-msg", `재학습을 마쳤습니다 (${r.unlearning_id}). 아래 표에 B3 행으로 추가했습니다.`);
+        setMsg("b3-msg", `재학습을 마쳤습니다 (${r.unlearning_id}). 아래 표에 재학습 튜닝 행으로 추가했습니다.`);
       }
       function drawB3() {
         const rows = b3Exp ? (b3Exp.rows || []).filter((r) => r.history === $("b3-history").value && (r.method === "M2" || r.method === "M0")) : [];
@@ -1484,7 +1554,7 @@
         }
         $("b3-table").innerHTML = rows.map((r) => {
           const c = r.cost || {};
-          return `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
+          return `<tr><td>${tagCell(r.model_tag)}</td><td>${METHOD_SHORT[r.method] || r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
             <td style="white-space:normal;max-width:260px">${r.method === "M0" ? "삭제 전" : esc(ftSummary(r.config || {}))}</td>
             <td class="num">${pct(b3Acc(r, "forget"))}</td><td class="num">${pct(b3Acc(r, "test"))}</td>
             <td class="num">${num(b3Gap(r, "forget"))}</td><td class="num">${num(b3Auc(r))}</td>
@@ -1503,7 +1573,7 @@
           const cx = L + i * gw + gw / 2, g = b3Gap(r, "forget"), a = b3Acc(r, "test");
           if (g != null) s += `<rect x="${cx - bw}" y="${yg(g)}" width="${bw - 2}" height="${H - B - yg(g)}" fill="var(--forget)"><title>Gap ${num(g)}</title></rect>`;
           if (a != null) s += `<rect x="${cx}" y="${ya(a)}" width="${bw - 2}" height="${H - B - ya(a)}" fill="var(--test)"><title>Test ${pct(a)}</title></rect>`;
-          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color || "#888"};font-weight:700">${r.model_tag} ${r.method}</text>`;
+          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color || "#888"};font-weight:700">${tagShort(r.model_tag)} · ${METHOD_SHORT[r.method] || r.method}</text>`;
           s += `<text x="${cx}" y="${H - B + 29}" text-anchor="middle">${r.run_id ? short(r.run_id).slice(4) : "기본"}</text>`;
         });
         $("b3-chart").innerHTML = s + "</svg>";
@@ -1519,9 +1589,7 @@
       document.querySelectorAll("#imp-tabs button").forEach((b) =>
         b.addEventListener("click", () => setImpTab(b.dataset.pane)),
       );
-      $("b3-run").addEventListener("click", (e) => run(e.target, "b3-msg", runB3));
-      $("b3-load").addEventListener("click", (e) => run(e.target, "b3-msg", loadB3));
-      for (const id of ["b3-history", "b3-basis"]) $(id).addEventListener("change", drawB3);
+      // 이벤트 연결
       $("preset").addEventListener("change", () => fillForm(PRESETS[$("preset").value]));
       document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
       $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
@@ -1537,12 +1605,16 @@
       loadModelNames();
       renderPicked();
       drawCurve();
-      drawB3();
+      $("all-models-q").addEventListener("input", renderAllModelsTable);
+      $("all-models-sort").addEventListener("change", renderAllModelsTable);
+      $("all-models-table").addEventListener("click", (e) => {
+        const id = e.target && e.target.dataset && e.target.dataset.addMdl;
+        if (id) run(e.target, "msg-mdl", () => addModel(id));
+      });
       try {
         $("split-id").value = localStorage.getItem("step4-split") || "";
         $("del-id").value = localStorage.getItem("step4-del") || "";
       } catch (e) {}
-      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 또는 #sec-b3-config 로 열면 바로 불러옵니다.
       const params = new URLSearchParams(location.search);
       if (params.get("split_id")) $("split-id").value = params.get("split_id");
       if (params.get("deletion_request_id")) $("del-id").value = params.get("deletion_request_id");
@@ -1550,20 +1622,33 @@
         $("cmp-ids").value = params.get("experiment_ids");
         run($("btn-compare"), "msg-compare", loadCompare);
       }
-      if (location.hash === "#sec-b3-config") setImpTab("sec-b3-config");
     </script>
       {% include "_page_view.html" %}
     <script>
       window._impPageView = PageView.mount({
-        sections: [{ selector: ".sidebar" }, { selector: "#sec-b3-config" }],
-        snapshot: () => ({ pickedIds: picked.map((p) => p.id), tab: activeImpTab, b3Exp: $("b3-exp").value.trim() }),
+        sections: [{ selector: ".sidebar" }],
+        snapshot: () => ({ pickedIds: picked.map((p) => p.id), tab: activeImpTab }),
         restore: async (extra) => {
-          if (!extra) return;
-          if (Array.isArray(extra.pickedIds)) {
-            for (const id of extra.pickedIds) await addModel(id).catch(() => {});
+          if (extra) {
+            if (Array.isArray(extra.pickedIds)) {
+              for (const id of extra.pickedIds) await addModel(id).catch(() => {});
+            }
+            if (extra.tab && $(extra.tab)) setImpTab(extra.tab);
           }
-          if (extra.b3Exp) await loadB3().catch(() => {});
-          if (location.hash !== "#sec-b3-config" && extra.tab) setImpTab(extra.tab);
+          const tr = loadRun(TRAIN_RUN_KEY);
+          if (tr && tr.jobId) {
+            $("train-panel").open = true;
+            run($("btn-train"), "msg-train", async () => {
+              try {
+                await waitForJob(tr.jobId, "job-bar", "job", "msg-train");
+                saveRun(TRAIN_RUN_KEY, null);
+              } catch (err) {
+                if (String(err && err.message || "").startsWith("작업 실패") || String(err && err.message || "").startsWith("404")) saveRun(TRAIN_RUN_KEY, null);
+                throw err;
+              }
+              await finishTraining(tr.modelId, tr.splitId);
+            });
+          }
         },
       });
     </script>

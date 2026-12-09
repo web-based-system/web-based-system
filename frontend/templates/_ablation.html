@@ -93,12 +93,17 @@
       auc: r.mia && r.mia.auc, fpr: r.mia && r.mia.fpr, tpr: r.mia && r.mia.tpr,
     });
 
+    const KEEP = new Set(["full", "no_history"]);
+    const VAR_LABEL = { full: "전체 적용", no_history: "이력 제거" };
+    const VAR_SHORT = { full: "맞춤", no_history: "이력제거" };
+    const shownVariants = (res) => (res.variants || []).filter((v) => KEEP.has(v.id));
+
     function chartRows(res) {
-      const rows = res.variants.map((v) => packRow(v.id, v.label, v.short, COLORS[v.id], v.row, true));
+      const rows = shownVariants(res).map((v) => packRow(v.id, VAR_LABEL[v.id] || v.label, VAR_SHORT[v.id] || v.short, COLORS[v.id], v.row, true));
       const ref = res.reference || {};
       const refs = [];
-      if (ref.M0) refs.push(packRow("M0", "M0 Original (참고)", "M0", COLORS.M0, ref.M0, false));
-      if (ref.M2) refs.push(packRow("M2", "M2 Retain Fine-tuning (참고)", "M2", COLORS.M2, ref.M2, true));
+      if (ref.M0) refs.push(packRow("M0", "삭제 전 (참고)", "원본", COLORS.M0, ref.M0, false));
+      if (ref.M2) refs.push(packRow("M2", "남길 데이터 재학습 (참고)", "재학습", COLORS.M2, ref.M2, true));
       return [...refs, ...rows];
     }
 
@@ -117,47 +122,58 @@
         <div class="a-result hidden">
           <p class="note a-head"></p>
           <ul class="verdicts a-verdicts"></ul>
-          <!-- 1행: Accuracy · Prediction Gap · MIA ROC -->
-          <div class="three">
-            <div>
-              <h3>Accuracy (Forget / Retain / Public Test)</h3>
-              <div class="chart a-acc"></div>
-              <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
+          <!-- 그룹 1: 성능 · 삭제 효과 지표 -->
+          <div class="metric-group perf">
+            <div class="metric-group-head">
+              <span class="metric-group-badge">성능 · 삭제 효과 지표</span>
+              <span class="metric-group-desc">Accuracy · Prediction Gap · MIA ROC — 전체 적용 vs 이력 제거 성능 비교</span>
             </div>
-            <div>
-              <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
-              <div class="chart a-gap"></div>
-              <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
-            </div>
-            <div>
-              <h3>MIA ROC 곡선 (Loss 기반)</h3>
-              <div class="chart a-roc"></div>
-              <div class="legend a-roc-legend"></div>
+            <div class="three">
+              <div>
+                <h3>Accuracy (Forget / Retain / Public Test)</h3>
+                <div class="chart a-acc"></div>
+                <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
+              </div>
+              <div>
+                <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+                <div class="chart a-gap"></div>
+                <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
+              </div>
+              <div>
+                <h3>MIA ROC 곡선 (Loss 기반)</h3>
+                <div class="chart a-roc"></div>
+                <div class="legend a-roc-legend"></div>
+              </div>
             </div>
           </div>
 
-          <!-- 2행: 계산 비용 × Prediction Gap 점도표 -->
-          <div class="row" style="align-items:end;margin-top:16px">
-            <h3 class="chart-title a-sc-title" style="margin:0 12px 4px 0">계산 비용 vs Prediction Gap</h3>
-            <label>Gap 집합<select class="a-sub"><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>
-            <label>비용<select class="a-cost"><option value="gradient_updates">Gradient Update 횟수</option><option value="seconds">실행 시간 (초)</option></select></label>
-          </div>
-          <div class="chart a-sc"></div>
+          <!-- 그룹 2: 계산 비용 · 효율 지표 -->
+          <div class="metric-group cost">
+            <div class="metric-group-head">
+              <span class="metric-group-badge">계산 비용 · 효율 지표</span>
+              <span class="metric-group-desc">비용 대비 Prediction Gap · 실행 시간 vs Gradient Update · 총 처리한 배치 수</span>
+            </div>
+            <div class="row" style="align-items:end;margin-top:6px">
+              <h3 class="chart-title a-sc-title" style="margin:0 12px 4px 0">계산 비용 vs Prediction Gap</h3>
+              <label>Gap 집합<select class="a-sub"><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>
+              <label>비용<select class="a-cost"><option value="gradient_updates">Gradient Update 횟수</option><option value="seconds">실행 시간 (초)</option></select></label>
+            </div>
+            <div class="chart a-sc"></div>
 
-          <!-- 3행: 실행 시간 vs Gradient Update · 실행 시간 vs 총 처리한 배치 수 (산점도 + 점선 추세선) -->
-          <div class="two">
-            <div>
-              <h3 class="chart-title">실행 시간 vs Gradient Update 수</h3>
-              <div class="chart a-cost-upd"></div>
-              <div class="legend"><span>점선 = 비례 추세선</span></div>
-            </div>
-            <div>
-              <h3 class="chart-title">실행 시간 vs 총 처리한 배치 수</h3>
-              <div class="chart a-cost-batch"></div>
-              <div class="legend a-batch-note"><span>점선 = 비례 추세선</span></div>
+            <div class="two">
+              <div>
+                <h3 class="chart-title">실행 시간 vs Gradient Update 수</h3>
+                <div class="chart a-cost-upd"></div>
+                <div class="legend"><span>점선 = 비례 추세선</span></div>
+              </div>
+              <div>
+                <h3 class="chart-title">실행 시간 vs 총 처리한 배치 수</h3>
+                <div class="chart a-cost-batch"></div>
+                <div class="legend a-batch-note"><span>점선 = 비례 추세선</span></div>
+              </div>
             </div>
           </div>
-          <h3 class="chart-title">full(M4 전체)과의 차이표 <span class="note">Δ = 변형 − full. Gap 은 낮을수록, Accuracy 는 높을수록 좋음</span></h3>
+          <h3 class="chart-title">전체 적용(기준)과의 차이표 <span class="note">Δ = 변형 − 전체 적용. Gap 은 낮을수록, Accuracy 는 높을수록 좋음</span></h3>
           <div class="tbl"><table><thead><tr><th>변형</th><th>적용 설정 (lr · Update · 복원)</th>
             <th class="num">Forget Acc</th><th class="num">Retain Acc</th><th class="num">Test Acc</th><th class="num">Gap(Forget)</th>
             <th class="num">ΔGap</th><th class="num">ΔRetain Acc</th><th class="num">ΔTest Acc</th><th class="num">MIA AUC</th>
@@ -193,20 +209,22 @@
         );
         q(".a-batch-note").innerHTML = hasExplicitBatch
           ? `<span>점선 = 비례 추세선</span>`
-          : `<span>점선 = 비례 추세선 · 현재 M4 는 1 Update = 1 배치 기준</span>`;
+          : `<span>점선 = 비례 추세선 · 현재 맞춤 삭제는 1 Update = 1 배치 기준</span>`;
       }
       function show(res) {
         shown = res;
         const t = res.timing || {};
-        q(".a-head").innerHTML = `Episode 가 학습 이력의 Step ${t.first}~${t.last} 에 나왔고, 마지막 노출이 ${t.last <= 100 ? "앞쪽 절반" : "뒤쪽 절반"}이라 <b>${esc(res.applied_bin)}</b> 설정이 쓰였습니다. ` +
-          `변형은 모두 이 ${esc(res.applied_bin)} 쪽 설정만 바꿔 같은 실험·같은 데이터로 다시 계산했습니다 (${esc(res.dataset_id)} · ${esc(res.run_mode)}). ` +
+        const binKor = res.applied_bin === "older" ? "앞쪽 노출" : res.applied_bin === "recent" ? "뒤쪽 노출" : res.applied_bin;
+        q(".a-head").innerHTML = `지울 데이터가 학습 이력의 Step ${t.first}~${t.last} 에 나왔고, 마지막 노출이 ${t.last <= 100 ? "앞쪽 절반" : "뒤쪽 절반"}이라 <b>${esc(binKor)}</b> 설정이 쓰였습니다. ` +
+          `변형은 모두 이 ${esc(binKor)} 쪽 설정만 바꿔 같은 실험·같은 데이터로 다시 계산했습니다 (${esc(res.dataset_id)} · ${esc(res.run_mode)}). ` +
           (res.run_mode === "mock" ? "빠른 미리보기 실험이라 숫자는 참고용입니다. " : "") + `Ablation ${esc(res.ablation_id)}`;
-        q(".a-verdicts").innerHTML = res.variants.map((v) =>
-          `<li><i style="background:${COLORS[v.id]}"></i><b>${esc(v.label)}</b> — <span class="${v.id !== "full" && v.delta.gap_forget > 0.005 ? "good" : v.id !== "full" && v.delta.gap_forget < -0.005 ? "worse" : ""}">${esc(v.conclusion)}</span></li>`).join("");
-        q(".a-body").innerHTML = res.variants.map((v) => {
+        const vars = shownVariants(res);
+        q(".a-verdicts").innerHTML = vars.map((v) =>
+          `<li><i style="background:${COLORS[v.id]}"></i><b>${esc(VAR_LABEL[v.id] || v.label)}</b> — <span class="${v.id !== "full" && v.delta.gap_forget > 0.005 ? "good" : v.id !== "full" && v.delta.gap_forget < -0.005 ? "worse" : ""}">${esc(v.conclusion)}</span></li>`).join("");
+        q(".a-body").innerHTML = vars.map((v) => {
           const r = v.row, d = v.delta, c = r.cost || {}, a = v.applied, full = v.id === "full";
           const cls = (x, lowGood) => (x == null || Math.abs(x) < 1e-9 ? "" : (lowGood ? x < 0 : x > 0) ? "good" : "worse");
-          return `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${COLORS[v.id]};margin-right:6px"></i>${esc(v.label)}${v.same_as ? ` <span class="tag">= ${esc(v.same_as)}</span>` : ""}</td>
+          return `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${COLORS[v.id]};margin-right:6px"></i>${esc(VAR_LABEL[v.id] || v.label)}${v.same_as ? ` <span class="tag">= ${esc(VAR_LABEL[v.same_as] || v.same_as)}</span>` : ""}</td>
             <td>${a.lr} · ${a.steps} · ${a.restore_best ? "복원" : "없음"}</td>
             <td class="num">${pct(r.accuracy.forget)}</td><td class="num">${pct(r.accuracy.retain)}</td><td class="num">${pct(r.accuracy.test)}</td>
             <td class="num">${num(r.gap.forget)}</td>
@@ -231,7 +249,7 @@
           return true;
         } catch (e) {
           shown = null; q(".a-result").classList.add("hidden");
-          if (e.status === 404) { msg(quiet ? "이 실험·방법으로 실행한 Ablation 이 아직 없습니다. 'Ablation 실행'을 누르세요 (M4 를 변형 5개로 다시 계산해 몇 분 걸릴 수 있습니다)." : "아직 저장된 결과가 없습니다. 'Ablation 실행'을 누르세요."); }
+          if (e.status === 404) { msg(quiet ? "이 실험·방법으로 실행한 요소별 검증(Ablation)이 아직 없습니다. 'Ablation 실행'을 누르세요 (전체 적용과 이력 제거를 비교합니다)." : "아직 저장된 결과가 없습니다. 'Ablation 실행'을 누르세요."); }
           else msg(e.message, true);
           return false;
         }

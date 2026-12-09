@@ -414,6 +414,15 @@
       .chip.h-early.on { background: var(--early); border-color: var(--early); }
       .chip.h-late.on { background: var(--late); border-color: var(--late); }
       .sel-summary { margin-top: 10px; font-size: 13px; }
+      .delta-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; }
+      .delta-head h3 { margin: 0; }
+      .delta-head label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+      .delta-head select { min-width: 150px; padding: 4px 8px; font-size: 12.5px; }
+      .delta-pos { color: var(--ok); font-weight: 600; }
+      .delta-neg { color: var(--bad); font-weight: 600; }
+      .delta-flat { color: var(--muted); }
+      tr.delta-base-row { background: #f8faff; }
+      .tag.base { background: #e6eefc; color: var(--accent); font-weight: 600; }
   </style>
   </head>
   <body>
@@ -423,7 +432,7 @@
       <h1>결과 비교</h1>
       <p>
         먼저 비교할 <b>실험</b>을 목록에 담고, 아래 <b>학습 시점 · 삭제 방법</b> 버튼을 눌러 보고 싶은 지표만 골라 보세요.
-        (예: Early + M0 를 누르면 담은 실험들의 Early · M0 지표끼리, Late + M2 를 누르면 Late · M2 지표끼리 비교됩니다.)
+        (예: Early + 삭제 전을 누르면 담은 실험들의 Early · 삭제 전 지표끼리, Late + 재학습을 누르면 Late · 재학습 지표끼리 비교됩니다.)
         실험을 새로 실행하거나 한 실험의 학습 과정을 자세히 보려면
         <a href="/experiments">삭제 실험</a> 화면으로 가세요.
       </p>
@@ -499,59 +508,71 @@
         <section id="pane-main" class="tab-pane active">
           <h2>고른 지표 비교</h2>
 
-        <div class="three">
-          <div>
-            <h3>Accuracy (Forget / Retain / Public Test)</h3>
-            <div class="chart" id="bars"></div>
-            <div class="legend">
-              <span><i style="background: var(--forget)"></i>Forget</span>
-              <span><i style="background: var(--retain)"></i>Retain</span>
-              <span><i style="background: var(--test)"></i>Public Test</span>
-              <span>아래 글자 = 실험 · Early/Late · 방법</span>
-            </div>
+        <div class="metric-group perf">
+          <div class="metric-group-head">
+            <span class="metric-group-badge">성능 · 삭제 효과 지표</span>
+            <span class="metric-group-desc">Accuracy · Prediction Gap · MIA ROC — 삭제 완성도와 기존 성능 유지 비교</span>
           </div>
-          <div>
-            <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
-            <div class="chart" id="gap-bars"></div>
-            <div class="legend">
-              <span><i style="background: var(--forget)"></i>Forget</span>
-              <span><i style="background: var(--retain)"></i>Retain</span>
-              <span><i style="background: var(--test)"></i>Public Test</span>
-              <span>낮을수록 Reference 와 비슷함</span>
+          <div class="three">
+            <div>
+              <h3>Accuracy (Forget / Retain / Public Test)</h3>
+              <div class="chart" id="bars"></div>
+              <div class="legend">
+                <span><i style="background: var(--forget)"></i>Forget</span>
+                <span><i style="background: var(--retain)"></i>Retain</span>
+                <span><i style="background: var(--test)"></i>Public Test</span>
+                <span>아래 글자 = 실험 · Early/Late · 방법</span>
+              </div>
             </div>
-          </div>
-          <div>
-            <h3>MIA ROC 곡선 (Loss 기반)</h3>
-            <div class="chart" id="roc"></div>
-            <div class="legend" id="roc-legend"></div>
+            <div>
+              <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+              <div class="chart" id="gap-bars"></div>
+              <div class="legend">
+                <span><i style="background: var(--forget)"></i>Forget</span>
+                <span><i style="background: var(--retain)"></i>Retain</span>
+                <span><i style="background: var(--test)"></i>Public Test</span>
+                <span>낮을수록 Reference 와 비슷함</span>
+              </div>
+            </div>
+            <div>
+              <h3>MIA ROC 곡선 (Loss 기반)</h3>
+              <div class="chart" id="roc"></div>
+              <div class="legend" id="roc-legend"></div>
+            </div>
           </div>
         </div>
 
-        <div class="three">
-          <div>
-            <h3>계산 비용 (실행 시간 · 초)</h3>
-            <div class="chart" id="cost-bars"></div>
-            <div class="legend">
-              <span>낮을수록 빠름</span>
+        <div class="metric-group cost">
+          <div class="metric-group-head">
+            <span class="metric-group-badge">계산 비용 · 효율 지표</span>
+            <span class="metric-group-desc">실행 시간 · Gradient Update 수 · 비용 대비 Prediction Gap 트레이드오프</span>
+          </div>
+          <div class="three">
+            <div>
+              <h3>계산 비용 (실행 시간 · 초)</h3>
+              <div class="chart" id="cost-bars"></div>
+              <div class="legend">
+                <span>낮을수록 빠름</span>
+              </div>
             </div>
-          </div>
-          <div>
-            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
-            <div class="chart" id="scatter"></div>
-            <div class="legend" id="scatter-legend"></div>
-          </div>
-          <div>
-            <h3>Gradient Update 수</h3>
-            <div class="chart" id="update-bars"></div>
-            <div class="legend">
-              <span>낮을수록 연산량이 적음 (계산 비용의 핵심 요인)</span>
+            <div>
+              <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+              <div class="chart" id="scatter"></div>
+              <div class="legend" id="scatter-legend"></div>
+            </div>
+            <div>
+              <h3>Gradient Update 수</h3>
+              <div class="chart" id="update-bars"></div>
+              <div class="legend">
+                <span>낮을수록 연산량이 적음 (계산 비용의 핵심 요인)</span>
+              </div>
             </div>
           </div>
         </div>
 
         <h3>
           모델 · 실험 조건별 지표
-          <span style="color: var(--muted); font-weight: 400">· Gap 은 각 학습의 Reference(R_early / R_late) 기준</span>
+          <span style="color: var(--muted); font-weight: 400">· Gap 은 각 학습의 기준 모델(Early / Late Reference) 기준</span>
         </h3>
         <div class="table-wrap">
           <table>
@@ -575,10 +596,39 @@
           </table>
         </div>
         <p class="note">
-          모델 구분: B1 = 기본 설정으로 학습한 Base 모델, B2 = 학습 설정을 바꿔 개선한 Base 모델,
-          B3 = 개선한 CNN 에 M2 설정만 바꿔 다시 실행한 결과
-          (<a href="/improve#sec-b3-config">모델 개선 · 재학습(M2) 설정 바꾸기 (B3)</a>에서 만듭니다).
+          모델 구분: 기본 모델 = 기본 설정으로 학습한 모델, 개선 모델 = 학습 설정을 바꿔 개선한 모델.
         </p>
+
+        <div class="delta-head">
+          <h3>
+            기준 실험 대비 증감표 (Δ Accuracy · Δ Gap · Δ 시간)
+            <span style="color: var(--muted); font-weight: 400">· 같은 학습 시점·방법끼리 기준 실험과 비교</span>
+          </h3>
+          <label id="delta-base-wrap" class="hidden">
+            기준 실험
+            <select id="delta-base"></select>
+          </label>
+        </div>
+        <p class="note" id="delta-note" style="margin-top: 4px">
+          초록 = 개선(Retain·Test Acc↑, Gap↓, MIA AUC가 0.5에 근접, 시간·Update↓), 빨강 = 악화 또는 비용 증가.
+        </p>
+        <div class="table-wrap" id="delta-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>항목</th>
+                <th class="num">Δ Forget Acc</th>
+                <th class="num">Δ Retain Acc</th>
+                <th class="num">Δ Test Acc</th>
+                <th class="num">Δ Gap (F)</th>
+                <th class="num">Δ MIA AUC</th>
+                <th class="num">Δ 시간 (초)</th>
+                <th class="num">Δ Grad Update</th>
+              </tr>
+            </thead>
+            <tbody id="delta-table"></tbody>
+          </table>
+        </div>
 
         <div class="row" style="margin-top: 16px">
           <button id="btn-csv">비교표 내려받기 (CSV)</button>
@@ -588,7 +638,7 @@
 
         <section id="pane-trend" class="tab-pane">
         <h3 id="classwise-title" style="margin-top: 0">클래스별 Public Test Accuracy</h3>
-        <p class="note" style="margin-top: 0">삭제 후 결과입니다. 특히 S2(특정 클래스 집중 삭제)에서 해당 클래스 성능만 떨어지는지 다른 클래스까지 영향을 받는지 확인합니다.</p>
+        <p class="note" style="margin-top: 0">삭제 후 결과입니다. 특히 특정 클래스 집중 삭제에서 해당 클래스 성능만 떨어지는지 다른 클래스까지 영향을 받는지 확인합니다.</p>
         <div class="chart" id="classwise-chart"></div>
         <div class="legend" id="classwise-legend"></div>
 
@@ -610,7 +660,7 @@
         <div class="chart" id="line"></div>
         <div class="legend" id="line-legend"></div>
         <p class="note">
-          Step 별 지표는 삭제 방법을 적용하기 전, 학습 중의 기록입니다. 그래서 같은 실험·같은 학습 시점의 방법(M0~M4)은 선 하나를 함께 씁니다. 선은 담은 실험 × 고른 학습 시점마다 하나입니다.
+          Step 별 지표는 삭제 방법을 적용하기 전, 학습 중의 기록입니다. 그래서 같은 실험·같은 학습 시점의 삭제 방법들은 선 하나를 함께 씁니다. 선은 담은 실험 × 고른 학습 시점마다 하나입니다.
         </p>
         </section>
       </div>
@@ -641,9 +691,17 @@
       const SUBSET_NAMES = { forget: "Forget", retain: "Retain", test: "Public Test" };
       const HISTORY_NAMES = { early: "Early", late: "Late" };
       const METHOD_NAMES = {
-        M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning",
-        M3: "M3 Rollback + Replay", M4: "M4 History-aware Fine-tuning",
+        M0: "삭제 전 (원본)", M1: "메모리만 삭제", M2: "남길 데이터 재학습",
+        M3: "복원 후 다시 학습", M4: "맞춤 삭제 방법",
       };
+      const METHOD_SHORT = {
+        M0: "원본", M1: "메모리", M2: "재학습", M3: "복원", M4: "맞춤",
+      };
+      const TAG_NAMES = { B0: "공개 기준", B1: "기본 모델", B2: "개선 모델", B3: "재학습 튜닝" };
+      const SCEN_NAMES = { S1: "고르게 삭제", S2: "클래스 집중 삭제" };
+      const methodShort = (m) => METHOD_SHORT[m] || m;
+      const tagLabel = (t) => TAG_NAMES[t] || t;
+      const scenLabel = (s) => SCEN_NAMES[s] || s;
       const TAG_COLORS = { B0: "#6b7280", B1: "#f08c00", B2: "#2f6fde", B3: "#1f8a4c" };
       // 항목마다 겹치지 않는 색 (색약에도 구분되도록 명도·색상을 섞음)
       const PALETTE = ["#2f6fde", "#d9480f", "#1f8a4c", "#9c36b5", "#c2255c", "#0b7285", "#a67c00", "#5c6370", "#e8590c", "#3b5bdb", "#2b8a3e", "#862e9c"];
@@ -673,9 +731,11 @@
       const rowOf = (it) =>
         exps[it.exp].metrics.rows.find((r) => r.history === it.history && r.method === it.method && (r.run_id || "") === (it.run_id || ""));
       const itemLabel = (it) =>
-        `${expName(it.exp)} · ${HISTORY_NAMES[it.history]} · ${it.method}` + (it.run_id ? ` (${it.run_id.slice(0, 8)})` : "");
+        `${expName(it.exp)} · ${HISTORY_NAMES[it.history]} · ${methodShort(it.method)}` + (it.run_id ? ` (${it.run_id.slice(0, 8)})` : "");
       const itemShort = (it) =>
-        `${expLetter(it.exp)}·${it.history === "early" ? "E" : "L"}·${it.method}` + (it.run_id ? "*" : "");
+        `${expLetter(it.exp)}·${it.history === "early" ? "E" : "L"}\n${methodShort(it.method)}` + (it.run_id ? "*" : "");
+      const itemCompact = (it) =>
+        `${expLetter(it.exp)}·${it.history === "early" ? "E" : "L"}·${methodShort(it.method)}` + (it.run_id ? "*" : "");
 
       async function loadNames() {
         try {
@@ -766,7 +826,7 @@
                   `<li><b>${expLetter(id)}</b>` +
                   `<span class="nm">${esc(expName(id))}</span>` +
                   `<span class="sub">${esc(id)}</span>` +
-                  (ex && ex.info.dataset_id ? `<span class="tag">${esc(ex.info.dataset_id)}${ex.info.scenario ? " · " + esc(ex.info.scenario) : ""}</span>` : "") +
+                  (ex && ex.info.dataset_id ? `<span class="tag">${esc(ex.info.dataset_id)}${ex.info.scenario ? " · " + esc(scenLabel(ex.info.scenario)) : ""}</span>` : "") +
                   (ex && ex.info.run_mode === "mock" ? `<span class="tag bad">mock</span>` : "") +
                   `<button type="button" data-rm="${i}" title="목록에서 뺍니다">삭제</button></li>`
                 );
@@ -788,14 +848,14 @@
         $("chips-m").innerHTML = allMethods()
           .map((m) => {
             const any = expOrder.length === 0 || expIds.some((id) => exps[id].metrics.rows.some((r) => r.method === m));
-            return `<button type="button" class="chip${selM.has(m) ? " on" : ""}${any ? "" : " dim"}" data-m="${m}" title="${esc(METHOD_NAMES[m] || m)}${any ? "" : " · 담은 실험에 결과 없음"}">${m}</button>`;
+            return `<button type="button" class="chip${selM.has(m) ? " on" : ""}${any ? "" : " dim"}" data-m="${m}" title="${esc(METHOD_NAMES[m] || m)}${any ? "" : " · 담은 실험에 결과 없음"}">${methodShort(m)}</button>`;
           })
           .join(" ");
         const hs = ["early", "late"].filter((h) => selH.has(h)).map((h) => HISTORY_NAMES[h]);
         const ms = allMethods().filter((m) => selM.has(m));
         let t = !hs.length || !ms.length
           ? "학습 시점과 삭제 방법을 각각 하나 이상 눌러 주세요."
-          : `지금 비교 중: ${hs.join(" + ")} × ${ms.join(" + ")} → 실험 ${expIds.length}개 × ${hs.length * ms.length}조합 = 선·막대 ${items.length}개` +
+          : `지금 비교 중: ${hs.join(" + ")} × ${ms.map(methodShort).join(" + ")} → 실험 ${expIds.length}개 × ${hs.length * ms.length}조합 = 선·막대 ${items.length}개` +
             (ms.length ? ` (${ms.map((m) => METHOD_NAMES[m] || m).join(", ")})` : "");
         if (skipped.length) t += ` · 결과가 없어 건너뜀: ${skipped.join(", ")}`;
         $("sel-summary").textContent = t;
@@ -825,7 +885,7 @@
           const r = rowOf(it);
           if (!r) return null;
           return {
-            key: itemKey(it), label: itemLabel(it), short: itemShort(it), color: it.color, it, r,
+            key: itemKey(it), label: itemLabel(it), short: itemShort(it), legendLabel: itemCompact(it), color: it.color, it, r,
             acc: { forget: accOf(r, "forget"), retain: accOf(r, "retain"), test: accOf(r, "test") },
             gap: { forget: gapOf(r, "forget"), retain: gapOf(r, "retain"), test: gapOf(r, "test") },
             cost: r.cost || {}, auc: aucOf(r),
@@ -845,6 +905,8 @@
           for (const id of ["bars", "gap-bars", "roc", "cost-bars", "scatter", "update-bars", "classwise-chart", "line"]) $(id).innerHTML = '<p class="note">고른 학습 시점 · 방법에 해당하는 결과가 없습니다. 위 버튼을 바꿔 보세요.</p>';
           for (const id of ["scatter-legend", "roc-legend", "classwise-legend", "line-legend"]) $(id).innerHTML = "";
           $("cmp-table").innerHTML = "";
+          $("delta-table").innerHTML = "";
+          $("delta-base-wrap").classList.add("hidden");
           return;
         }
         drawCompare(rows);
@@ -864,12 +926,107 @@
         const costLabel = $("cmp-cost").selectedOptions[0].textContent;
         $("scatter-title").textContent = `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
         UCharts.scatter($("scatter"), rows, sub, costKey, costLabel);
-        $("scatter-legend").innerHTML = rows.map((r) => `<span><i style="background:${r.color}"></i>${esc(r.short)} = ${esc(r.label)}</span>`).join("");
+        $("scatter-legend").innerHTML =
+          expIds.map((id) => `<span><b>${expLetter(id)}</b> = ${esc(expName(id))}</span>`).join("") +
+          `<span>E = Early · L = Late</span>`;
         UCharts.metricBars($("update-bars"), rows, (r) => r.cost && r.cost.gradient_updates, { yLabel: "Gradient Update 수", format: (v) => fmt(Math.round(v)) });
         drawTable(rows);
+        drawDeltaTable(rows);
         drawClasswise(rows);
         drawLine();
       }
+
+      // 기준 실험 대비 증감표 (Δ Accuracy / Δ Gap / Δ MIA AUC / Δ 시간 / Δ Grad Update)
+      let deltaBaseExp = "";
+      function syncDeltaBaseSelect() {
+        const sel = $("delta-base");
+        if (!expIds.includes(deltaBaseExp)) deltaBaseExp = expIds[0] || "";
+        sel.innerHTML = expIds
+          .map((id) => `<option value="${esc(id)}"${id === deltaBaseExp ? " selected" : ""}>${esc(expLetter(id) + " · " + expName(id))}</option>`)
+          .join("");
+        $("delta-base-wrap").classList.toggle("hidden", expIds.length < 2);
+      }
+      function fmtDelta(v, { unit = "", digits = 3, scale = 1, lowerBetter = false, neutral = false, eps = 1e-4 } = {}) {
+        if (v == null || Number.isNaN(v)) return `<td class="num delta-flat">–</td>`;
+        const val = v * scale;
+        const sign = val > eps ? "+" : "";
+        const text = Math.abs(val) <= eps ? `0${unit}` : `${sign}${val.toFixed(digits)}${unit}`;
+        if (neutral || Math.abs(val) <= eps) return `<td class="num delta-flat">${text}</td>`;
+        const good = lowerBetter ? val < 0 : val > 0;
+        return `<td class="num ${good ? "delta-pos" : "delta-neg"}">${text}</td>`;
+      }
+      function fmtAucDelta(cur, base) {
+        if (cur == null || base == null) return `<td class="num delta-flat">–</td>`;
+        const diff = cur - base;
+        const distDiff = Math.abs(cur - 0.5) - Math.abs(base - 0.5);
+        const sign = diff > 1e-4 ? "+" : "";
+        const text = Math.abs(diff) <= 1e-4 ? "0.000" : `${sign}${diff.toFixed(3)}`;
+        const cls = Math.abs(distDiff) <= 1e-4 ? "delta-flat" : distDiff < 0 ? "delta-pos" : "delta-neg";
+        return `<td class="num ${cls}" title="0.5 기준 거리 변화: ${distDiff >= 0 ? "+" : ""}${distDiff.toFixed(3)}">${text}</td>`;
+      }
+      function drawDeltaTable(rows) {
+        syncDeltaBaseSelect();
+        if (expIds.length < 2) {
+          $("delta-wrap").classList.add("hidden");
+          $("delta-note").textContent = "실험을 2개 이상 담으면 첫 번째(기준) 실험 대비 Δ 증감표가 표시됩니다.";
+          $("delta-table").innerHTML = "";
+          return;
+        }
+        $("delta-wrap").classList.remove("hidden");
+        $("delta-note").textContent = "초록 = 개선(Retain·Test Acc↑, Gap↓, MIA AUC가 0.5에 근접, 시간·Update↓), 빨강 = 악화 또는 비용 증가.";
+        const baseMap = new Map();
+        for (const row of rows) {
+          if (row.it.exp === deltaBaseExp) baseMap.set(`${row.it.history}|${row.it.method}`, row);
+        }
+        const out = [];
+        for (const row of rows) {
+          const { it, r, color, label } = row;
+          const b = baseMap.get(`${it.history}|${it.method}`);
+          if (it.exp === deltaBaseExp) {
+            out.push(
+              `<tr class="delta-base-row"><td><span class="dot" style="background:${color}"></span>${esc(label)} <span class="tag base">기준</span></td>` +
+              `<td class="num delta-flat">${pct(accOf(r, "forget"))}</td>` +
+              `<td class="num delta-flat">${pct(accOf(r, "retain"))}</td>` +
+              `<td class="num delta-flat">${pct(accOf(r, "test"))}</td>` +
+              `<td class="num delta-flat">${num(gapOf(r, "forget"))}</td>` +
+              `<td class="num delta-flat">${num(aucOf(r))}</td>` +
+              `<td class="num delta-flat">${r.cost ? num(r.cost.seconds, 1) + "s" : "–"}</td>` +
+              `<td class="num delta-flat">${r.cost ? fmt(r.cost.gradient_updates) : "–"}</td></tr>`
+            );
+            continue;
+          }
+          if (!b) {
+            out.push(
+              `<tr><td><span class="dot" style="background:${color}"></span>${esc(label)}</td>` +
+              `<td colspan="7" class="delta-flat">기준 실험에 같은 조합(${HISTORY_NAMES[it.history]} · ${esc(methodShort(it.method))}) 결과가 없습니다.</td></tr>`
+            );
+            continue;
+          }
+          const br = b.r;
+          const dForget = accOf(r, "forget") != null && accOf(br, "forget") != null ? accOf(r, "forget") - accOf(br, "forget") : null;
+          const dRetain = accOf(r, "retain") != null && accOf(br, "retain") != null ? accOf(r, "retain") - accOf(br, "retain") : null;
+          const dTest = accOf(r, "test") != null && accOf(br, "test") != null ? accOf(r, "test") - accOf(br, "test") : null;
+          const dGap = gapOf(r, "forget") != null && gapOf(br, "forget") != null ? gapOf(r, "forget") - gapOf(br, "forget") : null;
+          const dSec = r.cost && br.cost && r.cost.seconds != null && br.cost.seconds != null ? r.cost.seconds - br.cost.seconds : null;
+          const dUpd = r.cost && br.cost && r.cost.gradient_updates != null && br.cost.gradient_updates != null ? r.cost.gradient_updates - br.cost.gradient_updates : null;
+          out.push(
+            `<tr><td><span class="dot" style="background:${color}"></span>${esc(label)}</td>` +
+            fmtDelta(dForget, { unit: "%p", digits: 1, scale: 100, neutral: true, eps: 0.05 }) +
+            fmtDelta(dRetain, { unit: "%p", digits: 1, scale: 100, lowerBetter: false, eps: 0.05 }) +
+            fmtDelta(dTest, { unit: "%p", digits: 1, scale: 100, lowerBetter: false, eps: 0.05 }) +
+            fmtDelta(dGap, { digits: 3, lowerBetter: true, eps: 0.0005 }) +
+            fmtAucDelta(aucOf(r), aucOf(br)) +
+            fmtDelta(dSec, { unit: "s", digits: 1, lowerBetter: true, eps: 0.05 }) +
+            fmtDelta(dUpd, { digits: 0, lowerBetter: true, eps: 0.5 }) +
+            `</tr>`
+          );
+        }
+        $("delta-table").innerHTML = out.join("");
+      }
+      $("delta-base").addEventListener("change", () => {
+        deltaBaseExp = $("delta-base").value;
+        drawDeltaTable(seriesRows());
+      });
 
       // Gap 감소 = 같은 실험·같은 학습 시점 M0 의 Forget Gap − 이 항목의 Forget Gap
       function gapReduction(it, r) {
@@ -883,7 +1040,8 @@
       function m4Tag(r) {
         if (r.method !== "M4" || !r.m4) return "";
         const a = r.m4.applied || {};
-        return ` <span class="tag" title="Episode 마지막 노출 Step ${r.m4.timing.last} → ${r.m4.bin}. 방법 ${r.unlearning_method_id}">${r.m4.bin} · lr ${a.lr} · ${a.steps} Update${a.restore_best ? " · 최적 Step 복원" : ""}${r.m4.equals_m2 ? " · M2 와 같은 설정" : ""}</span>`;
+        const binTxt = r.m4.bin === "older" ? "앞쪽 노출" : r.m4.bin === "recent" ? "뒤쪽 노출" : r.m4.bin;
+        return ` <span class="tag" title="지울 데이터 마지막 노출 Step ${r.m4.timing.last} → ${binTxt}. 방법 ${r.unlearning_method_id}">${binTxt} · lr ${a.lr} · ${a.steps} Update${a.restore_best ? " · 최적 Step 복원" : ""}${r.m4.equals_m2 ? " · 기본 재학습과 같은 설정" : ""}</span>`;
       }
 
       function drawTable(rows) {
@@ -897,8 +1055,8 @@
             const e = exps[it.exp].info;
             return (
               `<tr><td><span class="dot" style="background:${color}"></span>${esc(label)}${m4Tag(r)}</td>` +
-              `<td>${r.model_tag ? `<span class="tag" style="background:${TAG_COLORS[r.model_tag] || "#888"};color:#fff">${r.model_tag}</span>` : "–"}</td>` +
-              `<td>${esc(e.dataset_id || "")}${e.scenario ? " · " + esc(e.scenario) : ""}</td>` +
+              `<td>${r.model_tag ? `<span class="tag" style="background:${TAG_COLORS[r.model_tag] || "#888"};color:#fff">${esc(tagLabel(r.model_tag))}</span>` : "–"}</td>` +
+              `<td>${esc(e.dataset_id || "")}${e.scenario ? " · " + esc(scenLabel(e.scenario)) : ""}</td>` +
               `<td class="num">${pct(accOf(r, "forget"))}</td><td class="num">${pct(accOf(r, "retain"))}</td><td class="num">${pct(accOf(r, "test"))}</td>` +
               `<td class="num">${num(gapOf(r, "forget"))} / ${num(gapOf(r, "retain"))} / ${num(gapOf(r, "test"))}</td>` +
               `<td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>` +

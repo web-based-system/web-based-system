@@ -158,11 +158,11 @@
               </label>
               <label>방법
                 <select id="method">
-                  <option value="M1">M1 Memory Deletion</option>
-                  <option value="M2" selected>M2 Retain Fine-tuning</option>
-                  <option value="M3">M3 Rollback + Replay</option>
-                  <option value="M4" id="opt-m4" hidden disabled>M4 History-aware Fine-tuning</option>
-                  <option value="M0">M0 Original</option>
+                  <option value="M1">메모리만 삭제</option>
+                  <option value="M2" selected>남길 데이터 재학습</option>
+                  <option value="M3">복원 후 다시 학습</option>
+                  <option value="M4" id="opt-m4" hidden disabled>맞춤 삭제 방법</option>
+                  <option value="M0">삭제 전 (원본)</option>
                 </select>
               </label>
             </div>
@@ -276,7 +276,7 @@
         shaken: { color: "#d98a00", text: "흔들림", tip: "예측 확률이 크게 바뀜" },
         broken: { color: "#c62f2f", text: "망가짐", tip: "삭제 전 맞혔는데 삭제 후 틀림" },
       };
-      const METHOD_NAME = { M0: "M0 Original", M1: "M1 Memory Deletion", M2: "M2 Retain Fine-tuning", M3: "M3 Rollback + Replay", M4: "M4 History-aware Fine-tuning" };
+      const METHOD_NAME = { M0: "삭제 전 (원본)", M1: "메모리만 삭제", M2: "남길 데이터 재학습", M3: "복원 후 다시 학습", M4: "맞춤 삭제 방법" };
       const CRIT_NAME = {
         gap_after: "Reference 와 가장 다른 순 (Gap 후)",
         gap_change: "Gap 변화 (후 − 전)",
@@ -493,7 +493,7 @@
 
       function probChart(d) {
         const m = d.methods[st.method], m0 = d.methods.M0, r = d.reference;
-        return `<div class="legend" style="margin-bottom:6px"><span><span class="dot" style="background:var(--before)"></span>삭제 전 (M0)</span>
+        return `<div class="legend" style="margin-bottom:6px"><span><span class="dot" style="background:var(--before)"></span>삭제 전</span>
           <span><span class="dot" style="background:var(--after)"></span>삭제 후 (${st.method})</span><span><span class="dot" style="background:var(--ref)"></span>기준 모델</span></div>
           <div class="probs">${d.class_names.map((c, i) => `<span class="cls ${i === d.label ? "true" : ""}">${i === d.label ? "정답 " : ""}${esc(c)}</span>
             <span class="bars" title="전 ${pct(m0.probs[i])} · 후 ${pct(m.probs[i])} · 기준 ${pct(r.probs[i])}">

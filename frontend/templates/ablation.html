@@ -30,11 +30,11 @@
   <body>
     {% include "_nav.html" %}
     <header>
-      <h1>Ablation (M4 의 어떤 요소가 효과를 냈나)</h1>
+      <h1>요소별 효과 검증 (맞춤 삭제 방법의 어떤 요소가 효과를 냈나)</h1>
       <p>
-        끝난 실험의 M4 를 설정 하나씩만 바꿔 같은 조건에서 다시 계산해, 학습 이력을 쓰는 것·Update 배분·최적 Step 복원이
-        각각 Prediction Gap 과 정확도에 얼마나 기여했는지 비교합니다. M4 방법은
-        <a href="/unlearning-improve">Unlearning 개선</a>에서 만들고, 실험은 <a href="/experiments">삭제 실험</a>에서 'Unlearning 방법 ID' 를 넣어 실행한 것을 쓰면 됩니다.
+        끝난 실험의 맞춤 삭제 방법과 <b>학습 이력을 제거한 설정</b>을 같은 조건에서 비교해,
+        학습 이력(앞쪽/뒤쪽 노출 구분)을 쓰는 것이 Prediction Gap 과 정확도에 얼마나 기여했는지 확인합니다. 맞춤 삭제 방법은
+        <a href="/unlearning-improve">Unlearning 개선</a>에서 만들고, 실험은 <a href="/experiments">삭제 실험</a>에서 '맞춤 삭제 방법 ID' 를 넣어 실행한 것을 쓰면 됩니다.
       </p>
     </header>
     <main>
@@ -42,16 +42,13 @@
         <h2><span class="step">1</span>실험 · 방법 고르기</h2>
         <div class="row">
           <label>실험 ID<input id="um-exp" type="text" placeholder="exp_..." /></label>
-          <label>Unlearning 방법 ID (M4)<input id="um-pick" type="text" placeholder="um_..." /></label>
+          <label>맞춤 삭제 방법 ID<input id="um-pick" type="text" placeholder="um_..." /></label>
         </div>
         <div class="defs">
-          <div><b>M4 전체</b> — 설정한 M4 그대로 (기준)</div>
-          <div><b>이력 제거</b> — older·recent 구분 없이 공통 설정 하나 (lr 0.0001, Update 횟수는 M4 와 같게)</div>
-          <div><b>배정 뒤집기</b> — older 와 recent 의 설정을 서로 바꿈</div>
-          <div><b>Update 50 균등</b> — Update 횟수를 M2 와 같은 50 회로 (lr · 복원은 그대로)</div>
-          <div><b>복원 끔</b> — 최적 Step 복원 없이 끝까지 학습</div>
+          <div><b>전체 적용</b> — 설정한 맞춤 삭제 그대로 (기준)</div>
+          <div><b>이력 제거</b> — 앞쪽·뒤쪽 노출 구분 없이 공통 설정 하나 (lr 0.0001, Update 횟수는 맞춤 삭제와 같게)</div>
         </div>
-        <p class="note">모든 변형은 Episode 가 실제로 해당한 쪽(older 또는 recent)의 설정만 바꿉니다. 설정이 M4 와 같아지는 변형은 다시 계산하지 않고 같은 결과를 씁니다.</p>
+        <p class="note">지울 데이터가 실제로 해당한 쪽(앞쪽 노출 또는 뒤쪽 노출)의 설정을 이력 제거 설정과 비교합니다. 설정이 전체 적용과 같아지면 다시 계산하지 않고 같은 결과를 씁니다.</p>
       </section>
       <section>
         <h2><span class="step">2</span>Ablation 결과</h2>

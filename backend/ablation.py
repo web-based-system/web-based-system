@@ -21,21 +21,15 @@ import m4
 
 OTHER = {"older": "recent", "recent": "older"}
 LABELS = {
-    "full": "M4 전체",
+    "full": "전체 적용",
     "no_history": "이력 제거",
-    "swapped": "배정 뒤집기",
-    "equal_steps": "Update 50 균등",
-    "no_restore": "복원 끔",
 }
-SHORT = {"full": "M4", "no_history": "no-hist", "swapped": "swap", "equal_steps": "eq-50", "no_restore": "no-rest"}
+SHORT = {"full": "맞춤", "no_history": "이력제거"}
 DESCRIPTIONS = {
-    "full": "설정한 M4 그대로 (older / recent 에 서로 다른 lr · Update · 복원)",
-    "no_history": "노출 시점을 보지 않고 공통 설정 하나 (lr 0.0001, Update 는 M4 와 같은 횟수)",
-    "swapped": "older 와 recent 의 설정을 서로 바꿔서 배정",
-    "equal_steps": f"Update 횟수를 M2 와 같은 {m4.BASELINE['older']['steps']} 회로 통일 (lr · 복원은 M4 그대로)",
-    "no_restore": "최적 Step 복원 없이 정해진 Update 를 끝까지",
+    "full": "설정한 맞춤 삭제 그대로 (앞쪽/뒤쪽 노출에 서로 다른 lr · Update · 복원)",
+    "no_history": "노출 시점을 보지 않고 공통 설정 하나 (lr 0.0001, Update 는 맞춤 삭제와 같은 횟수)",
 }
-ORDER = tuple(LABELS)
+ORDER = ("full", "no_history")
 
 
 def derive(params, applied_bin):
@@ -57,9 +51,6 @@ def derive(params, applied_bin):
     variants = {
         "full": params,
         "no_history": both({"lr": m4.BASELINE[applied_bin]["lr"], "steps": cur["steps"], "restore_best": False}),
-        "swapped": {applied_bin: dict(other), OTHER[applied_bin]: dict(cur)},
-        "equal_steps": only_applied({**cur, "steps": m4.BASELINE[applied_bin]["steps"]}),
-        "no_restore": only_applied({**cur, "restore_best": False}),
     }
     out, seen = [], {}
     for vid in ORDER:
@@ -102,18 +93,15 @@ GAP_EPS = 0.005  # 이보다 작은 Gap 차이는 "차이 없음" 으로 봅니�
 ACC_EPS = 0.01  # Accuracy 가 이보다 크게 달라지면 문장에 덧붙입니다
 WHAT = {
     "no_history": "이력 제거 시",
-    "swapped": "older·recent 설정을 뒤집으면",
-    "equal_steps": "Update 를 50 으로 균등하게 하면",
-    "no_restore": "최적 Step 복원을 끄면",
 }
 
 
 def conclusion(vid, d, same_as=None):
     """변형 하나에 대한 한 줄 결론 (Forget Prediction Gap 기준)."""
     if vid == "full":
-        return "기준 (M4 설정 그대로)"
+        return "기준 (맞춤 삭제 설정 그대로)"
     if same_as:
-        return f"{LABELS[vid]}: 설정이 '{LABELS[same_as]}' 과 같아 같은 결과를 씁니다 (이 M4 에서는 바뀌는 것이 없음)"
+        return f"{LABELS[vid]}: 설정이 '{LABELS[same_as]}'과 같아 같은 결과를 씁니다 (이 설정에서는 바뀌는 것이 없음)"
     g = d.get("gap_forget")
     what = WHAT[vid]
     if g is None:

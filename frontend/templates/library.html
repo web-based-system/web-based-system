@@ -83,8 +83,7 @@
         ["pair", "분할 + 삭제 요청 (한 쌍)"],
         ["model", "모델"],
         ["experiment", "실험"],
-        ["unlearning", "삭제 방법 다시 실행 (M1~M4)"],
-        ["method", "Unlearning 방법 (M4)"],
+        ["method", "맞춤 삭제 방법"],
       ];
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       // "실험하기": 삭제 실험 화면을 이 항목으로 채운 채 엽니다.
@@ -126,11 +125,11 @@
         const ref = encodeURIComponent(i.ref_id);
         if (i.kind === "model") return [{
           key: "model", label: "삭제", name: "모델", id: i.ref_id, url: `/api/models/${ref}`,
-          scope: "모델의 체크포인트와 결과 파일, 연결된 M1 실행 기록과 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
+          scope: "모델의 체크포인트와 결과 파일, 연결된 메모리 삭제 실행 기록과 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
         }];
         if (i.kind === "experiment") return [{
           key: "experiment", label: "삭제", name: "실험", id: i.ref_id, url: `/api/experiments/${ref}`,
-          scope: "실험의 결과 파일과 연결된 M1~M4 재실행 기록 및 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
+          scope: "실험의 결과 파일과 연결된 삭제 방법 재실행 기록 및 파일도 함께 삭제합니다. 삭제한 파일은 복구할 수 없습니다.",
         }];
         if (i.kind === "unlearning" && i.experiment_id) return [{
           key: "unlearning", label: "삭제", name: "재실행", id: i.ref_id,

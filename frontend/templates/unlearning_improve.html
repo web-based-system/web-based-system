@@ -82,6 +82,28 @@
       .tag.model { color: #fff; }
       :root { --b1: #f08c00; --b2: #2f6fde; --b3: #1f8a4c; }
       .eq { display: inline-block; margin-left: 8px; font-size: 12px; }
+      .branch-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: #f8faff; margin-bottom: 12px; font-size: 13px; }
+      .branch-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; color: #fff; }
+      .branch-pill.older { background: var(--m2); }
+      .branch-pill.recent { background: var(--m4); }
+      .branch-pill.hist-early { background: #2f6fde; }
+      .branch-pill.hist-late { background: #f08c00; }
+      .branch-cfg { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .branch-cfg .chip { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--text); font-weight: 600; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+      @media (max-width: 960px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+      .kpi-card { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; background: #fff; display: grid; gap: 4px; }
+      .kpi-card.good { border-color: #b7dfc7; background: #f4fbf6; }
+      .kpi-card.bad { border-color: #f1c0c0; background: #fdf5f5; }
+      .kpi-card .kpi-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+      .kpi-card .kpi-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+      .kpi-card.good .kpi-val { color: var(--ok); }
+      .kpi-card.bad .kpi-val { color: var(--bad); }
+      .kpi-card .kpi-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .kpi-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef1f5; color: var(--muted); }
+      .kpi-card.good .kpi-badge { background: #d9f2e3; color: var(--ok); }
+      .kpi-card.bad .kpi-badge { background: #fae0e0; color: var(--bad); }
     </style>
   </head>
   <body>
@@ -89,10 +111,9 @@
     <header>
       <h1>Unlearning 개선</h1>
       <p>
-        지울 데이터를 잊게 하는 방법(M4)을 직접 만들어 봅니다. 시작은 기존 M2(Retain Fine-tuning)와 똑같고,
-        설정을 바꾸면 M4가 됩니다. 만든 방법의 ID를 <a href="/experiments">삭제 실험 · 결과 비교</a>의
-        'Unlearning 방법 ID' 칸에 넣으면 M0 ~ M4 를 한 화면에서 비교할 수 있습니다.
-        <br />일반 M2 설정만 바꿔 다시 실행하는 <b>B3</b>는 <a href="/improve#sec-b3-config">모델 개선 · 재학습(M2) 설정 바꾸기 (B3)</a>에서 실행합니다.
+        지울 데이터를 잊게 하는 <b>맞춤 삭제 방법</b>을 직접 만들어 봅니다. 시작은 기본 재학습과 똑같고,
+        설정을 바꾸면 맞춤 삭제 방법이 됩니다. 만든 방법의 ID를 <a href="/experiments">삭제 실험 · 결과 비교</a>의
+        '맞춤 삭제 방법 ID' 칸에 넣으면 모든 삭제 방법을 한 화면에서 비교할 수 있습니다.
       </p>
     </header>
 
@@ -102,7 +123,7 @@
       <!-- 1. 방법 만들기 -->
       <section>
         <details class="run-details" open>
-        <summary><span>1. M4 방법 만들기</span></summary>
+        <summary><span>1. 맞춤 삭제 방법 만들기</span></summary>
         <div class="row" style="margin-top: 10px">
           <label
             >시작 설정 (프리셋)
@@ -110,14 +131,14 @@
           </label>
           <label
             >이름 (선택 · 저장소 닉네임)
-            <input id="name" class="wide" type="text" maxlength="80" placeholder="예: 내 첫 M4" />
+            <input id="name" class="wide" type="text" maxlength="80" placeholder="예: 내 첫 맞춤 삭제 방법" />
           </label>
         </div>
         <p class="note" id="preset-desc"></p>
 
         <div class="row" style="margin-top: 8px">
           <fieldset id="fs-older">
-            <legend><span class="dot" style="background: var(--m2)"></span>older — 학습 앞쪽 노출</legend>
+            <legend><span class="dot" style="background: var(--m2)"></span>앞쪽 노출 — 학습 초반에 나온 데이터</legend>
             <div class="row">
               <label>Fine-tuning lr<input id="older-lr" class="short" type="number" step="any" /></label>
               <label>Update 횟수 (steps)<input id="older-steps" class="short" type="number" step="1" /></label>
@@ -125,7 +146,7 @@
             </div>
           </fieldset>
           <fieldset id="fs-recent">
-            <legend><span class="dot" style="background: var(--m4)"></span>recent — 학습 뒤쪽 노출</legend>
+            <legend><span class="dot" style="background: var(--m4)"></span>뒤쪽 노출 — 학습 후반에 나온 데이터</legend>
             <div class="row">
               <label>Fine-tuning lr<input id="recent-lr" class="short" type="number" step="any" /></label>
               <label>Update 횟수 (steps)<input id="recent-steps" class="short" type="number" step="1" /></label>
@@ -135,7 +156,7 @@
         </div>
         <p class="note"><span class="eq" id="equals" style="margin-left:0"></span></p>
         <div class="row" style="margin-top: 10px">
-          <button id="btn-create" style="width: 100%">Unlearning 방법 만들기</button>
+          <button id="btn-create" style="width: 100%">맞춤 삭제 방법 만들기</button>
         </div>
         <div id="msg-create" class="msg"></div>
         <div id="created" class="idbox hidden"></div>
@@ -144,18 +165,18 @@
 
       <!-- 3. 시험 실행 (입력) -->
       <section>
-        <h2 style="font-size: 14px"><span class="step">2</span>끝난 실험에 M4 시험 실행</h2>
+        <h2 style="font-size: 14px"><span class="step">2</span>끝난 실험에 맞춤 삭제 시험 실행</h2>
         <div class="row">
           <label>실험 ID<input id="um-exp" class="wide" type="text" placeholder="예: exp_3f2a..." /></label>
-          <label>Unlearning 방법 ID<input id="um-pick" class="wide" type="text" placeholder="um_..." /></label>
+          <label>맞춤 삭제 방법 ID<input id="um-pick" class="wide" type="text" placeholder="um_..." /></label>
           <label
             >학습 시점
             <select id="try-history">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
+              <option value="early">Early (초반)</option>
+              <option value="late">Late (후반)</option>
             </select>
           </label>
-          <button id="btn-try" style="width: 100%">M4 시험 실행</button>
+          <button id="btn-try" style="width: 100%">맞춤 삭제 시험 실행</button>
         </div>
         <div id="job" class="hidden"><div class="progress"><div id="job-bar"></div></div></div>
         <div id="msg-try" class="msg"></div>
@@ -169,12 +190,15 @@
         </div>
 
         <section id="pane-m4-try" class="tab-pane active">
-          <h2>M4 시험 실행 결과 (M0 · M2 · M4 비교)</h2>
+          <h2>맞춤 삭제 시험 실행 결과 (삭제 전 · 기본 재학습 · 맞춤 삭제 비교)</h2>
           <div class="rule" style="margin-bottom: 12px">
-            <div><b>① 노출 시점 읽기</b><br />Episode가 학습 200 Step 중 <b>마지막으로 나온 Step</b>이 앞쪽 절반(≤100)이면 <b>older</b>, 뒤쪽이면 <b>recent</b>로 분류합니다.</div>
-            <div><b>② 이력별 설정 적용</b><br />older와 recent에 서로 다른 <b>학습률 · Update 횟수 · 최적 Step 복원</b>을 적용합니다.</div>
-            <div><b>③ Retain Fine-tuning</b><br />Step 200 모델에서 시작해 남길(Base) 배치만 사용하며, 지울 데이터는 학습에 절대 쓰지 않습니다.</div>
+            <div><b>① 노출 시점 읽기</b><br />지울 데이터가 학습 200 Step 중 <b>마지막으로 나온 Step</b>이 앞쪽 절반(≤100)이면 <b>앞쪽 노출</b>, 뒤쪽이면 <b>뒤쪽 노출</b>로 분류합니다.</div>
+            <div><b>② 이력별 설정 적용</b><br />앞쪽 노출과 뒤쪽 노출에 서로 다른 <b>학습률 · Update 횟수 · 최적 Step 복원</b>을 적용합니다.</div>
+            <div><b>③ 남길 데이터 재학습</b><br />Step 200 모델에서 시작해 남길 데이터 배치만 사용하며, 지울 데이터는 학습에 절대 쓰지 않습니다.</div>
           </div>
+          <div id="m4-branch-banner" class="branch-banner hidden"></div>
+          <div id="m4-kpi" class="kpi-grid hidden"></div>
+
           <div class="table-wrap hidden" id="try-wrap">
             <table>
               <thead>
@@ -206,54 +230,87 @@
                 </select>
               </label>
             </div>
-            <div class="three">
-              <div>
-                <h3>Accuracy (Forget / Retain / Public Test)</h3>
-                <div class="chart" id="bars"></div>
-                <div class="legend">
-                  <span><i style="background: var(--forget)"></i>Forget</span>
-                  <span><i style="background: var(--retain)"></i>Retain</span>
-                  <span><i style="background: var(--test)"></i>Public Test</span>
-                </div>
+            <div class="metric-group perf">
+              <div class="metric-group-head">
+                <span class="metric-group-badge">성능 · 삭제 효과 지표</span>
+                <span class="metric-group-desc">Accuracy · Prediction Gap · MIA ROC — 기본 재학습 대비 맞춤 삭제 개선 효과</span>
               </div>
-              <div>
-                <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
-                <div class="chart" id="gap-bars"></div>
-                <div class="legend">
-                  <span><i style="background: var(--forget)"></i>Forget</span>
-                  <span><i style="background: var(--retain)"></i>Retain</span>
-                  <span><i style="background: var(--test)"></i>Public Test</span>
+              <div class="three">
+                <div>
+                  <h3>Accuracy (Forget / Retain / Public Test)</h3>
+                  <div class="chart" id="bars"></div>
+                  <div class="legend">
+                    <span><i style="background: var(--forget)"></i>Forget</span>
+                    <span><i style="background: var(--retain)"></i>Retain</span>
+                    <span><i style="background: var(--test)"></i>Public Test</span>
+                  </div>
                 </div>
-              </div>
-              <div>
-                <h3>MIA ROC 곡선 (Loss 기반)</h3>
-                <div class="chart" id="roc"></div>
-                <div class="legend" id="roc-legend"></div>
+                <div>
+                  <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+                  <div class="chart" id="gap-bars"></div>
+                  <div class="legend">
+                    <span><i style="background: var(--forget)"></i>Forget</span>
+                    <span><i style="background: var(--retain)"></i>Retain</span>
+                    <span><i style="background: var(--test)"></i>Public Test</span>
+                  </div>
+                </div>
+                <div>
+                  <h3>MIA ROC 곡선 (Loss 기반)</h3>
+                  <div class="chart" id="roc"></div>
+                  <div class="legend" id="roc-legend"></div>
+                </div>
               </div>
             </div>
-            <div class="three">
-              <div>
-                <h3>계산 비용 (실행 시간 · 초)</h3>
-                <div class="chart" id="cost-bars"></div>
-                <div class="legend"><span>낮을수록 빠름</span></div>
+            <div class="metric-group cost">
+              <div class="metric-group-head">
+                <span class="metric-group-badge">계산 비용 · 효율 지표</span>
+                <span class="metric-group-desc">실행 시간 · Gradient Update 수 · 비용 대비 Prediction Gap 트레이드오프</span>
               </div>
-              <div>
-                <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
-                <div class="chart" id="scatter"></div>
-                <div class="legend">
-                  <span><i style="background: var(--m0)"></i>M0 Original</span>
-                  <span><i style="background: var(--m2)"></i>M2 Retain FT</span>
-                  <span><i style="background: var(--m4)"></i>M4</span>
+              <div class="three">
+                <div>
+                  <h3>계산 비용 (실행 시간 · 초)</h3>
+                  <div class="chart" id="cost-bars"></div>
+                  <div class="legend"><span>낮을수록 빠름</span></div>
                 </div>
-              </div>
-              <div>
-                <h3>Gradient Update 수</h3>
-                <div class="chart" id="update-bars"></div>
-                <div class="legend"><span>낮을수록 연산량이 적음</span></div>
+                <div>
+                  <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+                  <div class="chart" id="scatter"></div>
+                  <div class="legend">
+                    <span><i style="background: var(--m0)"></i>삭제 전 (원본)</span>
+                    <span><i style="background: var(--m2)"></i>기본 재학습</span>
+                    <span><i style="background: var(--m4)"></i>맞춤 삭제</span>
+                  </div>
+                </div>
+                <div>
+                  <h3>Gradient Update 수</h3>
+                  <div class="chart" id="update-bars"></div>
+                  <div class="legend"><span>낮을수록 연산량이 적음</span></div>
+                </div>
               </div>
             </div>
           </div>
-          <p class="note" id="charts-empty">왼쪽에서 실험 ID와 방법 ID를 넣고 'M4 시험 실행'을 누르면 이곳에 비교표와 2×3 차트가 나타납니다.</p>
+
+          <div id="baseline-diff-wrap" class="hidden" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line)">
+            <h3 style="margin: 0 0 6px; font-size: 14px">Baseline 대비 주요 지표 차이 <span class="note" style="font-weight: 400">· 기본 재학습(Baseline) 및 삭제 전(원본) 대비 맞춤 삭제 변화량</span></h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>지표</th>
+                    <th class="num">삭제 전 (원본)</th>
+                    <th class="num">기본 재학습 (Baseline)</th>
+                    <th class="num">맞춤 삭제</th>
+                    <th class="num">Δ vs 기본 재학습</th>
+                    <th class="num">Δ vs 삭제 전</th>
+                    <th>판정 (vs Baseline)</th>
+                  </tr>
+                </thead>
+                <tbody id="baseline-diff-table"></tbody>
+              </table>
+            </div>
+            <p class="note">초록 = 개선(Retain·Test Acc 유지/상승, Prediction Gap↓, MIA AUC가 0.5에 근접, 비용↓), 빨강 = 악화 또는 비용 증가.</p>
+          </div>
+          <p class="note" id="charts-empty">왼쪽에서 실험 ID와 맞춤 삭제 방법 ID를 넣고 '맞춤 삭제 시험 실행'을 누르면 이곳에 비교표와 2×3 차트가 나타납니다.</p>
         </section>
 
         <!-- 2. 만든 방법 -->
@@ -263,8 +320,8 @@
             <table>
               <thead>
                 <tr>
-                  <th>Unlearning 방법 ID</th><th>이름</th><th>구분</th>
-                  <th>older (lr · steps · 복원)</th><th>recent (lr · steps · 복원)</th><th>만든 시각</th><th></th>
+                  <th>맞춤 삭제 방법 ID</th><th>이름</th><th>구분</th>
+                  <th>앞쪽 노출 (lr · steps · 복원)</th><th>뒤쪽 노출 (lr · steps · 복원)</th><th>만든 시각</th><th></th>
                 </tr>
               </thead>
               <tbody id="list"></tbody>
@@ -307,7 +364,7 @@
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       function showEquals() {
         const eq = BASE && same(readParams(), BASE);
-        $("equals").innerHTML = eq ? `<span class="tag ok">지금 설정 = 기존 M2 와 같은 계산</span>` : `<span class="tag m4">M2 와 다른 설정 (M4)</span>`;
+        $("equals").innerHTML = eq ? `<span class="tag ok">지금 설정 = 기본 재학습과 같은 계산</span>` : `<span class="tag m4">기본 재학습과 다른 설정 (맞춤 삭제)</span>`;
       }
       const sideText = (s) => `${s.lr} · ${s.steps} · ${s.restore_best ? "복원" : "없음"}`;
 
@@ -328,7 +385,7 @@
         const d = await api("GET", "/api/unlearning-methods/");
         $("list").innerHTML = d.items.length
           ? d.items.map((m) => `<tr><td><code>${esc(m.unlearning_method_id)}</code></td><td>${esc(m.name || "")}</td>
-              <td>${m.equals_m2 ? `<span class="tag ok">M2 와 같음</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}</td>
+              <td>${m.equals_m2 ? `<span class="tag ok">기본 재학습과 같음</span>` : `<span class="tag m4">맞춤 삭제 · ${esc(m.preset)}</span>`}</td>
               <td>${sideText(m.params.older)}</td><td>${sideText(m.params.recent)}</td>
               <td>${new Date(m.created_at).toLocaleString("ko-KR")}</td>
               <td><button class="ghost" data-use="${esc(m.unlearning_method_id)}">시험에 쓰기</button>
@@ -340,14 +397,15 @@
         const body = { preset: "baseline", name: $("name").value.trim(), params: readParams() };
         setMsg("msg-create", "만드는 중…");
         const m = await api("POST", "/api/unlearning-methods/", body);
-        $("created").innerHTML = `<b>만들었습니다.</b> Unlearning 방법 ID: <code>${esc(m.unlearning_method_id)}</code>
-          ${m.equals_m2 ? `<span class="tag ok">기존 M2 와 같은 설정</span>` : `<span class="tag m4">M4 · ${esc(m.preset)}</span>`}<br />
+        $("created").innerHTML = `<b>만들었습니다.</b> 맞춤 삭제 방법 ID: <code>${esc(m.unlearning_method_id)}</code>
+          ${m.equals_m2 ? `<span class="tag ok">기본 재학습과 같은 설정</span>` : `<span class="tag m4">맞춤 삭제 · ${esc(m.preset)}</span>`}<br />
           <a href="/experiments?unlearning_method_id=${encodeURIComponent(m.unlearning_method_id)}">이 ID 로 삭제 실험 하러 가기 →</a>
-          <span class="note"> 삭제 실험 화면의 'Base 모델 ID (선택)' 다음 칸에 넣으면 M0 ~ M4 를 비교합니다.</span>`;
+          <span class="note"> 삭제 실험 화면의 '맞춤 삭제 방법 ID (선택)' 칸에 넣으면 모든 삭제 방법을 함께 비교합니다.</span>`;
         $("created").classList.remove("hidden");
         $("um-pick").value = m.unlearning_method_id;
         setMsg("msg-create", "");
         await loadList();
+        setM4Tab("pane-m4-list");
       }
 
       async function waitForJob(jobId) {
@@ -359,10 +417,19 @@
             const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
             $("job-bar").style.width = percent + "%";
             setMsg("msg-try", `작업 ${job.job_id} · ${job.status}${p.message ? " · " + p.message : ""} (${Math.round(percent)}%)`);
-            if (job.status === "succeeded") return job;
-            if (job.status === "failed") throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
+            if (job.status === "succeeded") {
+              saveM4Run(null);
+              return job;
+            }
+            if (job.status === "failed") {
+              saveM4Run(null);
+              throw new Error(`작업 실패: ${(job.error && job.error.message) || "알 수 없는 오류"}`);
+            }
             await sleep(1500);
           }
+        } catch (err) {
+          if (String(err && err.message || "").startsWith("404")) saveM4Run(null);
+          throw err;
         } finally { $("job").classList.add("hidden"); }
       }
 
@@ -404,33 +471,208 @@
       $("cmp-subset").addEventListener("change", drawCharts);
       $("cmp-cost").addEventListener("change", drawCharts);
 
-      async function tryRun() {
-        const exp = $("um-exp").value.trim(), mid = $("um-pick").value.trim(), hist = $("try-history").value;
-        if (!exp || !mid) throw new Error("실험 ID 와 Unlearning 방법 ID 를 모두 넣어 주세요.");
-        setMsg("msg-try", "M4 를 시작하는 중…");
-        const r = await api("POST", "/api/unlearning", { experiment_id: exp, history: hist, method: "M4", config: { unlearning_method_id: mid } });
-        await waitForJob(r.job_id);
+      function renderM4Summary(hist, rows) {
+        const m2 = rows.find((x) => x.method === "M2");
+        const m4 = rows.find((x) => x.method === "M4");
+        const banner = $("m4-branch-banner");
+        const kpi = $("m4-kpi");
+        if (!m4) {
+          banner.classList.add("hidden");
+          kpi.classList.add("hidden");
+          return;
+        }
+        // 1) older vs recent 적용 요약 배지
+        const info = m4.m4 || {};
+        const bin = info.bin || (hist === "early" ? "older" : "recent");
+        const binLabel = bin === "older" ? "앞쪽 노출 (학습 초반)" : "뒤쪽 노출 (학습 후반)";
+        const histLabel = hist === "early" ? "Early (초반)" : "Late (후반)";
+        const lastStep = info.timing && info.timing.last != null ? info.timing.last : null;
+        const app = info.applied || {};
+        banner.innerHTML =
+          `<span class="branch-pill hist-${hist}">${histLabel} 실행</span>` +
+          (lastStep != null ? `<span style="color:var(--muted)">마지막 노출 <b>Step ${lastStep}</b> (${lastStep <= 100 ? "≤ 100" : "> 100"}) →</span>` : `<span style="color:var(--muted)">적용 분기 →</span>`) +
+          `<span class="branch-pill ${bin}">${binLabel}</span>` +
+          `<span class="branch-cfg">` +
+            `<span class="chip">lr ${app.lr ?? "–"}</span>` +
+            `<span class="chip">${app.steps ?? "–"} Update</span>` +
+            `<span class="chip">최적 Step 복원: ${app.restore_best ? "켜짐" : "꺼짐"}</span>` +
+            (info.equals_m2 ? `<span class="tag ok">기본 재학습과 같은 설정</span>` : "") +
+          `</span>`;
+        banner.classList.remove("hidden");
+
+        // 2) 기본 재학습 → 맞춤 삭제 변화량 요약 카드 (Delta KPI)
+        if (!m2) {
+          kpi.innerHTML = `<div class="kpi-card" style="grid-column:1/-1"><div class="kpi-label">기본 재학습 비교 불가</div><div class="kpi-sub">이 실험에 기본 재학습 결과가 없어 변화량을 계산할 수 없습니다.</div></div>`;
+          kpi.classList.remove("hidden");
+          return;
+        }
+        const card = (label, valText, subText, tone, badge) =>
+          `<div class="kpi-card ${tone}">` +
+            `<div class="kpi-label"><span>${label}</span><span class="kpi-badge">${badge}</span></div>` +
+            `<div class="kpi-val">${valText}</div>` +
+            `<div class="kpi-sub">${subText}</div>` +
+          `</div>`;
+
+        // ① Forget Gap 변화 (M4 - M2, 낮을수록 좋음)
+        const g2 = m2.gap && m2.gap.forget, g4 = m4.gap && m4.gap.forget;
+        const dg = g2 != null && g4 != null ? g4 - g2 : null;
+        const gTone = dg == null || Math.abs(dg) <= 0.0005 ? "" : dg < 0 ? "good" : "bad";
+        const gBadge = dg == null ? "–" : Math.abs(dg) <= 0.0005 ? "동일" : dg < 0 ? "개선 ↓" : "악화 ↑";
+        const gVal = dg == null ? "–" : `${dg > 0 ? "+" : ""}${num(dg, 3)}`;
+
+        // ② Retain Acc 변화 (M4 - M2, 유지/상승이 좋음)
+        const r2 = m2.accuracy && m2.accuracy.retain, r4 = m4.accuracy && m4.accuracy.retain;
+        const dr = r2 != null && r4 != null ? (r4 - r2) * 100 : null;
+        const rTone = dr == null ? "" : dr >= -0.5 ? (dr > 0.05 ? "good" : "") : "bad";
+        const rBadge = dr == null ? "–" : dr > 0.05 ? "향상 ↑" : dr >= -0.5 ? "유지" : "하락 주의";
+        const rVal = dr == null ? "–" : `${dr > 0 ? "+" : ""}${dr.toFixed(1)}%p`;
+
+        // ③ MIA AUC 변화 (0.5에 가까워질수록 좋음)
+        const a2 = m2.mia && m2.mia.auc, a4 = m4.mia && m4.mia.auc;
+        const da = a2 != null && a4 != null ? a4 - a2 : null;
+        const distDiff = a2 != null && a4 != null ? Math.abs(a4 - 0.5) - Math.abs(a2 - 0.5) : null;
+        const aTone = distDiff == null || Math.abs(distDiff) <= 0.0005 ? "" : distDiff < 0 ? "good" : "bad";
+        const aBadge = distDiff == null ? "–" : Math.abs(distDiff) <= 0.0005 ? "유사" : distDiff < 0 ? "0.5 근접 ✓" : "0.5 이탈";
+        const aVal = da == null ? "–" : `${da > 0 ? "+" : ""}${num(da, 3)}`;
+
+        // ④ 시간 / Gradient Update 변화 (M4 - M2, 낮을수록 효율적)
+        const s2 = m2.cost && m2.cost.seconds, s4 = m4.cost && m4.cost.seconds;
+        const u2 = m2.cost && m2.cost.gradient_updates, u4 = m4.cost && m4.cost.gradient_updates;
+        const ds = s2 != null && s4 != null ? s4 - s2 : null;
+        const du = u2 != null && u4 != null ? u4 - u2 : null;
+        const cTone = du != null && du !== 0 ? (du < 0 ? "good" : "bad") : ds != null && Math.abs(ds) > 0.1 ? (ds < 0 ? "good" : "bad") : "";
+        const cBadge = cTone === "good" ? "비용 절감" : cTone === "bad" ? "비용 증가" : "비슷함";
+        const cVal = `${ds == null ? "–" : (ds > 0 ? "+" : "") + num(ds, 1) + "초"} · ${du == null ? "–" : (du > 0 ? "+" : "") + du + " Upd"}`;
+
+        kpi.innerHTML =
+          card("① Forget Gap 변화 (맞춤 − 재학습)", gVal, `재학습 ${num(g2)} → 맞춤 ${num(g4)}`, gTone, gBadge) +
+          card("② Retain Acc 변화 (맞춤 − 재학습)", rVal, `재학습 ${pct(r2)} → 맞춤 ${pct(r4)}`, rTone, rBadge) +
+          card("③ MIA AUC 변화 (맞춤 − 재학습)", aVal, `재학습 ${num(a2)} → 맞춤 ${num(a4)} (목표 0.5)`, aTone, aBadge) +
+          card("④ 시간 · Update 변화", cVal, `시간 ${num(s2, 1)}s→${num(s4, 1)}s · Upd ${u2 ?? "–"}→${u4 ?? "–"}`, cTone, cBadge);
+        kpi.classList.remove("hidden");
+      }
+
+      const M4_RUN_KEY = "wb_m4_try_running";
+      const saveM4Run = (v) => { try { v ? localStorage.setItem(M4_RUN_KEY, JSON.stringify(v)) : localStorage.removeItem(M4_RUN_KEY); } catch {} };
+      const loadM4Run = () => { try { return JSON.parse(localStorage.getItem(M4_RUN_KEY) || "null"); } catch { return null; } };
+
+      function renderBaselineDiffTable(rows) {
+        const wrap = $("baseline-diff-wrap");
+        const tb = $("baseline-diff-table");
+        const m0 = rows.find((x) => x.method === "M0");
+        const m2 = rows.find((x) => x.method === "M2");
+        const m4 = rows.find((x) => x.method === "M4");
+        if (!m4 || (!m2 && !m0)) {
+          wrap.classList.add("hidden");
+          return;
+        }
+        const get = (row, path) => {
+          if (!row) return null;
+          return path.split(".").reduce((acc, k) => (acc != null ? acc[k] : null), row);
+        };
+        const fmtCell = (val, kind) => {
+          if (val == null) return "–";
+          if (kind === "pct") return pct(val);
+          if (kind === "sec") return num(val, 1) + "s";
+          if (kind === "int") return Number(Math.round(val)).toLocaleString("ko-KR");
+          return num(val, 3);
+        };
+        const deltaCell = (cur, base, { kind = "num", mode = "lower" } = {}) => {
+          if (cur == null || base == null) return { html: `<td class="num" style="color:var(--muted)">–</td>`, tone: "", label: "–" };
+          const d = cur - base;
+          const scaled = kind === "pct" ? d * 100 : d;
+          const eps = kind === "pct" ? 0.05 : kind === "sec" ? 0.05 : kind === "int" ? 0.5 : 0.0005;
+          const unit = kind === "pct" ? "%p" : kind === "sec" ? "s" : "";
+          const digits = kind === "pct" || kind === "sec" ? 1 : kind === "int" ? 0 : 3;
+          const text = Math.abs(scaled) <= eps ? `0${unit}` : `${scaled > 0 ? "+" : ""}${scaled.toFixed(digits)}${unit}`;
+          let tone = "", label = "동일";
+          if (mode === "neutral") {
+            tone = "";
+            label = Math.abs(scaled) <= eps ? "동일" : scaled < 0 ? "감소 ↓" : "증가 ↑";
+          } else if (mode === "auc") {
+            const distDiff = Math.abs(cur - 0.5) - Math.abs(base - 0.5);
+            if (Math.abs(distDiff) <= 0.0005) { tone = ""; label = "유사"; }
+            else if (distDiff < 0) { tone = "ok"; label = "0.5 근접 ✓"; }
+            else { tone = "bad"; label = "0.5 이탈"; }
+          } else if (mode === "higher") {
+            if (scaled > eps) { tone = "ok"; label = "향상 ↑"; }
+            else if (scaled >= -0.5) { tone = ""; label = "유지"; }
+            else { tone = "bad"; label = "하락 주의"; }
+          } else {
+            if (Math.abs(scaled) <= eps) { tone = ""; label = "동일"; }
+            else if (scaled < 0) { tone = "ok"; label = "개선 ↓"; }
+            else { tone = "bad"; label = "증가 ↑"; }
+          }
+          const cls = tone ? ` class="num ${tone}" style="font-weight:600"` : ` class="num" style="color:var(--muted)"`;
+          return { html: `<td${cls}>${text}</td>`, tone, label };
+        };
+        const specs = [
+          { name: "Forget Accuracy", path: "accuracy.forget", kind: "pct", mode: "neutral" },
+          { name: "Retain Accuracy", path: "accuracy.retain", kind: "pct", mode: "higher" },
+          { name: "Public Test Accuracy", path: "accuracy.test", kind: "pct", mode: "higher" },
+          { name: "Prediction Gap (Forget)", path: "gap.forget", kind: "num", mode: "lower" },
+          { name: "Prediction Gap (Retain)", path: "gap.retain", kind: "num", mode: "lower" },
+          { name: "Prediction Gap (Public Test)", path: "gap.test", kind: "num", mode: "lower" },
+          { name: "MIA ROC-AUC (목표 0.5)", path: "mia.auc", kind: "num", mode: "auc" },
+          { name: "Gradient Update 수", path: "cost.gradient_updates", kind: "int", mode: "lower" },
+          { name: "실행 시간 (초)", path: "cost.seconds", kind: "sec", mode: "lower" },
+        ];
+        tb.innerHTML = specs.map((sp) => {
+          const v0 = get(m0, sp.path), v2 = get(m2, sp.path), v4 = get(m4, sp.path);
+          const d2 = deltaCell(v4, v2, sp);
+          const d0 = deltaCell(v4, v0, sp);
+          const badgeCls = d2.tone === "ok" ? "tag ok" : d2.tone === "bad" ? "tag" : "tag";
+          const badgeStyle = d2.tone === "bad" ? ' style="background:#fae0e0;color:var(--bad)"' : "";
+          return `<tr>` +
+            `<td><b>${sp.name}</b></td>` +
+            `<td class="num">${fmtCell(v0, sp.kind)}</td>` +
+            `<td class="num">${fmtCell(v2, sp.kind)}</td>` +
+            `<td class="num" style="font-weight:600">${fmtCell(v4, sp.kind)}</td>` +
+            d2.html +
+            d0.html +
+            `<td><span class="${badgeCls}"${badgeStyle}>${d2.label}</span></td>` +
+            `</tr>`;
+        }).join("");
+        wrap.classList.remove("hidden");
+      }
+
+      async function renderTryResult(exp, mid, hist, unlearningId) {
         const m = await api("GET", `/api/experiments/${exp}/metrics`);
-        const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === r.unlearning_id));
+        const rows = m.rows.filter((x) => x.history === hist && (x.method === "M0" || (x.method === "M2" && !x.run_id) || x.run_id === unlearningId));
+        const SHORT = { M0: "원본", M2: "재학습", M4: "맞춤" };
         tryRows = rows.map((x) => ({
-          label: x.method === "M4" ? `M4 ${mid}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original",
-          short: x.method, color: `var(--${x.method.toLowerCase()})`,
+          label: x.method === "M4" ? `맞춤 삭제 (${mid})` : x.method === "M2" ? "남길 데이터 재학습" : "삭제 전 (원본)",
+          short: SHORT[x.method] || x.method, color: `var(--${x.method.toLowerCase()})`,
           acc: x.accuracy, gap: x.gap, cost: x.cost || {},
           auc: x.mia && x.mia.auc, fpr: x.mia && x.mia.fpr, tpr: x.mia && x.mia.tpr,
         }));
-        tryCtx = { exp, mid, hist, rows };
+        tryCtx = { exp, mid, hist, unlearningId, rows };
         $("try-csv-row").classList.remove("hidden");
+        renderM4Summary(hist, rows);
+        renderBaselineDiffTable(rows);
         drawCharts();
         $("try-table").innerHTML = rows.map((x) => {
-          const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">M4</span> ${esc(mid)}` : x.method === "M2" ? "M2 Retain Fine-tuning" : "M0 Original";
+          const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">맞춤 삭제</span> ${esc(mid)}` : x.method === "M2" ? "남길 데이터 재학습" : "삭제 전 (원본)";
           const gr = x.method === "M0" ? null : (x.gap_reduction || {}).forget;
-          return `<tr><td>${name}${x.m4 ? ` <span class="tag">${x.m4.bin} · lr ${x.m4.applied.lr} · ${x.m4.applied.steps} Update</span>` : ""}</td>
+          const binTxt = x.m4 ? (x.m4.bin === "older" ? "앞쪽 노출" : x.m4.bin === "recent" ? "뒤쪽 노출" : x.m4.bin) : "";
+          return `<tr><td>${name}${x.m4 ? ` <span class="tag">${binTxt} · lr ${x.m4.applied.lr} · ${x.m4.applied.steps} Update</span>` : ""}</td>
             <td class="num">${pct(x.accuracy.forget)}</td><td class="num">${pct(x.accuracy.retain)}</td><td class="num">${pct(x.accuracy.test)}</td>
             <td class="num">${num(x.gap.forget)}</td><td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>
             <td class="num">${num(x.mia && x.mia.auc)}</td><td class="num">${c.gradient_updates ?? "–"}</td><td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td></tr>`;
         }).join("");
         $("try-wrap").classList.remove("hidden");
-        setMsg("msg-try", `끝났습니다 (${r.unlearning_id}). 같은 실험의 M0 · M2 와 나란히 보여 줍니다.`);
+        setMsg("msg-try", `끝났습니다 (${unlearningId}). 같은 실험의 삭제 전 · 기본 재학습 결과와 나란히 보여 줍니다.`);
+        if (window._m4PageView) window._m4PageView.save();
+      }
+
+      async function tryRun() {
+        const exp = $("um-exp").value.trim(), mid = $("um-pick").value.trim(), hist = $("try-history").value;
+        if (!exp || !mid) throw new Error("실험 ID 와 맞춤 삭제 방법 ID 를 모두 넣어 주세요.");
+        setMsg("msg-try", "맞춤 삭제를 시작하는 중…");
+        const r = await api("POST", "/api/unlearning", { experiment_id: exp, history: hist, method: "M4", config: { unlearning_method_id: mid } });
+        saveM4Run({ jobId: r.job_id, exp, mid, hist, unlearningId: r.unlearning_id });
+        await waitForJob(r.job_id);
+        await renderTryResult(exp, mid, hist, r.unlearning_id);
       }
 
       async function guarded(btn, msg, fn) {
@@ -460,10 +702,30 @@
     <script>
       window._m4PageView = PageView.mount({
         sections: [{ selector: ".sidebar" }],
-        snapshot: () => ({ tab: activeM4Tab }),
+        snapshot: () => ({
+          tab: activeM4Tab,
+          lastTry: tryCtx ? { exp: tryCtx.exp, mid: tryCtx.mid, hist: tryCtx.hist, unlearningId: tryCtx.unlearningId } : null,
+        }),
         restore: async (extra) => {
           await m4Ready;
+          // loadPresets()가 기본 프리셋으로 덮어쓴 값을 저장된 사용자 입력으로 다시 복원합니다
+          window._m4PageView.restoreControls();
+          showEquals();
           if (extra && extra.tab) setM4Tab(extra.tab);
+          const running = loadM4Run();
+          if (running && running.jobId) {
+            $("um-exp").value = running.exp || "";
+            $("um-pick").value = running.mid || "";
+            if (running.hist) $("try-history").value = running.hist;
+            setM4Tab("pane-m4-try");
+            guarded($("btn-try"), "msg-try", async () => {
+              await waitForJob(running.jobId);
+              await renderTryResult(running.exp, running.mid, running.hist, running.unlearningId);
+            });
+          } else if (extra && extra.lastTry && extra.lastTry.unlearningId) {
+            const lt = extra.lastTry;
+            await renderTryResult(lt.exp, lt.mid, lt.hist, lt.unlearningId).catch(() => {});
+          }
         },
       });
     </script>

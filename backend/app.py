@@ -1244,7 +1244,9 @@ class DeletionRequestItem(Resource):
     def delete(self, deletion_request_id):
         lock_job_records()
         req = get_deletion_or_abort(deletion_request_id)
-        return delete_data_record(ns_deletions, req, deletion_request_id=deletion_request_id)
+        return delete_data_record(
+            ns_deletions, req, deletion_request_id=deletion_request_id
+        )
 
 
 def get_deletion_or_abort(deletion_request_id):
@@ -1353,10 +1355,14 @@ def delete_data_record(namespace, record, **identifier):
     """모델, 실험, 삭제 요청이 참조하지 않는 데이터 등록 정보만 삭제합니다."""
     references = {
         "model_ids": db.session.scalars(
-            db.select(TrainedModel.model_id).filter_by(**identifier).order_by(TrainedModel.model_id)
+            db.select(TrainedModel.model_id)
+            .filter_by(**identifier)
+            .order_by(TrainedModel.model_id)
         ).all(),
         "experiment_ids": db.session.scalars(
-            db.select(Experiment.experiment_id).filter_by(**identifier).order_by(Experiment.experiment_id)
+            db.select(Experiment.experiment_id)
+            .filter_by(**identifier)
+            .order_by(Experiment.experiment_id)
         ).all(),
     }
     if "split_id" in identifier:
@@ -1365,19 +1371,33 @@ def delete_data_record(namespace, record, **identifier):
             .filter_by(split_id=identifier["split_id"])
             .order_by(DeletionRequest.deletion_request_id)
         ).all()
-    labels = {"model_ids": "모델", "experiment_ids": "실험", "deletion_request_ids": "삭제 요청"}
-    linked = [f"{labels[key]} {', '.join(ids)}" for key, ids in references.items() if ids]
+    labels = {
+        "model_ids": "모델",
+        "experiment_ids": "실험",
+        "deletion_request_ids": "삭제 요청",
+    }
+    linked = [
+        f"{labels[key]} {', '.join(ids)}" for key, ids in references.items() if ids
+    ]
     if linked:
-        namespace.abort(409, f"이 기록을 참조하는 항목이 있습니다. {' · '.join(linked)}", **references)
+        namespace.abort(
+            409,
+            f"이 기록을 참조하는 항목이 있습니다. {' · '.join(linked)}",
+            **references,
+        )
 
     if "split_id" in identifier:
         split_id = identifier["split_id"]
-        db.session.execute(db.delete(LibraryItem).filter_by(kind="pair", split_id=split_id))
+        db.session.execute(
+            db.delete(LibraryItem).filter_by(kind="pair", split_id=split_id)
+        )
         db.session.execute(db.delete(LibrarySplitNickname).filter_by(split_id=split_id))
     else:
-        db.session.execute(db.delete(LibraryItem).filter_by(
-            item_id=f"pair:{identifier['deletion_request_id']}"
-        ))
+        db.session.execute(
+            db.delete(LibraryItem).filter_by(
+                item_id=f"pair:{identifier['deletion_request_id']}"
+            )
+        )
     db.session.delete(record)
     db.session.commit()
     return {"schema_version": SCHEMA_VERSION, **identifier}
@@ -1403,15 +1423,19 @@ def artifact_owner_exists(bucket, identifier):
         return db.session.get(TrainedModel, identifier) is not None
     if bucket == "experiments":
         return db.session.get(Experiment, identifier) is not None
-    return (db.session.get(ExperimentRun, identifier) is not None
-            or db.session.get(UnlearningRun, identifier) is not None)
+    return (
+        db.session.get(ExperimentRun, identifier) is not None
+        or db.session.get(UnlearningRun, identifier) is not None
+    )
 
 
 def recover_artifact_deletions(database_key):
     try:
         artifact_cleanup.recover(ARTIFACTS_DIR, database_key, artifact_owner_exists)
     except (OSError, ValueError):
-        app.logger.warning("결과 파일의 임시 삭제 정리를 완료하지 못했습니다.", exc_info=True)
+        app.logger.warning(
+            "결과 파일의 임시 삭제 정리를 완료하지 못했습니다.", exc_info=True
+        )
 
 
 def delete_run_records(namespace, record, target_id, bucket, runs):
@@ -1419,11 +1443,18 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
     targets = {record.job_id: target_id, **{run.job_id: run_id for run, run_id in runs}}
     jobs = Job.query.filter(Job.job_id.in_(targets)).all()
     if any(job.target_id != targets[job.job_id] for job in jobs):
-        namespace.abort(409, "연결된 작업 기록의 대상 ID가 일치하지 않아 삭제할 수 없습니다.")
-    active_ids = sorted(job.job_id for job in jobs if job.status in ("queued", "running"))
+        namespace.abort(
+            409, "연결된 작업 기록의 대상 ID가 일치하지 않아 삭제할 수 없습니다."
+        )
+    active_ids = sorted(
+        job.job_id for job in jobs if job.status in ("queued", "running")
+    )
     if active_ids:
-        namespace.abort(409, f"대기 중이거나 실행 중인 작업이 있습니다. {', '.join(active_ids)}",
-                        job_ids=active_ids)
+        namespace.abort(
+            409,
+            f"대기 중이거나 실행 중인 작업이 있습니다. {', '.join(active_ids)}",
+            job_ids=active_ids,
+        )
 
     database_key = artifact_database_key()
     recover_artifact_deletions(database_key)
@@ -1432,12 +1463,24 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
         staged = artifact_cleanup.stage(ARTIFACTS_DIR, database_key, owners)
     except (OSError, ValueError):
         app.logger.warning("삭제할 결과 폴더를 준비하지 못했습니다.", exc_info=True)
-        namespace.abort(409, "결과 폴더를 정리할 수 없습니다. 열려 있는 파일과 폴더 권한을 확인한 뒤 다시 시도하십시오.")
+        namespace.abort(
+            409,
+            "결과 폴더를 정리할 수 없습니다. 열려 있는 파일과 폴더 권한을 확인한 뒤 다시 시도하십시오.",
+        )
 
-    item_kind = {"models": "model", "experiments": "experiment", "unlearning": "unlearning"}[bucket]
-    item_ids = [f"{item_kind}:{target_id}", *(f"unlearning:{run_id}" for _, run_id in runs)]
+    item_kind = {
+        "models": "model",
+        "experiments": "experiment",
+        "unlearning": "unlearning",
+    }[bucket]
+    item_ids = [
+        f"{item_kind}:{target_id}",
+        *(f"unlearning:{run_id}" for _, run_id in runs),
+    ]
     try:
-        db.session.execute(db.delete(LibraryItem).where(LibraryItem.item_id.in_(item_ids)))
+        db.session.execute(
+            db.delete(LibraryItem).where(LibraryItem.item_id.in_(item_ids))
+        )
         for run, _ in runs:
             db.session.delete(run)
         db.session.flush()
@@ -1460,21 +1503,32 @@ def delete_run_records(namespace, record, target_id, bucket, runs):
             lock_job_records()
             deleted_files, remaining = staged.purge()
         except SQLAlchemyError:
-            app.logger.warning("결과 파일의 최종 삭제를 시작하지 못했습니다.", exc_info=True)
+            app.logger.warning(
+                "결과 파일의 최종 삭제를 시작하지 못했습니다.", exc_info=True
+            )
             remaining = len(staged.entries)
         finally:
             db.session.rollback()
-    result = {"schema_version": SCHEMA_VERSION, "deleted_runs": len(runs), "deleted_jobs": len(jobs),
-              "deleted_files": deleted_files, "cleanup_pending": bool(remaining),
-              "remaining_artifact_dirs": remaining}
+    result = {
+        "schema_version": SCHEMA_VERSION,
+        "deleted_runs": len(runs),
+        "deleted_jobs": len(jobs),
+        "deleted_files": deleted_files,
+        "cleanup_pending": bool(remaining),
+        "remaining_artifact_dirs": remaining,
+    }
     if remaining:
-        result["cleanup_message"] = "DB 기록은 삭제되었고 일부 파일 정리가 대기 중입니다. 파일을 닫은 뒤 서버를 다시 시작하십시오."
+        result["cleanup_message"] = (
+            "DB 기록은 삭제되었고 일부 파일 정리가 대기 중입니다. 파일을 닫은 뒤 서버를 다시 시작하십시오."
+        )
     return result
 
 
 def check_evaluation_references(experiment_id, run_id=None):
     """Holdout 결과와 Ablation이 참조하는 실험 및 재실행을 보호합니다."""
-    finalizations = db.select(HoldoutFinalization.finalization_id).filter_by(experiment_id=experiment_id)
+    finalizations = db.select(HoldoutFinalization.finalization_id).filter_by(
+        experiment_id=experiment_id
+    )
     if run_id is not None:
         finalizations = finalizations.filter_by(run_id=run_id)
     finalization_ids = db.session.scalars(
@@ -1491,8 +1545,10 @@ def check_evaluation_references(experiment_id, run_id=None):
     references.extend(f"Ablation {identifier}" for identifier in ablation_ids)
     if references:
         ns_experiments.abort(
-            409, f"이 기록을 참조하는 평가가 있습니다. {' · '.join(references)}",
-            finalization_ids=finalization_ids, ablation_ids=ablation_ids,
+            409,
+            f"이 기록을 참조하는 평가가 있습니다. {' · '.join(references)}",
+            finalization_ids=finalization_ids,
+            ablation_ids=ablation_ids,
         )
 
 
@@ -1778,10 +1834,19 @@ class ModelItem(Resource):
             .order_by(Experiment.experiment_id)
         ).all()
         if experiments:
-            ns_models.abort(409, f"이 모델을 사용 중인 실험이 있습니다. {', '.join(experiments)}",
-                            experiment_ids=experiments)
-        runs = [(run, run.unlearning_id) for run in UnlearningRun.query.filter_by(model_id=model_id)]
-        return {**delete_run_records(ns_models, model, model_id, "models", runs), "model_id": model_id}
+            ns_models.abort(
+                409,
+                f"이 모델을 사용 중인 실험이 있습니다. {', '.join(experiments)}",
+                experiment_ids=experiments,
+            )
+        runs = [
+            (run, run.unlearning_id)
+            for run in UnlearningRun.query.filter_by(model_id=model_id)
+        ]
+        return {
+            **delete_run_records(ns_models, model, model_id, "models", runs),
+            "model_id": model_id,
+        }
 
 
 def get_model_or_abort(namespace, model_id):
@@ -1914,7 +1979,9 @@ class ExperimentList(Resource):
             split_values = {"data_dir": split.data_dir, "dataset_id": split.dataset_id}
             start_job(
                 base.job_id,
-                train_work(base.model_id, split_values, base.deletion_request_id, base.config),
+                train_work(
+                    base.model_id, split_values, base.deletion_request_id, base.config
+                ),
             )
         start_job(
             e.job_id, experiment_work(e.experiment_id, experiment_context_values(e))
@@ -1947,9 +2014,16 @@ class ExperimentItem(Resource):
         if experiment is None:
             ns_experiments.abort(404, f"{experiment_id} 실험이 없습니다")
         check_evaluation_references(experiment_id)
-        runs = [(run, run.run_id) for run in ExperimentRun.query.filter_by(experiment_id=experiment_id)]
-        return {**delete_run_records(ns_experiments, experiment, experiment_id, "experiments", runs),
-                "experiment_id": experiment_id}
+        runs = [
+            (run, run.run_id)
+            for run in ExperimentRun.query.filter_by(experiment_id=experiment_id)
+        ]
+        return {
+            **delete_run_records(
+                ns_experiments, experiment, experiment_id, "experiments", runs
+            ),
+            "experiment_id": experiment_id,
+        }
 
 
 @ns_experiments.route("/<string:experiment_id>/runs/<string:run_id>")
@@ -1961,9 +2035,13 @@ class ExperimentRunItem(Resource):
     @ns_experiments.response(409, "평가 또는 대기·실행 중인 작업에서 사용 중입니다")
     def delete(self, experiment_id, run_id):
         lock_job_records()
-        run = ExperimentRun.query.filter_by(run_id=run_id, experiment_id=experiment_id).one_or_none()
+        run = ExperimentRun.query.filter_by(
+            run_id=run_id, experiment_id=experiment_id
+        ).one_or_none()
         if run is None:
-            ns_experiments.abort(404, f"{experiment_id} 실험에 {run_id} Unlearning 재실행이 없습니다")
+            ns_experiments.abort(
+                404, f"{experiment_id} 실험에 {run_id} Unlearning 재실행이 없습니다"
+            )
         check_evaluation_references(experiment_id, run_id)
         result = delete_run_records(ns_experiments, run, run_id, "unlearning", [])
         return {**result, "experiment_id": experiment_id, "run_id": run_id}
