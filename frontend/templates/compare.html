@@ -577,7 +577,7 @@
         <p class="note">
           모델 구분: B1 = 기본 설정으로 학습한 Base 모델, B2 = 학습 설정을 바꿔 개선한 Base 모델,
           B3 = 개선한 CNN 에 M2 설정만 바꿔 다시 실행한 결과
-          (<a href="/unlearning-improve?mode=b3">Unlearning 개선 · 일반 M2 설정 바꾸기</a>에서 만듭니다).
+          (<a href="/improve#sec-b3-config">모델 개선 · 재학습(M2) 설정 바꾸기 (B3)</a>에서 만듭니다).
         </p>
 
         <div class="row" style="margin-top: 16px">
@@ -808,11 +808,15 @@
       function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); renderAll(); syncUrl(); }
       $("chips-h").addEventListener("click", (e) => { if (e.target.dataset.h) toggle(selH, e.target.dataset.h); });
       $("chips-m").addEventListener("click", (e) => { if (e.target.dataset.m) toggle(selM, e.target.dataset.m); });
+      let activeCmpTab = "pane-main";
+      function setCmpTab(paneId) {
+        activeCmpTab = paneId;
+        document.querySelectorAll("#cmp-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.pane === paneId));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+        if (window._cmpPageView) window._cmpPageView.save();
+      }
       document.querySelectorAll("#cmp-tabs button").forEach((b) =>
-        b.addEventListener("click", () => {
-          document.querySelectorAll("#cmp-tabs button").forEach((x) => x.classList.toggle("on", x === b));
-          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
-        }),
+        b.addEventListener("click", () => setCmpTab(b.dataset.pane)),
       );
 
       // ------------------------------------------------------------------ 그래프에 넘길 행
@@ -1118,6 +1122,23 @@
           syncUrl();
         } catch (e) { setMsg(e.message, true); }
       })();
+    </script>
+    {% include "_page_view.html" %}
+    <script>
+      window._cmpPageView = PageView.mount({
+        sections: [{ selector: "#sec-pick" }],
+        useSaved: !new URLSearchParams(location.search).get("ids"),
+        snapshot: () => ({ expIds: [...expIds], selH: [...selH], selM: [...selM], tab: activeCmpTab }),
+        restore: async (extra) => {
+          if (!extra) return;
+          if (Array.isArray(extra.selH) && extra.selH.length) selH = new Set(extra.selH);
+          if (Array.isArray(extra.selM) && extra.selM.length) selM = new Set(extra.selM);
+          if (Array.isArray(extra.expIds)) {
+            for (const id of extra.expIds) await addExperiment(id).catch(() => {});
+          }
+          if (extra.tab) setCmpTab(extra.tab);
+        },
+      });
     </script>
     {% include "_library.html" %}
   </body>

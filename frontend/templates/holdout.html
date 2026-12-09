@@ -397,8 +397,15 @@
       ["hist", "method", "run"].forEach((id) => $(id).addEventListener("change", syncRunFields));
       $("agree").addEventListener("change", () => ($("go").disabled = !$("agree").checked || !curExp()));
       $("go").addEventListener("click", runAll);
-      loadOptions().catch((e) => say(e.message, "err"));
+      const holdoutReady = loadOptions().catch((e) => say(e.message, "err"));
       loadHistory().catch(() => {});
+    </script>
+    {% include "_page_view.html" %}
+    <script>
+      PageView.mount({
+        sections: [{ selector: ".sidebar" }],
+        restore: async () => { await holdoutReady; refreshPick(); },
+      });
     </script>
   </body>
 </html>

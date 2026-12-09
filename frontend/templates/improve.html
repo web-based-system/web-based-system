@@ -529,6 +529,7 @@
         <div id="imp-tabs" class="res-tabs" role="tablist">
           <button type="button" data-pane="sec-compare" class="on">모델끼리 비교 (B0~B3)</button>
           <button type="button" data-pane="sec-models">학습 곡선</button>
+          <button type="button" data-pane="sec-b3-config">재학습(M2) 설정 바꾸기 (B3)</button>
         </div>
 
       <!-- 2. 선택한 모델의 학습 곡선 -->
@@ -706,6 +707,70 @@
             비교한 결과이며, 나빠진 값도 함께 확인하세요.
           </p>
         </div>
+        </div>
+      </section>
+
+      <!-- 4. B3: 일반 M2 설정 바꾸기 (KIMJUNHYUK 방식대로 모델 개선 안에 통합) -->
+      <section id="sec-b3-config" class="tab-pane">
+        <h2>재학습(M2) 설정 바꿔 보기 (B3 · Fine-tuning 개선)</h2>
+        <p class="note" style="margin-top: 0">
+          끝난 실험의 Original 모델에서 시작해 Fine-tuning의 Step 수 · 학습률 · 계층 범위 · Retain 선택 · 조기 종료를 바꾼 M2를 다시 실행합니다.
+        </p>
+        <div class="row">
+          <label>실험 ID<input id="b3-exp" class="wide" type="text" list="recent-exps" placeholder="exp_..." /></label>
+          <label>학습 시점
+            <select id="b3-history"><option value="early">Early</option><option value="late">Late</option></select>
+          </label>
+          <label>Step 수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
+          <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
+          <label>계층 범위
+            <select id="b3-layers">
+              <option value="all">전체</option>
+              <option value="last">마지막 특징 층 + 분류기</option>
+              <option value="classifier">분류기만</option>
+            </select>
+          </label>
+          <label>Retain 선택
+            <select id="b3-retain">
+              <option value="random">무작위 (기존 M2)</option>
+              <option value="class_balanced">클래스 균형</option>
+              <option value="episode_classes">Episode 클래스 절반</option>
+            </select>
+          </label>
+          <label class="check"><input id="b3-es" type="checkbox" />조기 종료</label>
+          <label>확인 간격<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
+          <label>참는 횟수<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
+          <button id="b3-run">이 설정으로 재학습</button>
+          <button id="b3-load" class="ghost">이 실험의 결과 불러오기</button>
+        </div>
+        <div id="b3-job" class="hidden"><div class="progress"><div id="b3-job-bar"></div></div></div>
+        <div id="b3-msg" class="msg"></div>
+
+        <div class="row" style="margin-top: 14px">
+          <h3 style="margin: 0 12px 0 0">설정별 결과 (M0 · 실험 기본 M2 · 다시 실행한 M2 = B3)</h3>
+          <label>예측 기준
+            <select id="b3-basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>구분</th><th>실행</th><th>설정</th>
+                <th class="num">Forget Acc</th><th class="num">Test Acc</th><th class="num">Gap (F)</th><th class="num">MIA AUC</th>
+                <th class="num">Step (계획)</th><th class="num">시간 (초)</th><th>조기 종료</th>
+              </tr>
+            </thead>
+            <tbody id="b3-table"></tbody>
+          </table>
+        </div>
+        <div class="chart" id="b3-chart" style="margin-top: 10px"></div>
+        <div class="legend">
+          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget · 왼쪽 눈금, 낮을수록 좋음)</span>
+          <span><i style="background: var(--test)"></i>Public Test Accuracy (오른쪽 눈금, 높을수록 좋음)</span>
         </div>
       </section>
       </div>
@@ -1377,12 +1442,86 @@
         $("recent-exps").innerHTML = recall("step3-exps").map((id) => `<option value="${id}">`).join("");
       }
 
+      // ------------------------------------------------------------------ 4. B3: 일반 M2 설정 바꾸기
+      let b3Exp = null;
+      const b3BasisCnn = () => $("b3-basis").value === "cnn";
+      const b3Acc = (r, k) => (b3BasisCnn() ? ((r.cnn || {}).accuracy || {})[k] : (r.accuracy || {})[k]);
+      const b3Gap = (r, k) => (b3BasisCnn() ? ((r.cnn || {}).gap || {})[k] : (r.gap || {})[k]);
+      const b3Auc = (r) => (b3BasisCnn() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
+
+      function readB3() {
+        const cfg = { ft_steps: Number($("b3-steps").value), ft_lr: Number($("b3-lr").value), ft_layers: $("b3-layers").value, ft_retain: $("b3-retain").value };
+        if ($("b3-es").checked) cfg.ft_early_stopping = { check_every: Number($("b3-es-every").value), patience: Number($("b3-es-patience").value) };
+        return cfg;
+      }
+      async function loadB3() {
+        const exp = $("b3-exp").value.trim();
+        if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
+        const d = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(exp)}`);
+        b3Exp = d.experiments.find((e) => e.experiment_id === exp) || null;
+        remember("step3-exps", exp);
+        showRecent();
+        drawB3();
+        if (b3Exp && b3Exp.status !== "succeeded") setMsg("b3-msg", `이 실험은 아직 결과가 없습니다 (${b3Exp.status}).`, true);
+        else setMsg("b3-msg", "");
+      }
+      async function runB3() {
+        const exp = $("b3-exp").value.trim();
+        if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
+        const body = { experiment_id: exp, history: $("b3-history").value, method: "M2", config: readB3() };
+        setMsg("b3-msg", "재학습하는 중…");
+        const r = await api("POST", "/api/unlearning", body);
+        await waitForJob(r.job_id, "b3-job-bar", "b3-job", "b3-msg");
+        await loadB3();
+        setMsg("b3-msg", `재학습을 마쳤습니다 (${r.unlearning_id}). 아래 표에 B3 행으로 추가했습니다.`);
+      }
+      function drawB3() {
+        const rows = b3Exp ? (b3Exp.rows || []).filter((r) => r.history === $("b3-history").value && (r.method === "M2" || r.method === "M0")) : [];
+        if (!rows.length) {
+          $("b3-table").innerHTML = `<tr><td colspan="10" class="note">실험 ID 를 넣고 "이 실험의 결과 불러오기" 를 누르거나 재학습을 실행하면 설정별 결과가 여기에 나옵니다.</td></tr>`;
+          $("b3-chart").innerHTML = "";
+          return;
+        }
+        $("b3-table").innerHTML = rows.map((r) => {
+          const c = r.cost || {};
+          return `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
+            <td style="white-space:normal;max-width:260px">${r.method === "M0" ? "삭제 전" : esc(ftSummary(r.config || {}))}</td>
+            <td class="num">${pct(b3Acc(r, "forget"))}</td><td class="num">${pct(b3Acc(r, "test"))}</td>
+            <td class="num">${num(b3Gap(r, "forget"))}</td><td class="num">${num(b3Auc(r))}</td>
+            <td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>
+            <td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>
+            <td>${c.stopped_early ? `<span class="tag">${c.best_step}번째로 되돌림 · 검증 ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 진행 · 가장 좋았던 때 ${c.best_step}번째</span>` : "–"}</td></tr>`;
+        }).join("");
+        const W = 900, H = 240, L = 46, R = 46, T = 12, B = 40;
+        const gmax = Math.max(...rows.map((r) => b3Gap(r, "forget") || 0), 0.01) * 1.15;
+        const yg = scale(0, gmax, H - B, T), ya = scale(0, 1, H - B, T);
+        const gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 12) / 2);
+        let s = svgOpen(W, H) + yAxis(niceTicks(0, gmax, 4), yg, L, W - R, (v) => Number(v).toFixed(2));
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap (Forget)</text>`;
+        for (const t of [0, 0.5, 1]) s += `<text x="${W - R + 6}" y="${ya(t) + 4}">${t * 100}%</text>`;
+        rows.forEach((r, i) => {
+          const cx = L + i * gw + gw / 2, g = b3Gap(r, "forget"), a = b3Acc(r, "test");
+          if (g != null) s += `<rect x="${cx - bw}" y="${yg(g)}" width="${bw - 2}" height="${H - B - yg(g)}" fill="var(--forget)"><title>Gap ${num(g)}</title></rect>`;
+          if (a != null) s += `<rect x="${cx}" y="${ya(a)}" width="${bw - 2}" height="${H - B - ya(a)}" fill="var(--test)"><title>Test ${pct(a)}</title></rect>`;
+          s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color || "#888"};font-weight:700">${r.model_tag} ${r.method}</text>`;
+          s += `<text x="${cx}" y="${H - B + 29}" text-anchor="middle">${r.run_id ? short(r.run_id).slice(4) : "기본"}</text>`;
+        });
+        $("b3-chart").innerHTML = s + "</svg>";
+      }
+
+      let activeImpTab = "sec-compare";
+      function setImpTab(paneId) {
+        activeImpTab = paneId;
+        document.querySelectorAll("#imp-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.pane === paneId));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+        if (window._impPageView) window._impPageView.save();
+      }
       document.querySelectorAll("#imp-tabs button").forEach((b) =>
-        b.addEventListener("click", () => {
-          document.querySelectorAll("#imp-tabs button").forEach((x) => x.classList.toggle("on", x === b));
-          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
-        }),
+        b.addEventListener("click", () => setImpTab(b.dataset.pane)),
       );
+      $("b3-run").addEventListener("click", (e) => run(e.target, "b3-msg", runB3));
+      $("b3-load").addEventListener("click", (e) => run(e.target, "b3-msg", loadB3));
+      for (const id of ["b3-history", "b3-basis"]) $(id).addEventListener("change", drawB3);
       $("preset").addEventListener("change", () => fillForm(PRESETS[$("preset").value]));
       document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
       $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
@@ -1398,11 +1537,12 @@
       loadModelNames();
       renderPicked();
       drawCurve();
+      drawB3();
       try {
         $("split-id").value = localStorage.getItem("step4-split") || "";
         $("del-id").value = localStorage.getItem("step4-del") || "";
       } catch (e) {}
-      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 로 열면 바로 불러옵니다.
+      // /improve?split_id=...&deletion_request_id=...&experiment_ids=a,b 또는 #sec-b3-config 로 열면 바로 불러옵니다.
       const params = new URLSearchParams(location.search);
       if (params.get("split_id")) $("split-id").value = params.get("split_id");
       if (params.get("deletion_request_id")) $("del-id").value = params.get("deletion_request_id");
@@ -1410,6 +1550,22 @@
         $("cmp-ids").value = params.get("experiment_ids");
         run($("btn-compare"), "msg-compare", loadCompare);
       }
+      if (location.hash === "#sec-b3-config") setImpTab("sec-b3-config");
+    </script>
+      {% include "_page_view.html" %}
+    <script>
+      window._impPageView = PageView.mount({
+        sections: [{ selector: ".sidebar" }, { selector: "#sec-b3-config" }],
+        snapshot: () => ({ pickedIds: picked.map((p) => p.id), tab: activeImpTab, b3Exp: $("b3-exp").value.trim() }),
+        restore: async (extra) => {
+          if (!extra) return;
+          if (Array.isArray(extra.pickedIds)) {
+            for (const id of extra.pickedIds) await addModel(id).catch(() => {});
+          }
+          if (extra.b3Exp) await loadB3().catch(() => {});
+          if (location.hash !== "#sec-b3-config" && extra.tab) setImpTab(extra.tab);
+        },
+      });
     </script>
       {% include "_library.html" %}
   </body>

@@ -19,6 +19,8 @@ import numpy as np
 from flask import Flask, Blueprint, Response, render_template, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_restx import Api, Resource, fields
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 # data_pipeline/ (A 담당 모듈)을 import 할 수 있게 경로에 추가합니다.
 # data_pipeline 코드는 수정하지 않고, 이 파일이 그 코드와 산출물 형식에 맞춥니다.
@@ -31,6 +33,7 @@ from torchvision.datasets import CIFAR10, SVHN  # noqa: E402
 
 # 같은 폴더(backend/)의 모델 코드. Flask 없이 동작하는 순수 계산 코드입니다 (B 담당 ml/ 로 옮길 부분).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import artifact_cleanup  # noqa: E402
 import cnn  # noqa: E402  (CNN 학습·예측, 명세서 6.1)
 import memory_bank  # noqa: E402  (Memory Bank·k-NN·결합 예측·M1, 명세서 6.2·6.3·9장)
 import history  # noqa: E402  (Step 3: Early/Late/Reference 학습, M2·M3, Gap·MIA, 명세서 8~10장)
@@ -964,12 +967,17 @@ class SplitGenerate(Resource):
         old = Split.query.filter_by(dataset_id=dataset_id, seed=seed).first()
         if old is not None:
             return split_view(old), 200
+        db.session.rollback()
 
         try:
             data_dir = ensure_run(seed)
             result = summarize_split(data_dir, dataset_id, seed)
         except PipelineError as e:
             abort_pipeline(ns_splits, e)
+        lock_job_records()
+        old = Split.query.filter_by(dataset_id=dataset_id, seed=seed).first()
+        if old is not None:
+            return split_view(old), 200
         split = Split(**result)
         db.session.add(split)
         db.session.commit()
@@ -985,6 +993,13 @@ class SplitItem(Resource):
     def get(self, split_id):
         """분할 하나를 돌려준다"""
         return split_view(get_split_or_abort(split_id))
+
+    @ns_splits.doc("분할 기록 삭제")
+    @ns_splits.response(409, "삭제 요청이나 모델 또는 실험이 이 분할을 참조합니다")
+    def delete(self, split_id):
+        lock_job_records()
+        split = get_split_or_abort(split_id)
+        return delete_data_record(ns_splits, split, split_id=split_id)
 
 
 def get_split_or_abort(split_id):
@@ -1148,6 +1163,7 @@ class DeletionRequestList(Resource):
     @ns_deletions.marshal_with(deletion_model, code=201)
     def post(self):
         """create_episode.py 가 만든 삭제 요청(forget_requests.csv)을 등록한다"""
+        lock_job_records()
         split = db.session.get(Split, api.payload["split_id"])
         if split is None:
             ns_deletions.abort(
@@ -1222,6 +1238,13 @@ class DeletionRequestItem(Resource):
         except PipelineError as e:
             abort_pipeline(ns_deletions, e)
         return {**deletion_view(req), "episode_samples": samples}
+
+    @ns_deletions.doc("삭제 요청 기록 삭제")
+    @ns_deletions.response(409, "모델 또는 실험이 이 삭제 요청을 참조합니다")
+    def delete(self, deletion_request_id):
+        lock_job_records()
+        req = get_deletion_or_abort(deletion_request_id)
+        return delete_data_record(ns_deletions, req, deletion_request_id=deletion_request_id)
 
 
 def get_deletion_or_abort(deletion_request_id):
@@ -1318,6 +1341,159 @@ def start_job(job_id, work):
 def job_status(job_id):
     job = db.session.get(Job, job_id)
     return job.status if job else None
+
+
+def lock_job_records():
+    """SQLite 에서 기록 등록과 삭제가 서로의 확인을 앞지르지 않게 합니다."""
+    if db.engine.dialect.name == "sqlite":
+        db.session.execute(text("BEGIN IMMEDIATE"))
+
+
+def delete_data_record(namespace, record, **identifier):
+    """모델, 실험, 삭제 요청이 참조하지 않는 데이터 등록 정보만 삭제합니다."""
+    references = {
+        "model_ids": db.session.scalars(
+            db.select(TrainedModel.model_id).filter_by(**identifier).order_by(TrainedModel.model_id)
+        ).all(),
+        "experiment_ids": db.session.scalars(
+            db.select(Experiment.experiment_id).filter_by(**identifier).order_by(Experiment.experiment_id)
+        ).all(),
+    }
+    if "split_id" in identifier:
+        references["deletion_request_ids"] = db.session.scalars(
+            db.select(DeletionRequest.deletion_request_id)
+            .filter_by(split_id=identifier["split_id"])
+            .order_by(DeletionRequest.deletion_request_id)
+        ).all()
+    labels = {"model_ids": "모델", "experiment_ids": "실험", "deletion_request_ids": "삭제 요청"}
+    linked = [f"{labels[key]} {', '.join(ids)}" for key, ids in references.items() if ids]
+    if linked:
+        namespace.abort(409, f"이 기록을 참조하는 항목이 있습니다. {' · '.join(linked)}", **references)
+
+    if "split_id" in identifier:
+        split_id = identifier["split_id"]
+        db.session.execute(db.delete(LibraryItem).filter_by(kind="pair", split_id=split_id))
+        db.session.execute(db.delete(LibrarySplitNickname).filter_by(split_id=split_id))
+    else:
+        db.session.execute(db.delete(LibraryItem).filter_by(
+            item_id=f"pair:{identifier['deletion_request_id']}"
+        ))
+    db.session.delete(record)
+    db.session.commit()
+    return {"schema_version": SCHEMA_VERSION, **identifier}
+
+
+def artifact_database_key():
+    """테스트에서 별도 DB를 열어도 기존 DB의 임시 파일은 건드리지 않습니다."""
+    url = db.engine.url
+    if url.get_backend_name() == "sqlite":
+        if not url.database or url.database == ":memory:":
+            return "memory-" + _artifact_session_id
+        identity = os.path.normcase(str(Path(url.database).resolve()))
+    else:
+        identity = url.render_as_string(hide_password=True)
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+_artifact_session_id = uuid.uuid4().hex
+
+
+def artifact_owner_exists(bucket, identifier):
+    if bucket == "models":
+        return db.session.get(TrainedModel, identifier) is not None
+    if bucket == "experiments":
+        return db.session.get(Experiment, identifier) is not None
+    return (db.session.get(ExperimentRun, identifier) is not None
+            or db.session.get(UnlearningRun, identifier) is not None)
+
+
+def recover_artifact_deletions(database_key):
+    try:
+        artifact_cleanup.recover(ARTIFACTS_DIR, database_key, artifact_owner_exists)
+    except (OSError, ValueError):
+        app.logger.warning("결과 파일의 임시 삭제 정리를 완료하지 못했습니다.", exc_info=True)
+
+
+def delete_run_records(namespace, record, target_id, bucket, runs):
+    """대상과 연결된 실행·작업 기록과 전용 결과 폴더를 삭제합니다."""
+    targets = {record.job_id: target_id, **{run.job_id: run_id for run, run_id in runs}}
+    jobs = Job.query.filter(Job.job_id.in_(targets)).all()
+    if any(job.target_id != targets[job.job_id] for job in jobs):
+        namespace.abort(409, "연결된 작업 기록의 대상 ID가 일치하지 않아 삭제할 수 없습니다.")
+    active_ids = sorted(job.job_id for job in jobs if job.status in ("queued", "running"))
+    if active_ids:
+        namespace.abort(409, f"대기 중이거나 실행 중인 작업이 있습니다. {', '.join(active_ids)}",
+                        job_ids=active_ids)
+
+    database_key = artifact_database_key()
+    recover_artifact_deletions(database_key)
+    owners = [(bucket, target_id), *(("unlearning", run_id) for _, run_id in runs)]
+    try:
+        staged = artifact_cleanup.stage(ARTIFACTS_DIR, database_key, owners)
+    except (OSError, ValueError):
+        app.logger.warning("삭제할 결과 폴더를 준비하지 못했습니다.", exc_info=True)
+        namespace.abort(409, "결과 폴더를 정리할 수 없습니다. 열려 있는 파일과 폴더 권한을 확인한 뒤 다시 시도하십시오.")
+
+    item_kind = {"models": "model", "experiments": "experiment", "unlearning": "unlearning"}[bucket]
+    item_ids = [f"{item_kind}:{target_id}", *(f"unlearning:{run_id}" for _, run_id in runs)]
+    try:
+        db.session.execute(db.delete(LibraryItem).where(LibraryItem.item_id.in_(item_ids)))
+        for run, _ in runs:
+            db.session.delete(run)
+        db.session.flush()
+        db.session.delete(record)
+        for job in jobs:
+            db.session.delete(job)
+        db.session.commit()
+    except Exception:
+        try:
+            staged.restore()
+        except (OSError, ValueError):
+            app.logger.error("결과 폴더 복원을 완료하지 못했습니다.", exc_info=True)
+        finally:
+            db.session.rollback()
+        raise
+
+    deleted_files = remaining = 0
+    if staged.entries:
+        try:
+            lock_job_records()
+            deleted_files, remaining = staged.purge()
+        except SQLAlchemyError:
+            app.logger.warning("결과 파일의 최종 삭제를 시작하지 못했습니다.", exc_info=True)
+            remaining = len(staged.entries)
+        finally:
+            db.session.rollback()
+    result = {"schema_version": SCHEMA_VERSION, "deleted_runs": len(runs), "deleted_jobs": len(jobs),
+              "deleted_files": deleted_files, "cleanup_pending": bool(remaining),
+              "remaining_artifact_dirs": remaining}
+    if remaining:
+        result["cleanup_message"] = "DB 기록은 삭제되었고 일부 파일 정리가 대기 중입니다. 파일을 닫은 뒤 서버를 다시 시작하십시오."
+    return result
+
+
+def check_evaluation_references(experiment_id, run_id=None):
+    """Holdout 결과와 Ablation이 참조하는 실험 및 재실행을 보호합니다."""
+    finalizations = db.select(HoldoutFinalization.finalization_id).filter_by(experiment_id=experiment_id)
+    if run_id is not None:
+        finalizations = finalizations.filter_by(run_id=run_id)
+    finalization_ids = db.session.scalars(
+        finalizations.order_by(HoldoutFinalization.finalization_id)
+    ).all()
+    ablation_ids = []
+    if run_id is None:
+        ablation_ids = db.session.scalars(
+            db.select(AblationRun.ablation_id)
+            .filter_by(experiment_id=experiment_id)
+            .order_by(AblationRun.ablation_id)
+        ).all()
+    references = [f"Holdout {identifier}" for identifier in finalization_ids]
+    references.extend(f"Ablation {identifier}" for identifier in ablation_ids)
+    if references:
+        ns_experiments.abort(
+            409, f"이 기록을 참조하는 평가가 있습니다. {' · '.join(references)}",
+            finalization_ids=finalization_ids, ablation_ids=ablation_ids,
+        )
 
 
 def model_dir(model_id):
@@ -1544,6 +1720,7 @@ class ModelTrain(Resource):
     @ns_models.marshal_with(model_model, code=202)
     def post(self):
         """학습을 시작하고 바로 202 와 job_id 를 돌려준다 (삭제 요청을 주면 Memory Bank 도 만든다)"""
+        lock_job_records()
         split, req = check_split_and_deletion(ns_models, api.payload)
         config = {
             **DEFAULT_TRAIN_CONFIG,
@@ -1589,6 +1766,22 @@ class ModelItem(Resource):
     def get(self, model_id):
         """모델 하나의 학습 상태·결과와 Memory Bank 상태를 돌려준다"""
         return model_view(get_model_or_abort(ns_models, model_id))
+
+    @ns_models.doc("모델 기록 삭제")
+    @ns_models.response(409, "실험에서 참조하거나 대기 또는 실행 중인 작업이 있습니다")
+    def delete(self, model_id):
+        lock_job_records()
+        model = get_model_or_abort(ns_models, model_id)
+        experiments = db.session.scalars(
+            db.select(Experiment.experiment_id)
+            .where(Experiment.config["model_id"].as_string() == model_id)
+            .order_by(Experiment.experiment_id)
+        ).all()
+        if experiments:
+            ns_models.abort(409, f"이 모델을 사용 중인 실험이 있습니다. {', '.join(experiments)}",
+                            experiment_ids=experiments)
+        runs = [(run, run.unlearning_id) for run in UnlearningRun.query.filter_by(model_id=model_id)]
+        return {**delete_run_records(ns_models, model, model_id, "models", runs), "model_id": model_id}
 
 
 def get_model_or_abort(namespace, model_id):
@@ -1682,6 +1875,7 @@ class ExperimentList(Resource):
         같은 Base Checkpoint 에서 Early / Late / R_early / R_late 를 200 Step 씩 학습하고,
         Early·Late 각각에 M1 / M2 / M3 를 실행해 Accuracy·Prediction Gap·MIA·비용을 계산합니다.
         """
+        lock_job_records()
         split, req = check_split_and_deletion(ns_experiments, api.payload)
         if req is None:
             ns_experiments.abort(
@@ -1695,11 +1889,13 @@ class ExperimentList(Resource):
             m4_api.prepare_config(config)
         except ValueError as err:
             ns_experiments.abort(400, str(err))
-        model_id = api.payload.get("model_id") or start_base_for_experiment(
-            split, req, run_mode
+        model_id = api.payload.get("model_id")
+        base = (
+            check_base_model(ns_experiments, model_id, req)
+            if model_id
+            else prepare_base_for_experiment(split, req, run_mode)
         )
-        check_base_model(ns_experiments, model_id, req)
-        config["model_id"] = model_id
+        config["model_id"] = base.model_id
 
         e = Experiment(
             experiment_id=new_id("exp"),
@@ -1714,6 +1910,12 @@ class ExperimentList(Resource):
             Job(job_id=e.job_id, operation="experiment", target_id=e.experiment_id)
         )
         db.session.commit()
+        if not model_id:
+            split_values = {"data_dir": split.data_dir, "dataset_id": split.dataset_id}
+            start_job(
+                base.job_id,
+                train_work(base.model_id, split_values, base.deletion_request_id, base.config),
+            )
         start_job(
             e.job_id, experiment_work(e.experiment_id, experiment_context_values(e))
         )
@@ -1736,6 +1938,35 @@ class ExperimentItem(Resource):
         if e is None:
             ns_experiments.abort(404, f"{experiment_id} 실험이 없습니다")
         return experiment_view(e)
+
+    @ns_experiments.doc("실험 기록 삭제")
+    @ns_experiments.response(409, "평가 또는 대기·실행 중인 작업에서 사용 중입니다")
+    def delete(self, experiment_id):
+        lock_job_records()
+        experiment = db.session.get(Experiment, experiment_id)
+        if experiment is None:
+            ns_experiments.abort(404, f"{experiment_id} 실험이 없습니다")
+        check_evaluation_references(experiment_id)
+        runs = [(run, run.run_id) for run in ExperimentRun.query.filter_by(experiment_id=experiment_id)]
+        return {**delete_run_records(ns_experiments, experiment, experiment_id, "experiments", runs),
+                "experiment_id": experiment_id}
+
+
+@ns_experiments.route("/<string:experiment_id>/runs/<string:run_id>")
+@ns_experiments.param("experiment_id", "실험 ID (exp_...)")
+@ns_experiments.param("run_id", "Unlearning 재실행 ID (unl_...)")
+class ExperimentRunItem(Resource):
+    @ns_experiments.doc("Unlearning 재실행 기록 삭제")
+    @ns_experiments.response(404, "이 실험에 해당 Unlearning 재실행이 없습니다")
+    @ns_experiments.response(409, "평가 또는 대기·실행 중인 작업에서 사용 중입니다")
+    def delete(self, experiment_id, run_id):
+        lock_job_records()
+        run = ExperimentRun.query.filter_by(run_id=run_id, experiment_id=experiment_id).one_or_none()
+        if run is None:
+            ns_experiments.abort(404, f"{experiment_id} 실험에 {run_id} Unlearning 재실행이 없습니다")
+        check_evaluation_references(experiment_id, run_id)
+        result = delete_run_records(ns_experiments, run, run_id, "unlearning", [])
+        return {**result, "experiment_id": experiment_id, "run_id": run_id}
 
 
 # ===================================================================== jobs (#11)
@@ -1939,6 +2170,7 @@ class UnlearningStart(Resource):
         model_id 를 주면 Step 2 의 M1 (모델의 Memory Bank 에서 Episode 삭제),
         experiment_id 를 주면 Step 3 실험의 Early/Late 모델에 M1/M2/M3 를 (설정을 바꿔) 다시 실행합니다.
         """
+        lock_job_records()
         if api.payload.get("experiment_id"):
             return start_experiment_unlearning(api.payload), 202
         if not api.payload.get("model_id") or api.payload["method"] != "M1":
@@ -2116,11 +2348,8 @@ def experiment_dir(experiment_id):
     return ARTIFACTS_DIR / "experiments" / experiment_id
 
 
-def start_base_for_experiment(split, req, run_mode):
-    """model_id 없이 실험을 요청하면 Base(M0 + Memory Bank)를 먼저 학습합니다 (#7 과 같은 작업).
-
-    작업은 한 번에 하나씩 순서대로 실행되므로, 실험 작업은 이 학습이 끝난 뒤에 시작됩니다.
-    """
+def prepare_base_for_experiment(split, req, run_mode):
+    """Base 모델과 작업을 준비합니다. 호출자가 실험 기록과 함께 커밋합니다."""
     config = {**DEFAULT_TRAIN_CONFIG, "seed": split.seed}
     if run_mode == "mock":
         config["epochs"] = 1  # 빠른 확인용
@@ -2133,17 +2362,7 @@ def start_base_for_experiment(split, req, run_mode):
     )
     db.session.add(m)
     db.session.add(Job(job_id=m.job_id, operation="train_base", target_id=m.model_id))
-    db.session.commit()
-    start_job(
-        m.job_id,
-        train_work(
-            m.model_id,
-            {"data_dir": split.data_dir, "dataset_id": split.dataset_id},
-            m.deletion_request_id,
-            config,
-        ),
-    )
-    return m.model_id
+    return m
 
 
 def check_base_model(namespace, model_id, req):
@@ -3031,7 +3250,7 @@ m4_api.register(sys.modules[__name__])
 # 저장소(닉네임 + 선택 목록)는 library_api.py 에 있습니다.
 import library_api  # noqa: E402
 
-library_api.register(sys.modules[__name__])
+LibraryItem, LibrarySplitNickname = library_api.register(sys.modules[__name__])
 
 # 개별 이미지 및 실패 사례(V4, /cases)는 cases_api.py 에 있습니다.
 import cases_api  # noqa: E402
@@ -3041,7 +3260,7 @@ cases_api.register(sys.modules[__name__])
 # 최종 평가(V6, Holdout: 확정 → 정답 없이 예측 → 정답 대조, /holdout)는 holdout_api.py 에 있습니다.
 import holdout_api  # noqa: E402
 
-holdout_api.register(sys.modules[__name__])
+HoldoutFinalization = holdout_api.register(sys.modules[__name__])
 
 # 내보내기(V6: 분할·정답·예측·설정 zip, /export)는 export_api.py 에 있습니다.
 import export_api  # noqa: E402
@@ -3056,7 +3275,7 @@ model_links_api.register(sys.modules[__name__])
 # Ablation(M4 의 요소별 효과 비교, /ablation)은 ablation_api.py (+ ablation.py) 에 있습니다.
 import ablation_api  # noqa: E402
 
-ablation_api.register(sys.modules[__name__])
+AblationRun = ablation_api.register(sys.modules[__name__])
 
 # 실험 지표 내려받기(GET /api/experiments/{id}/export)는 experiment_export_api.py 에 있습니다.
 import experiment_export_api  # noqa: E402
@@ -3074,6 +3293,16 @@ holdout_extra_api.register(sys.modules[__name__])
 
 # ===================================================================== endpoints
 app.register_blueprint(api_bp)
+
+
+with app.app_context():
+    database_key = artifact_database_key()
+    if artifact_cleanup.pending_directory(ARTIFACTS_DIR, database_key).is_dir():
+        try:
+            lock_job_records()
+            recover_artifact_deletions(database_key)
+        finally:
+            db.session.rollback()
 
 
 if __name__ == "__main__":

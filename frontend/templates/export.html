@@ -168,7 +168,14 @@
         $("files").innerHTML = m.files.map((f) => `<tr><td><span class="tag ${esc(f.kind)}">${esc(KIND[f.kind] || f.kind)}</span></td>
           <td class="path">${esc(f.path)}</td><td class="num">${f.bytes.toLocaleString()}</td><td class="path">${esc(f.sha256.slice(0, 12))}</td></tr>`).join("");
       };
-      load();
+      const exportReady = load();
+    </script>
+    {% include "_page_view.html" %}
+    <script>
+      PageView.mount({
+        sections: [{ selector: ".sidebar" }],
+        restore: async () => { await exportReady; refresh(); },
+      });
     </script>
   </body>
 </html>

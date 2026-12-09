@@ -550,9 +550,12 @@
         }
       }
 
+      let activeCasesTab = "sec-scatter";
       function setCasesTab(paneId) {
+        activeCasesTab = paneId;
         document.querySelectorAll("#cases-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.pane === paneId));
         document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+        if (window._casesPageView) window._casesPageView.save();
       }
       document.querySelectorAll("#cases-tabs button").forEach((b) =>
         b.addEventListener("click", () => setCasesTab(b.dataset.pane)),
@@ -670,6 +673,24 @@
         if (p.get("method")) $("method").value = p.get("method");
         if (p.get("exp")) { $("exp-id").value = p.get("exp"); loadAll(); }
       })();
+    </script>
+    {% include "_page_view.html" %}
+    <script>
+      window._casesPageView = PageView.mount({
+        sections: [{ selector: ".sidebar" }],
+        useSaved: !new URLSearchParams(location.search).get("exp"),
+        snapshot: () => ({ exp: st.exp, hist: st.hist, method: st.method, subset: st.subset, selected: st.selected, tab: activeCasesTab }),
+        restore: async (extra) => {
+          if (!extra || !extra.exp) return;
+          $("exp-id").value = extra.exp;
+          if (extra.hist) $("hist").value = extra.hist;
+          if (extra.method) $("method").value = extra.method;
+          if (extra.subset) st.subset = extra.subset;
+          await loadAll();
+          if (extra.selected) await showDetail(extra.selected);
+          if (extra.tab) setCasesTab(extra.tab);
+        },
+      });
     </script>
     {% include "_library.html" %}
   </body>

@@ -1851,13 +1851,16 @@
         );
       }
 
+      let activeExpTab = "sec-compare";
       function setResultTab(paneId) {
+        activeExpTab = paneId;
         document.querySelectorAll("#res-tabs button").forEach((b) =>
           b.classList.toggle("on", b.dataset.pane === paneId),
         );
         document.querySelectorAll(".tab-pane").forEach((p) =>
           p.classList.toggle("active", p.id === paneId),
         );
+        if (window._expPageView) window._expPageView.save();
       }
       document.querySelectorAll("#res-tabs button").forEach((b) =>
         b.addEventListener("click", () => setResultTab(b.dataset.pane)),
@@ -1928,6 +1931,7 @@
       if (params.get("id"))
         run($("btn-load"), "msg-exp", () => loadExperiment(params.get("id")));
     </script>
+      {% include "_page_view.html" %}
       {% include "_ablation.html" %}
       <script>
         // Ablation 섹션: 불러온(끝난) 실험에 Unlearning 방법 ID 가 있을 때만 보입니다. 방법 ID 가 없으면 아무것도 바뀌지 않습니다.
@@ -1944,6 +1948,21 @@
           ablationPanel.setContext({ exp: experiment.experiment_id, mid });
         }
         $("um-id").addEventListener("input", syncAblation);
+
+        window._expPageView = PageView.mount({
+          sections: [{ selector: ".sidebar" }],
+          useSaved: !params.get("id") && params.get("from") !== "library",
+          snapshot: () => ({
+            expId: experiment ? experiment.experiment_id : "",
+            tab: activeExpTab,
+          }),
+          restore: async (extra) => {
+            if (extra && extra.expId && !params.get("id")) {
+              await loadExperiment(extra.expId).catch(() => {});
+              if (extra.tab && $(extra.tab)) setResultTab(extra.tab);
+            }
+          },
+        });
       </script>
       {% include "_library.html" %}
   </body>

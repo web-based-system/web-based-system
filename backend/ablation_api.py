@@ -177,6 +177,7 @@ def register(A):
         def post(self):
             """끝난 실험의 Early/Late 이력에 M4 방법을 변형별로 다시 실행하고 바로 202 와 job_id 를 돌려준다"""
             b = api.payload
+            A.lock_job_records()
             e = db.session.get(A.Experiment, b["experiment_id"])
             if e is None:
                 ns.abort(400, f"{b['experiment_id']} 실험이 없습니다")
@@ -256,3 +257,4 @@ def register(A):
         return render_template("ablation.html")
 
     A.app.add_url_rule("/ablation", "ablation_page", ablation_page)
+    return Run

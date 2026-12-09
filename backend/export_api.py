@@ -415,12 +415,14 @@ def register(A):
             description="Holdout 정답 파일도 넣기. 이 분할로 최종 평가를 한 적이 있고 confirm_sensitive 가 true 일 때만 들어감",
             default=False),
         "confirm_sensitive": fields.Boolean(description="'Holdout 정답이 들어간다' 는 것을 확인함", default=False),
+        "background": fields.Boolean(description="ZIP 생성을 작업으로 등록하고 job_id 를 받습니다", default=False),
     })
     export_model = api.model("Export", {
         "schema_version": fields.String(example=V),
         "export_id": fields.String(example="exp_3f2a..."),
         "download_url": fields.String(example="/api/export/export_3f2a.../download"),
         "manifest": fields.Raw(description="export_manifest.json 내용"),
+        "job_id": fields.String(description="백그라운드 ZIP 작업 ID"),
     })
     options_model = api.model("ExportOptions", {
         "schema_version": fields.String(example=V),
@@ -507,17 +509,53 @@ def register(A):
                      for r in holdout_evaluations()]
             return {"schema_version": V, "pairs": pairs, "experiments": exps, "evaluations": evals}
 
+    def export_work(export_id, payload):
+        def work(report):
+            report("export", 0.1, "ZIP 파일을 만드는 중입니다")
+            split = db.session.get(A.Split, payload["split_id"])
+            req = db.session.get(A.DeletionRequest, payload["deletion_request_id"]) if payload.get("deletion_request_id") else None
+            exp = db.session.get(A.Experiment, payload["experiment_id"]) if payload.get("experiment_id") else None
+            ev = next((row for row in holdout_evaluations(payload["split_id"])
+                       if row["evaluation_id"] == payload.get("evaluation_id")), None) if payload.get("evaluation_id") else None
+            if not split or (payload.get("deletion_request_id") and not req) or (payload.get("experiment_id") and not exp) or (payload.get("evaluation_id") and not ev):
+                raise ValueError("ZIP 생성에 필요한 분할·실험·평가 기록을 찾을 수 없습니다")
+            top, files, manifest = build(split, req, exp, ev, bool(payload.get("include_holdout_labels")),
+                                         bool(payload.get("confirm_sensitive")))
+            manifest["export_id"] = export_id
+            d = export_root() / export_id
+            d.mkdir(parents=True, exist_ok=True)
+            mbytes = _json(manifest)
+            with zipfile.ZipFile(d / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+                for path, (data, _) in files.items():
+                    z.writestr(path, data)
+                z.writestr(f"{top}/export_manifest.json", mbytes)
+            (d / "export_manifest.json").write_bytes(mbytes)
+            return {"export_id": export_id, "download_url": f"/api/export/{export_id}/download"}
+        return work
+
     @ns.route("/")
     class ExportCreate(Resource):
         @ns.doc("내보내기 zip 만들기")
         @ns.expect(export_input, validate=True)
-        @ns.marshal_with(export_model, code=201)
+        @ns.marshal_with(export_model, code=201, skip_none=True)
+        @ns.response(202, "백그라운드 ZIP 작업 등록")
         @ns.response(400, "입력이 맞지 않습니다")
         @ns.response(404, "그 ID 가 없습니다")
         @ns.response(409, "실험이 아직 끝나지 않았거나 파일이 맞지 않습니다")
         def post(self):
             """고른 분할(+삭제 요청, 실험, 최종 평가)의 분할·정답·예측·설정 파일을 zip 으로 묶고 manifest 를 돌려준다"""
-            export_id, _, manifest = create_export(request.get_json())
+            p = request.get_json()
+            if p.get("background"):
+                split = db.session.get(A.Split, p["split_id"])
+                if split is None:
+                    ns.abort(404, f"{p['split_id']} 분할이 없습니다")
+                export_id = A.new_id("export")
+                job_id = A.new_id("job")
+                db.session.add(A.Job(job_id=job_id, operation="export", target_id=export_id))
+                db.session.commit()
+                A.start_job(job_id, export_work(export_id, dict(p)))
+                return {"schema_version": V, "export_id": export_id, "job_id": job_id}, 202
+            export_id, _, manifest = create_export(p)
             return {"schema_version": V, "export_id": export_id,
                     "download_url": f"/api/export/{export_id}/download", "manifest": manifest}, 201
 
@@ -529,7 +567,7 @@ def register(A):
         def get(self, export_id):
             """내보내기 manifest (파일 목록·해시·주의 사항)"""
             d = get_export_or_abort(export_id)
-            return json.loads((d / "export_manifest.json").read_text())
+            return json.loads((d / "export_manifest.json").read_text(encoding="utf-8"))
 
     @ns.route("/<string:export_id>/download")
     @ns.param("export_id", "내보내기 ID (export_...)")

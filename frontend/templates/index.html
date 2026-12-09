@@ -676,14 +676,32 @@
         drawGrid();
       });
 
+      let activePrepTab = "pane-dataset";
+      function setPrepTab(paneId) {
+        activePrepTab = paneId;
+        document.querySelectorAll("#prep-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.pane === paneId));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+        pageView && pageView.save();
+      }
       document.querySelectorAll("#prep-tabs button").forEach((b) =>
-        b.addEventListener("click", () => {
-          document.querySelectorAll("#prep-tabs button").forEach((x) => x.classList.toggle("on", x === b));
-          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
-        }),
+        b.addEventListener("click", () => setPrepTab(b.dataset.pane)),
       );
 
-      loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+      let pageView = null;
+      const ready = loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
+    </script>
+      {% include "_page_view.html" %}
+    <script>
+      pageView = PageView.mount({
+        sections: [{ selector: "main" }],
+        snapshot: () => ({ tab: activePrepTab, splitId: currentSplit ? currentSplit.split_id : "", delId: $("del-id").value.trim() }),
+        restore: async (extra) => {
+          await ready;
+          if (extra && extra.tab) setPrepTab(extra.tab);
+          if (extra && extra.splitId) await getSplit(extra.splitId).catch(() => {});
+          if (extra && extra.delId && currentSplit) await getDeletion(extra.delId).catch(() => {});
+        },
+      });
     </script>
       {% include "_library.html" %}
   </body>
