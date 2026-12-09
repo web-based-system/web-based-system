@@ -960,13 +960,16 @@
       }
 
       function setFields(ids, values) {
+        let pairChanged = false;
         for (const id of ids) {
           const value = values?.[id];
           const field = $(id);
           if (typeof value !== "string") continue;
           if (field.tagName === "SELECT" && ![...field.options].some((option) => option.value === value)) continue;
+          if ((id === "split-id" || id === "del-id") && field.value !== value) pairChanged = true;
           field.value = value;
         }
+        if (pairChanged) document.dispatchEvent(new Event("model-pair:change"));
       }
 
       function setChecked(name, values) {

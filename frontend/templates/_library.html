@@ -23,15 +23,7 @@
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    async function fill(sel, kind) {
-      const fetchId = (sel._fetchId || 0) + 1;
-      sel._fetchId = fetchId;
-      let items = [];
-      try {
-        const r = await fetch("/api/library/?kind=" + kind);
-        items = (await r.json()).items || [];
-      } catch (e) {}
-      if (sel._fetchId !== fetchId) return false;
+    function renderOptions(sel, kind, items) {
       sel._items = Object.fromEntries(items.map((i) => [i.item_id, i]));
       sel.innerHTML =
         `<option value="">📚 저장소에서 ${KIND_TEXT[kind]} 고르기 (${items.length})</option>` +
@@ -43,22 +35,59 @@
           o.textContent = i.display_name + (i.nickname && sh ? "  ·  " + sh : "") + "  · …" + i.ref_id.slice(-6);
           return o.outerHTML;
         }).join("");
-      return true;
     }
     function attach([id, kind, multi]) {
       const input = byId(id);
       if (!input) return;
+      const filterBase = id === "model-id";
       const sel = document.createElement("select");
       sel.className = "lib-pick";
       sel.title = "지금까지 만든 항목이 자동으로 모입니다. 이름은 '저장소' 화면에서 바꿀 수 있습니다";
       (input.closest("label") || input.parentElement).appendChild(sel);
-      fill(sel, kind);
-      const refresh = () => {
+      let entries = [];
+      let fetchId = 0;
+      function render() {
         const current = sel.value;
-        fill(sel, kind).then((updated) => {
-          if (updated && Object.hasOwn(sel._items, current)) sel.value = current;
-        });
+        const split = filterBase ? byId("split-id")?.value.trim() : "";
+        const request = filterBase ? byId("del-id")?.value.trim() : "";
+        const matchesPair = (item) => (!split || item.split_id === split) &&
+          (!request || item.deletion_request_id === request);
+        const items = entries.filter(matchesPair);
+        renderOptions(sel, kind, items);
+        if (Object.hasOwn(sel._items, current)) sel.value = current;
+        if (filterBase && (split || request)) {
+          const selected = entries.find((item) => item.ref_id === input.value.trim());
+          if (selected && !matchesPair(selected)) setVal(id, "");
+        }
+      }
+      const refresh = async () => {
+        const current = ++fetchId;
+        try {
+          const response = await fetch("/api/library/?kind=" + kind);
+          if (!response.ok) return;
+          const data = await response.json();
+          if (fetchId !== current) return;
+          entries = data.items || [];
+          render();
+        } catch (e) {}
       };
+      if (filterBase) {
+        let queued = false;
+        const onPairChange = () => {
+          if (queued) return;
+          queued = true;
+          queueMicrotask(() => {
+            queued = false;
+            render();
+          });
+        };
+        for (const field of [byId("split-id"), byId("del-id")]) {
+          field?.addEventListener("change", onPairChange);
+        }
+        document.addEventListener("model-pair:change", onPairChange);
+      }
+      render();
+      refresh();
       sel.addEventListener("mousedown", refresh);
       document.addEventListener("library:refresh", (e) => {
         if (e.detail === kind) refresh();

@@ -105,6 +105,7 @@ def register(A):
 
     @ns_models.route("/")
     @ns_models.param("split_id", "이 분할로 학습한 모델만", _in="query")
+    @ns_models.param("deletion_request_id", "이 삭제 요청으로 학습한 모델만", _in="query")
     @ns_models.param("model_tag", "B1 / B2", _in="query")
     @ns_models.param("limit", "최대 개수 (기본 50)", _in="query")
     class ModelList(Resource):
@@ -115,6 +116,8 @@ def register(A):
             q = A.TrainedModel.query
             if request.args.get("split_id"):
                 q = q.filter_by(split_id=request.args["split_id"])
+            if request.args.get("deletion_request_id"):
+                q = q.filter_by(deletion_request_id=request.args["deletion_request_id"])
             try:
                 limit = min(max(int(request.args.get("limit", 50)), 1), 500)
             except ValueError:

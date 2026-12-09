@@ -439,7 +439,7 @@
       <section id="sec-models">
         <h2><span class="step">2</span>학습한 모델과 학습 곡선</h2>
         <div class="row">
-          <button class="ghost" id="btn-models">이 분할의 모델 불러오기</button>
+          <button class="ghost" id="btn-models">선택한 조건의 모델 불러오기</button>
           <label
             >곡선 지표
             <select id="curve-metric">
@@ -791,8 +791,9 @@
       let view;
       const revisions = { "msg-train": 0, "msg-models": 0, "msg-mdl": 0, "msg-compare": 0, "msg-b3": 0 };
       let training = null;
-      let loadedSplit = null;
-      let pendingSplit = null;
+      let loadedModelQuery = null;
+      let pendingModelQuery = null;
+      let observedModelQuery = null;
       let modelLookup = 0;
       let comparedIds = null;
       let pendingCompareIds = null;
@@ -957,9 +958,10 @@
         setMsg("msg-train", "학습을 시작하는 중…");
         const m = await api("POST", "/api/models/train", body);
         if (revision !== revisions["msg-train"]) return;
-        training = { modelId: m.model_id, jobId: m.job_id, split: body.split_id, refresh: listRevision === revisions["msg-models"] };
+        const modelQuery = modelFilterQuery(body.split_id, del);
+        training = { modelId: m.model_id, jobId: m.job_id, modelQuery, refresh: listRevision === revisions["msg-models"] };
         view?.save();
-        if (training.refresh) loadModels(training.split).catch(() => {});
+        if (training.refresh && modelFilterQuery() === modelQuery) loadModels().catch(() => {});
         await finishTraining(training, revision);
       }
 
@@ -967,9 +969,10 @@
         try {
           const done = await waitForJob(job.jobId, "job-bar", "job", "msg-train", revision);
           if (!done || revision !== revisions["msg-train"]) return;
-          if (job.refresh && (loadedSplit === null || loadedSplit === job.split)) {
+          const jobQuery = job.modelQuery ?? modelFilterQuery(job.split, "");
+          if (job.refresh && modelFilterQuery() === jobQuery) {
             shownModels.add(job.modelId);
-            await loadModels(job.split);
+            await loadModels();
           }
           const b = models.find((model) => model.model_id === job.modelId) || done.result || {};
           if (revision === revisions["msg-train"]) setMsg("msg-train",
@@ -981,25 +984,54 @@
       }
 
       // ------------------------------------------------------------------ 2. 모델 목록과 학습 곡선
-      async function loadModels(split = $("split-id").value.trim(), showMessage = true) {
+      function modelFilterQuery(split = $("split-id").value, request = $("del-id").value) {
+        const query = new URLSearchParams();
+        if (split.trim()) query.set("split_id", split.trim());
+        if (request.trim()) query.set("deletion_request_id", request.trim());
+        return query.toString();
+      }
+
+      async function loadModels(showMessage = true) {
+        const query = modelFilterQuery();
         const lookup = ++modelLookup;
-        pendingSplit = split;
-        const q = split ? `?split_id=${encodeURIComponent(split)}` : "";
+        observedModelQuery = pendingModelQuery = query;
+        if (query !== loadedModelQuery) {
+          loadedModelQuery = null;
+          models = [];
+          drawModelTable();
+          drawCurve();
+        }
+        if (showMessage) setMsg("msg-models", "모델을 불러오는 중…");
         try {
-          const data = await api("GET", `/api/models/${q}`);
-          if (lookup !== modelLookup) return;
+          const data = await api("GET", "/api/models/" + (query ? `?${query}` : ""));
+          if (lookup !== modelLookup || modelFilterQuery() !== query) return;
           models = data.items;
-          loadedSplit = split;
-          if (showMessage) setMsg("msg-models", models.length ? `${split || "모든 분할"} · 모델 ${models.length}개` : "학습한 모델이 없습니다.");
+          loadedModelQuery = query;
+          if (showMessage) {
+            const filters = new URLSearchParams(query);
+            const scope = [filters.get("split_id"), filters.get("deletion_request_id")].filter(Boolean).join(" · ");
+            setMsg("msg-models", models.length ? `${scope || "모든 분할"} · 모델 ${models.length}개` : "선택한 조건으로 학습한 모델이 없습니다.");
+          }
           await Promise.allSettled([...shownModels].map(loadDetail));
-          if (lookup !== modelLookup) return;
+          if (lookup !== modelLookup || modelFilterQuery() !== query) return;
           drawModelTable();
           drawCurve();
         } catch (e) {
-          if (lookup === modelLookup) throw e;
+          if (lookup === modelLookup && modelFilterQuery() === query) throw e;
         } finally {
-          if (lookup === modelLookup) { pendingSplit = null; view?.save(); }
+          if (lookup === modelLookup) { pendingModelQuery = null; view?.save(); }
         }
+      }
+
+      let modelFilterQueued = false;
+      function refreshModelsForSelection() {
+        if (modelFilterQueued) return;
+        modelFilterQueued = true;
+        queueMicrotask(() => {
+          modelFilterQueued = false;
+          if (modelFilterQuery() === observedModelQuery) return;
+          loadModels().catch((e) => setMsg("msg-models", e.message, true));
+        });
       }
 
       async function loadDetail(id) {
@@ -1133,7 +1165,9 @@
       }
 
       function drawCurve() {
+        const visibleIds = new Set(models.map((model) => model.model_id));
         const series = [...shownModels]
+          .filter((id) => visibleIds.has(id))
           .map((id) => ({ id, d: modelDetail[id] }))
           .filter((s) => s.d && s.d.result && s.d.result.history)
           .map(({ id, d }) => ({
@@ -1799,6 +1833,8 @@
       document.querySelectorAll("[id^=f-]").forEach((el) => el.addEventListener("change", showPreview));
       $("btn-train").addEventListener("click", (e) => run(e.target, "msg-train", startTraining));
       $("btn-models").addEventListener("click", (e) => run(e.target, "msg-models", loadModels));
+      for (const id of ["split-id", "del-id"])
+        $(id).addEventListener("change", refreshModelsForSelection);
       $("btn-delete-model-id").addEventListener("click", (e) =>
         run(e.currentTarget, "msg-models", () => deleteModel($("delete-model-id").value)));
       $("model-table").addEventListener("click", (e) => {
@@ -1856,12 +1892,14 @@
           localStorage.removeItem("step4-del");
         } catch (e) {}
         fillForm(PRESETS.B1);
+        refreshModelsForSelection();
       }
 
       function clearModels() {
         resetNotice("msg-models", "btn-models", "btn-delete-model-id");
         modelLookup++;
-        loadedSplit = pendingSplit = null;
+        loadedModelQuery = pendingModelQuery = null;
+        observedModelQuery = modelFilterQuery();
         if (training) training.refresh = false;
         models = [];
         shownModels.clear();
@@ -1898,7 +1936,7 @@
         const notices = Object.fromEntries(Object.keys(revisions).map((id) => [id, {
           text: $(id).textContent, error: $(id).classList.contains("error"),
         }]));
-        return { notices, training, loadedSplit, pendingSplit, shown: [...shownModels],
+        return { notices, training, loadedModelQuery, pendingModelQuery, shown: [...shownModels],
           picked: picked.map(({ id, expId, gap }) => ({ id, expId, gap })), pendingModel,
           comparedIds, pendingCompareIds, compareVisible: !$("exp-panel").classList.contains("hidden"),
           b3Result: b3Exp && b3Exp.experiment_id, b3Job, b3Read };
@@ -1959,16 +1997,12 @@
         }
         showPreview();
 
-        const modelRevision = revisions["msg-models"];
         const compareRevision = revisions["msg-compare"];
         const pickedRevision = revisions["msg-mdl"];
         const reads = [];
-        const freshSplit = linkedSplit || (!saved && $("split-id").value) || null;
-        if (freshSplit !== null) reads.push(run($("btn-models"), "msg-models", () => loadModels(freshSplit)));
-        else if (saved) reads.push(run($("btn-models"), "msg-models", async () => {
-          if (saved.loadedSplit != null) await loadModels(saved.loadedSplit, false);
-          if (revisions["msg-models"] === modelRevision && saved.pendingSplit != null) await loadModels(saved.pendingSplit);
-        }));
+        if (modelFilterQuery() || saved?.loadedModelQuery != null || saved?.pendingModelQuery != null ||
+            saved?.loadedSplit != null || saved?.pendingSplit != null)
+          reads.push(run($("btn-models"), "msg-models", loadModels));
 
         if (saved?.picked?.length || saved?.pendingModel) reads.push(run($("btn-mdl-add"), "msg-mdl", async () => {
           if (saved.picked?.length) await restorePicked(saved.picked, pickedRevision);
