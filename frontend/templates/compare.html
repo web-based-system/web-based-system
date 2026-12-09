@@ -46,8 +46,8 @@
         font-size: 14px;
       }
       header {
-        padding: 20px 24px 8px;
-        max-width: 1100px;
+        padding: 18px 24px 8px;
+        max-width: 1440px;
         margin: 0 auto;
       }
       header h1 {
@@ -67,11 +67,49 @@
         margin-right: 12px;
       }
       main {
-        max-width: 1100px;
+        max-width: 1440px;
         margin: 0 auto;
         padding: 12px 16px 40px;
+      }
+      .workspace {
         display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
         gap: 16px;
+        align-items: start;
+      }
+      .sidebar {
+        position: sticky;
+        top: 58px;
+        max-height: calc(100vh - 70px);
+        overflow-y: auto;
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .sidebar section { padding: 14px; }
+      .sidebar label { width: 100%; }
+      .sidebar input[type="text"],
+      .sidebar select { width: 100%; min-width: 0 !important; }
+      .workspace-main { min-width: 0; display: grid; gap: 12px; }
+      .res-tabs {
+        display: flex; gap: 6px; flex-wrap: wrap; background: var(--card);
+        border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+        position: sticky; top: 58px; z-index: 20;
+      }
+      .res-tabs button {
+        flex: 1 1 160px; background: transparent; color: var(--muted);
+        font-weight: 600; font-size: 13px; padding: 8px 12px; border-radius: 7px;
+      }
+      .res-tabs button:hover { background: #f2f5fb; color: var(--text); }
+      .res-tabs button.on { background: var(--accent); color: #fff; }
+      .tab-pane { display: none; }
+      .tab-pane.active { display: block; }
+      @media (max-width: 1120px) {
+        .workspace { grid-template-columns: 255px minmax(0, 1fr); gap: 12px; }
+      }
+      @media (max-width: 700px) {
+        .workspace { grid-template-columns: 1fr; }
+        .sidebar, .res-tabs { position: static; max-height: none; }
       }
       section {
         background: var(--card);
@@ -391,27 +429,28 @@
       </p>
     </header>
 
-    <main>
-      <!-- 1. 비교할 항목 고르기 -->
+    <main class="workspace">
+      <!-- 왼쪽 고정 사이드바: 1. 비교할 항목 고르기 & 필터 -->
+      <aside class="sidebar">
       <section id="sec-pick">
-        <h2><span class="step">1</span>비교할 실험 담기</h2>
+        <h2 style="font-size: 14px"><span class="step">1</span>비교할 실험 담기</h2>
         <div class="row">
           <label
             >실험 ID
-            <input id="exp-id" type="text" list="recent-exps" style="min-width: 280px" placeholder="실험 ID (저장소에서 고르거나 직접 입력)" />
+            <input id="exp-id" type="text" list="recent-exps" placeholder="실험 ID (저장소에서 고르거나 직접 입력)" />
           </label>
-          <button type="button" id="btn-add">실험 추가</button>
-          <button type="button" class="ghost" id="btn-recent" title="삭제 실험 화면에서 가장 최근에 연 실험을 위 칸에 넣습니다">최근에 연 실험 넣기</button>
+          <button type="button" id="btn-add" style="flex: 1">실험 추가</button>
+          <button type="button" class="ghost" id="btn-recent" title="삭제 실험 화면에서 가장 최근에 연 실험을 위 칸에 넣습니다">최근 실험</button>
         </div>
         <datalist id="recent-exps"></datalist>
         <div class="msg" id="msg-pick"></div>
         <ul id="item-list" class="item-list"></ul>
         <div id="exp-key" class="exp-key"></div>
-        <h3 style="margin-top: 16px">보고 싶은 지표 고르기 <span style="color: var(--muted); font-weight: 400">· 누른 것만 아래 그래프와 표에 나타납니다 (여러 개 선택 가능)</span></h3>
+        <h3 style="margin-top: 14px">보고 싶은 지표 고르기</h3>
         <div class="chips"><span class="lab">학습 시점</span><span id="chips-h"></span></div>
         <div class="chips"><span class="lab">삭제 방법</span><span id="chips-m"></span></div>
         <div id="sel-summary" class="sel-summary note"></div>
-        <div class="row" style="margin-top: 12px; gap: 18px">
+        <div class="row" style="margin-top: 12px; gap: 10px">
           <label
             >Gap · MIA 기준 집합
             <select id="cmp-subset">
@@ -421,7 +460,7 @@
             </select>
           </label>
           <label
-            >비용 기준 (X축)
+            >비용 기준 (점도표 X축)
             <select id="cmp-cost">
               <option value="seconds">실행 시간 (초)</option>
               <option value="gradient_updates">Gradient Update 수</option>
@@ -435,14 +474,30 @@
               <option value="cnn">CNN 만</option>
             </select>
           </label>
-          <button class="ghost" id="btn-clear">실험 목록 비우기</button>
+          <button class="ghost" id="btn-clear" style="width: 100%">실험 목록 비우기</button>
         </div>
         <div id="mock-warn" class="warn hidden"></div>
       </section>
+      </aside>
 
-      <!-- 2. 결과 비교 (삭제 실험 화면의 '삭제 방법별 결과 비교' 와 같은 구성) -->
-      <section id="sec-result" class="hidden">
-        <h2><span class="step">2</span>고른 지표 비교</h2>
+      <!-- 오른쪽 메인 결과 영역 -->
+      <div class="workspace-main">
+        <section id="cmp-empty">
+          <h2>비교 결과가 여기에 표시됩니다</h2>
+          <p class="note" style="font-size: 13px">
+            왼쪽에서 실험을 하나 이상 담고 학습 시점·삭제 방법을 고르면, 오른쪽에 2×3 차트·비교표·클래스별/Step별 추이가 실시간으로 표시됩니다.
+          </p>
+        </section>
+
+      <!-- 2. 결과 비교 -->
+      <div id="sec-result" class="hidden" style="display: grid; gap: 12px; min-width: 0">
+        <div id="cmp-tabs" class="res-tabs" role="tablist">
+          <button type="button" data-pane="pane-main" class="on">지표 · 2×3 차트 비교</button>
+          <button type="button" data-pane="pane-trend">클래스별 · Step별 추이</button>
+        </div>
+
+        <section id="pane-main" class="tab-pane active">
+          <h2>고른 지표 비교</h2>
 
         <div class="three">
           <div>
@@ -456,14 +511,41 @@
             </div>
           </div>
           <div>
-            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
-            <div class="chart" id="scatter"></div>
-            <div class="legend" id="scatter-legend"></div>
+            <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+            <div class="chart" id="gap-bars"></div>
+            <div class="legend">
+              <span><i style="background: var(--forget)"></i>Forget</span>
+              <span><i style="background: var(--retain)"></i>Retain</span>
+              <span><i style="background: var(--test)"></i>Public Test</span>
+              <span>낮을수록 Reference 와 비슷함</span>
+            </div>
           </div>
           <div>
             <h3>MIA ROC 곡선 (Loss 기반)</h3>
             <div class="chart" id="roc"></div>
             <div class="legend" id="roc-legend"></div>
+          </div>
+        </div>
+
+        <div class="three">
+          <div>
+            <h3>계산 비용 (실행 시간 · 초)</h3>
+            <div class="chart" id="cost-bars"></div>
+            <div class="legend">
+              <span>낮을수록 빠름</span>
+            </div>
+          </div>
+          <div>
+            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+            <div class="chart" id="scatter"></div>
+            <div class="legend" id="scatter-legend"></div>
+          </div>
+          <div>
+            <h3>Gradient Update 수</h3>
+            <div class="chart" id="update-bars"></div>
+            <div class="legend">
+              <span>낮을수록 연산량이 적음 (계산 비용의 핵심 요인)</span>
+            </div>
           </div>
         </div>
 
@@ -498,7 +580,15 @@
           (<a href="/unlearning-improve?mode=b3">Unlearning 개선 · 일반 M2 설정 바꾸기</a>에서 만듭니다).
         </p>
 
-        <h3 id="classwise-title">클래스별 Public Test Accuracy</h3>
+        <div class="row" style="margin-top: 16px">
+          <button id="btn-csv">비교표 내려받기 (CSV)</button>
+          <span id="srv-export" style="align-self:center;font-size:13px;margin-left:10px"></span>
+        </div>
+        </section>
+
+        <section id="pane-trend" class="tab-pane">
+        <h3 id="classwise-title" style="margin-top: 0">클래스별 Public Test Accuracy</h3>
+        <p class="note" style="margin-top: 0">삭제 후 결과입니다. 특히 S2(특정 클래스 집중 삭제)에서 해당 클래스 성능만 떨어지는지 다른 클래스까지 영향을 받는지 확인합니다.</p>
         <div class="chart" id="classwise-chart"></div>
         <div class="legend" id="classwise-legend"></div>
 
@@ -522,12 +612,9 @@
         <p class="note">
           Step 별 지표는 삭제 방법을 적용하기 전, 학습 중의 기록입니다. 그래서 같은 실험·같은 학습 시점의 방법(M0~M4)은 선 하나를 함께 씁니다. 선은 담은 실험 × 고른 학습 시점마다 하나입니다.
         </p>
-
-        <div class="row" style="margin-top: 16px">
-          <button id="btn-csv">비교표 내려받기 (CSV)</button>
-          <span id="srv-export" style="align-self:center;font-size:13px;margin-left:10px"></span>
-        </div>
-      </section>
+        </section>
+      </div>
+      </div>
     </main>
 
     <script>
@@ -721,6 +808,12 @@
       function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); renderAll(); syncUrl(); }
       $("chips-h").addEventListener("click", (e) => { if (e.target.dataset.h) toggle(selH, e.target.dataset.h); });
       $("chips-m").addEventListener("click", (e) => { if (e.target.dataset.m) toggle(selM, e.target.dataset.m); });
+      document.querySelectorAll("#cmp-tabs button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#cmp-tabs button").forEach((x) => x.classList.toggle("on", x === b));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
+        }),
+      );
 
       // ------------------------------------------------------------------ 그래프에 넘길 행
       function seriesRows() {
@@ -743,8 +836,9 @@
         renderChips();
         const rows = seriesRows();
         $("sec-result").classList.toggle("hidden", !expIds.length);
+        $("cmp-empty").classList.toggle("hidden", !!expIds.length);
         if (!rows.length) {
-          for (const id of ["bars", "scatter", "roc", "classwise-chart", "line"]) $(id).innerHTML = '<p class="note">고른 학습 시점 · 방법에 해당하는 결과가 없습니다. 위 버튼을 바꿔 보세요.</p>';
+          for (const id of ["bars", "gap-bars", "roc", "cost-bars", "scatter", "update-bars", "classwise-chart", "line"]) $(id).innerHTML = '<p class="note">고른 학습 시점 · 방법에 해당하는 결과가 없습니다. 위 버튼을 바꿔 보세요.</p>';
           for (const id of ["scatter-legend", "roc-legend", "classwise-legend", "line-legend"]) $(id).innerHTML = "";
           $("cmp-table").innerHTML = "";
           return;
@@ -757,14 +851,17 @@
 
       function drawCompare(rows) {
         UCharts.bars($("bars"), rows);
+        UCharts.gapBars($("gap-bars"), rows);
+        UCharts.roc($("roc"), $("roc-legend"), rows);
+        if (cnnOnly()) $("roc-legend").innerHTML += `<span>곡선은 결합 예측 기준 (CNN만의 값은 표에 있음)</span>`;
+        UCharts.metricBars($("cost-bars"), rows, (r) => r.cost && r.cost.seconds, { yLabel: "실행 시간 (초)", format: (v) => num(v, 1) + "s" });
         const sub = $("cmp-subset").value;
         const costKey = $("cmp-cost").value;
         const costLabel = $("cmp-cost").selectedOptions[0].textContent;
         $("scatter-title").textContent = `계산 비용 vs Prediction Gap (${SUBSET_NAMES[sub]})`;
         UCharts.scatter($("scatter"), rows, sub, costKey, costLabel);
         $("scatter-legend").innerHTML = rows.map((r) => `<span><i style="background:${r.color}"></i>${esc(r.short)} = ${esc(r.label)}</span>`).join("");
-        UCharts.roc($("roc"), $("roc-legend"), rows);
-        if (cnnOnly()) $("roc-legend").innerHTML += `<span>곡선은 결합 예측 기준 (CNN만의 값은 표에 있음)</span>`;
+        UCharts.metricBars($("update-bars"), rows, (r) => r.cost && r.cost.gradient_updates, { yLabel: "Gradient Update 수", format: (v) => fmt(Math.round(v)) });
         drawTable(rows);
         drawClasswise(rows);
         drawLine();

@@ -6,7 +6,15 @@
     <title>저장소 (닉네임 관리)</title>
     <style>
       body { margin: 0; background: #f6f7f9; color: #1d2330; font: 14px system-ui, "Malgun Gothic", sans-serif; }
-      header, main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+      header, .wrap { max-width: 1440px; margin: 0 auto; padding: 16px; }
+      .workspace { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+      .sidebar { position: sticky; top: 58px; display: grid; gap: 6px; background: #fff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 10px; }
+      .sidebar button.cat { text-align: left; background: transparent; color: #3a4a6b; padding: 8px 10px; border-radius: 7px; font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+      .sidebar button.cat:hover { background: #f2f5fb; }
+      .sidebar button.cat.on { background: #2f6fde; color: #fff; }
+      .sidebar button.cat .cnt { font-size: 11px; opacity: 0.8; }
+      @media (max-width: 1120px) { .workspace { grid-template-columns: 200px minmax(0, 1fr); gap: 12px; } }
+      @media (max-width: 700px) { .workspace { grid-template-columns: 1fr; } .sidebar { position: static; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
       header h1 { margin: 0; font-size: 20px; }
       header p { color: #677085; margin: 4px 0 0; }
       nav a { color: #2f6fde; margin-right: 12px; font-size: 13px; }
@@ -33,6 +41,18 @@
       .links a { display: inline-block; margin: 2px 8px 2px 0; font-size: 12.5px; color: #2f6fde; cursor: pointer; }
       tr.flash td { background: #fff7d6; }
       a.go.off { background: #c9ced8; pointer-events: none; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 5px; vertical-align: middle; }
+      .curve-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid #dfe3ea; }
+      .curve-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+      .curve-head h3 { margin: 0; font-size: 14px; }
+      .curve-head select { font: inherit; padding: 4px 8px; border: 1px solid #dfe3ea; border-radius: 6px; font-size: 12.5px; }
+      .chart { width: 100%; overflow-x: auto; }
+      .chart svg { display: block; width: 100%; height: auto; font-size: 11px; font-family: inherit; }
+      .chart svg text { fill: #677085; }
+      .chart .grid-line { stroke: #eef1f5; }
+      .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: #677085; font-size: 12px; }
+      .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+      .note { color: #677085; font-size: 12px; margin: 6px 0 0; }
     </style>
   </head>
   <body>
@@ -44,7 +64,10 @@
         알아보기 쉬운 이름을 붙여 두면 다른 화면에서 긴 ID 대신 그 이름으로 골라 쓸 수 있습니다.
       </p>
     </header>
-    <main id="main"></main>
+    <div class="wrap workspace">
+      <aside class="sidebar" id="lib-nav"></aside>
+      <main id="main" style="min-width: 0"></main>
+    </div>
     <script>
       const SECTIONS = [
         ["pair", "분할 + 삭제 요청 (한 쌍)"],
@@ -93,7 +116,7 @@
         const kv = sm.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join("");
         const links = sm.links.length
           ? `<div class="links">연결된 항목: ${sm.links.map((l) => `<a data-goto="${esc(l.item_id)}">${esc(l.label)}</a>`).join("")}</div>` : "";
-        return `<tr class="detail" id="d-${esc(i.item_id)}" hidden><td colspan="2"><dl class="kv">${kv}</dl>${links}</td></tr>`;
+        return `<tr class="detail" id="d-${esc(i.item_id)}" hidden><td colspan="${i.kind === "model" ? 3 : 2}"><dl class="kv">${kv}</dl>${links}</td></tr>`;
       }
       function toggle(id) {
         const d = document.getElementById("d-" + id);
@@ -111,12 +134,104 @@
         row.classList.add("flash");
         setTimeout(() => row.classList.remove("flash"), 1800);
       }
-      async function load() {
-        const { items } = await (await fetch("/api/library/")).json();
-        document.getElementById("main").innerHTML = SECTIONS.map(([kind, title]) => {
-          const rows = items.filter((i) => i.kind === kind);
+      let activeKind = "all";
+      let allItems = [];
+      const LINE_COLORS = ["#2f6fde", "#d9480f", "#1f8a4c", "#7048e8", "#c2255c", "#0c8599", "#e67700", "#5c7cfa"];
+      const checkedModels = new Set();
+      const curveCache = {};
+      let curveMetric = "accuracy";
+
+      const curveColor = (id) => {
+        const idx = [...checkedModels].indexOf(id);
+        return LINE_COLORS[(idx < 0 ? 0 : idx) % LINE_COLORS.length];
+      };
+      const pct = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
+      const num = (x, d = 3) => (x == null ? "–" : Number(x).toFixed(d));
+      const scale = (d0, d1, r0, r1) => (v) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
+      function niceTicks(lo, hi, count = 5) {
+        if (hi === lo) return [lo];
+        const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+        const out = [];
+        for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+        return out;
+      }
+
+      async function ensureModelCurve(id) {
+        if (!curveCache[id]) {
+          const r = await fetch(`/api/models/${encodeURIComponent(id)}`);
+          if (r.ok) curveCache[id] = await r.json();
+        }
+      }
+
+      function drawLibCurve() {
+        const chartEl = document.getElementById("lib-curve");
+        const titleEl = document.getElementById("lib-curve-title");
+        const legEl = document.getElementById("lib-curve-legend");
+        if (!chartEl) return;
+        const isAcc = curveMetric === "accuracy";
+        titleEl.textContent = `에폭별 ${isAcc ? "Accuracy" : "Loss"} · 실선 Validation, 점선 Train`;
+        const series = [...checkedModels]
+          .map((id) => {
+            const d = curveCache[id];
+            const item = allItems.find((x) => x.kind === "model" && x.ref_id === id);
+            return d && d.result && d.result.history && d.result.history.length
+              ? { id, label: (item && item.display_name) || id.slice(0, 12), color: curveColor(id), hist: d.result.history, best: d.result.best_epoch, seconds: d.result.training_seconds }
+              : null;
+          })
+          .filter(Boolean);
+        if (!series.length) {
+          chartEl.innerHTML = `<p class="note">위 모델 표의 "곡선" 칸을 체크하면 에폭별 학습 곡선이 여기에 표시됩니다.</p>`;
+          legEl.innerHTML = "";
+          return;
+        }
+        const W = 900, H = 280, L = 56, R = 20, T = 14, B = 34;
+        const maxEpoch = Math.max(...series.map((s) => s.hist.length), 2);
+        const vals = series.flatMap((s) => s.hist.flatMap((h) => [h["train_" + curveMetric], h["val_" + curveMetric]]));
+        let lo = isAcc ? Math.max(0, Math.floor(Math.min(...vals) * 10) / 10) : 0;
+        let hi = isAcc ? Math.min(1, Math.ceil(Math.max(...vals) * 10) / 10) : Math.max(...vals) * 1.1;
+        if (hi <= lo) { if (isAcc && hi >= 1) lo = Math.max(0, hi - 0.1); else hi = lo + 0.1; }
+        const x = scale(1, maxEpoch, L, W - R), y = scale(lo, hi, H - B, T);
+        let s = `<svg viewBox="0 0 ${W} ${H}" style="min-width:480px">`;
+        for (const t of niceTicks(lo, hi)) {
+          s += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/>` +
+            `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${isAcc ? Math.round(t * 100) + "%" : t}</text>`;
+        }
+        for (let e = 1; e <= maxEpoch; e++)
+          if (maxEpoch <= 20 || e % 5 === 0 || e === 1)
+            s += `<text x="${x(e)}" y="${H - B + 16}" text-anchor="middle">${e}</text>`;
+        s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">에폭</text>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${isAcc ? "Accuracy" : "Loss"}</text>`;
+        for (const { label, color: c, hist, best } of series) {
+          for (const [k, dash] of [["train_", "5 4"], ["val_", ""]]) {
+            const path = hist.map((h, i) => `${i ? "L" : "M"}${x(h.epoch)},${y(h[k + curveMetric])}`).join(" ");
+            s += `<path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="${dash}"/>`;
+          }
+          for (const h of hist)
+            s += `<circle cx="${x(h.epoch)}" cy="${y(h["val_" + curveMetric])}" r="3" fill="${c}"><title>${esc(label)} · epoch ${h.epoch} · val ${isAcc ? pct(h.val_accuracy) : num(h.val_loss)} · train ${isAcc ? pct(h.train_accuracy) : num(h.train_loss)}</title></circle>`;
+          const bh = hist.find((h) => h.epoch === best);
+          if (bh) s += `<text x="${x(best)}" y="${y(bh["val_" + curveMetric]) - 8}" text-anchor="middle" style="fill:${c};font-size:13px">★</text>`;
+        }
+        chartEl.innerHTML = s + "</svg>";
+        legEl.innerHTML = series
+          .map((m) => `<span><i style="background:${m.color}"></i>${esc(m.label)}${m.seconds != null ? ` · ${num(m.seconds, 1)}초` : ""}</span>`)
+          .join("") + `<span>★ 검증 결과가 가장 좋았던 에폭</span>`;
+      }
+
+      function renderLibrary() {
+        document.getElementById("lib-nav").innerHTML =
+          `<button type="button" class="cat${activeKind === "all" ? " on" : ""}" data-kind="all"><span>전체 보기</span><span class="cnt">${allItems.length}</span></button>` +
+          SECTIONS.map(([kind, title]) => {
+            const n = allItems.filter((i) => i.kind === kind).length;
+            return `<button type="button" class="cat${activeKind === kind ? " on" : ""}" data-kind="${kind}"><span>${title}</span><span class="cnt">${n}</span></button>`;
+          }).join("");
+        const shown = activeKind === "all" ? SECTIONS : SECTIONS.filter(([k]) => k === activeKind);
+        document.getElementById("main").innerHTML = shown.map(([kind, title]) => {
+          const isModel = kind === "model";
+          const rows = allItems.filter((i) => i.kind === kind);
           const body = rows.length
             ? rows.map((i) => `<tr id="r-${esc(i.item_id)}">
+                ${isModel ? `<td style="white-space:nowrap"><input type="checkbox" data-curve="${esc(i.ref_id)}"${checkedModels.has(i.ref_id) ? " checked" : ""} />${checkedModels.has(i.ref_id) ? `<span class="dot" style="background:${curveColor(i.ref_id)}"></span>` : ""}</td>` : ""}
                 <td><input class="nick" data-id="${esc(i.item_id)}" value="${esc(i.nickname || "")}" placeholder="${esc(i.display_name)}" maxlength="80" />
                   <button data-save="${esc(i.item_id)}">저장</button>${goLink(i)}<button class="more" data-more="${esc(i.item_id)}">자세히 ▾</button>
                   <span class="ok" id="ok-${esc(i.item_id)}"></span>
@@ -124,10 +239,21 @@
                 <td class="id">${i.kind === "pair"
                   ? `분할 ${esc(i.split_id)}<br>삭제 ${esc(i.deletion_request_id || "(없음)")}`
                   : esc(i.ref_id)}</td></tr>${detailRow(i)}`).join("")
-            : `<tr><td class="empty" colspan="2">아직 없습니다</td></tr>`;
+            : `<tr><td class="empty" colspan="${isModel ? 3 : 2}">아직 없습니다</td></tr>`;
+          const curveBox = isModel
+            ? `<div class="curve-box"><div class="curve-head"><h3 id="lib-curve-title">에폭별 학습 곡선</h3>
+                <select id="lib-curve-metric"><option value="accuracy"${curveMetric === "accuracy" ? " selected" : ""}>Accuracy (Train / Validation)</option>
+                <option value="loss"${curveMetric === "loss" ? " selected" : ""}>Loss (Train / Validation)</option></select></div>
+                <div class="chart" id="lib-curve"></div><div class="legend" id="lib-curve-legend"></div></div>`
+            : "";
           return `<section><h2>${title} (${rows.length})</h2><table>
-            <tr><th>이름 (비워 두면 요약으로 자동 이름이 붙음) · 요약</th><th>ID</th></tr>${body}</table></section>`;
+            <tr>${isModel ? "<th>곡선</th>" : ""}<th>이름 (비워 두면 요약으로 자동 이름이 붙음) · 요약</th><th>ID</th></tr>${body}</table>${curveBox}</section>`;
         }).join("");
+        drawLibCurve();
+      }
+      async function load() {
+        allItems = (await (await fetch("/api/library/")).json()).items || [];
+        renderLibrary();
       }
       async function save(id) {
         const input = document.querySelector(`input.nick[data-id="${CSS.escape(id)}"]`);
@@ -148,10 +274,22 @@
       }
       document.addEventListener("click", (e) => {
         const t = e.target;
+        const cat = t.closest("button.cat");
+        if (cat) { activeKind = cat.dataset.kind; return renderLibrary(); }
         if (t.dataset.save) save(t.dataset.save);
         else if (t.dataset.more) toggle(t.dataset.more);
         else if (t.dataset.goto) gotoItem(t.dataset.goto);
         else if (t.closest("tr[id^='r-']") && !t.closest("input,button,a")) toggle(t.closest("tr").id.slice(2));  // 행을 눌러도 펼침
+      });
+      document.addEventListener("change", async (e) => {
+        const t = e.target;
+        if (t.id === "lib-curve-metric") { curveMetric = t.value; return drawLibCurve(); }
+        if (t.dataset.curve) {
+          const id = t.dataset.curve;
+          if (t.checked) { checkedModels.add(id); await ensureModelCurve(id); }
+          else checkedModels.delete(id);
+          renderLibrary();
+        }
       });
       document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) save(e.target.dataset.id); });
       load();

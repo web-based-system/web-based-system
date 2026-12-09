@@ -14,13 +14,17 @@ app.py 의 기존 코드는 고치지 않고, 맨 아래에서
 
 zip 안 구조 (팀 규격 8.1, 데이터셋·시드·시나리오·실험별 하위 폴더)
   <dataset>_seed<seed>_<S1|S2>[_<experiment_id>]/
-    data/        manifests/split_manifest.csv, labeled/{train,validation,public_test}_labels.csv,
+    data/        manifests/{split_manifest.csv, dataset_manifest.json},
+                 labeled/{train,validation,public_test}_labels.csv,
                  holdout/holdout_inputs.csv, [holdout/holdout_labels.csv — 아래 규칙],
                  deletion_requests/<id>/{forget_requests.csv, deletion_manifest.csv}
-    config/      split_config.json, deletion_config.json, config.json, method_config.json, environment.json
+    config/      split_config.json, deletion_config.json, config.json, method_config.json (M4 설정 포함),
+                 environment.json (패키지 버전·git commit·장치)
     experiment/  batch_schedule.json, exposure_log.csv, checkpoint_manifest.csv, training_history.csv,
-                 metrics/metrics.csv, predictions/model_predictions.csv
+                 metrics/metrics.csv, ablation_results.csv,
+                 predictions/model_predictions.parquet (+ 같은 내용의 .csv)
     holdout/     holdout_predictions.csv (정답 열 없음, 최종 평가를 한 경우), holdout_evaluation.json
+    reproduce/   reproduce.py (scripts/reproduce.py 사본), run_config.json, README.md (다시 만드는 명령)
     export_manifest.json   모든 파일의 상대 경로·SHA-256·실험 ID
 
 Holdout 정답(holdout_labels.csv) 규칙
@@ -33,14 +37,17 @@ import hashlib
 import io
 import json
 import platform
+import subprocess
 import sys
 import zipfile
+from importlib import metadata
 
 import numpy as np
 from flask import Response, render_template, request
 from flask_restx import Resource, fields
 from sqlalchemy import text
 
+import ablation
 import s2_classes
 
 HOLDOUT_PRED_COLS = {"sample_id", "model_id", "prediction_type", "predicted_label", "probabilities_json"}
@@ -61,6 +68,75 @@ def _csv(header, rows):
 
 def _json(obj):
     return json.dumps(obj, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+
+
+def _parquet(header, rows):
+    """명세서 16장 model_predictions.parquet (pandas + pyarrow)."""
+    import pandas as pd
+
+    buf = io.BytesIO()
+    pd.DataFrame(rows, columns=header).to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+def _git_commit(root):
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=10)
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True,
+                               timeout=10).stdout.strip()
+        return {"commit": out.stdout.strip() or None, "uncommitted_changes": bool(dirty)}
+    except (OSError, subprocess.SubprocessError):
+        return {"commit": None, "uncommitted_changes": None}
+
+
+def _pkg(name):
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def environment(A, V):
+    """실행 설정과 소프트웨어 환경 (명세서 16장 environment.json)."""
+    import torch
+
+    req = A.PROJECT_ROOT / "requirements.txt"
+    return {
+        "schema_version": V,
+        "python": sys.version, "platform": platform.platform(),
+        "packages": {p: _pkg(p) for p in ("torch", "torchvision", "numpy", "scipy", "scikit-learn", "pandas",
+                                          "pyarrow", "pillow", "Flask", "flask-restx", "Flask-SQLAlchemy")},
+        "device": "cuda" if torch.cuda.is_available() else "cpu",
+        "torch_threads": torch.get_num_threads(),
+        "git": _git_commit(A.PROJECT_ROOT),
+        "requirements_sha256": _sha(req.read_bytes()) if req.is_file() else None,
+        "dataset_source": "data/raw (torchvision 원본: CIFAR10, SVHN)",
+        "exported_at": A.utc_now().isoformat(),
+    }
+
+
+def _reproduce_readme(cfg):
+    scen = cfg["scenario"] or "S1"
+    m4 = ""
+    if cfg["m4_params"]:
+        m4 = f" --m4-params '{json.dumps(cfg['m4_params'])}'"
+    mode = cfg["run_mode"] or "research"
+    return f"""# 이 묶음 다시 만들기
+
+1. 저장소를 `{(cfg['git_commit'] or {}).get('commit') or '(commit 기록 없음)'}` 로 checkout 하고
+   `pip install -r requirements.txt` 를 실행합니다.
+2. 저장소 최상위에서 아래 명령을 실행합니다 (원본 다운로드 → 분할 → 삭제 요청 → 학습·Unlearning →
+   지표 재계산 → Holdout 예측·채점 → 보고서 표).
+
+```
+python scripts/reproduce.py --datasets {cfg['dataset']} --seeds {cfg['seed']} --scenarios {scen} --mode {mode}{m4}
+```
+
+3. `reports/<이름>/` 에 생긴 `report_tables.md`, `results.csv` 와 이 묶음의 `experiment/metrics/metrics.csv` 를 비교합니다.
+   분할은 `run_config.json` 의 `expected.split_hash` 와 같아야 합니다 (스크립트가 확인).
+
+`reproduce.py` 는 이 묶음을 만들 때의 스크립트 사본입니다. 저장소의 `scripts/reproduce.py` 와 같습니다.
+"""
 
 
 def _flat(prefix, obj, out):
@@ -133,6 +209,8 @@ def register(A):
             return _csv(header, [[r[h] for h in header] for r in keep])
 
         add("data/manifests/split_manifest.csv", filtered("manifests/split_manifest.csv", "dataset", None), "split")
+        # 출처·시드·원본/분할/정답/코드 파일 해시 (없으면 record_dataset.py 로 만듦, 명세서 3.2·16장)
+        add("data/manifests/dataset_manifest.json", A.ensure_dataset_manifest(root).read_bytes(), "manifest")
         for n in ("train", "validation", "public_test"):
             add(f"data/labeled/{n}_labels.csv", filtered(f"labeled/{n}_labels.csv", "dataset", None), "answer")
         add("data/holdout/holdout_inputs.csv", filtered("holdout/holdout_inputs.csv", "prefix", "sample_id"), "split")
@@ -192,10 +270,21 @@ def register(A):
                                              "config": exp.config,
                                              "config_sha256": A.sha256_json(exp.config),
                                              "created_at": exp.created_at}), "config")
+            methods = {"M0": "원래 모델", "M1": "메모리에서만 삭제", "M2": "남길 데이터로 재학습",
+                       "M3": "되돌린 뒤 다시 학습"}
+            m4cfg = exp.config.get("m4")
+            if m4cfg:
+                methods["M4"] = "학생 개선 방법 (History-aware Retain Fine-tuning)"
             add("config/method_config.json", _json({
                 "schema_version": V, "experiment_id": exp.experiment_id,
-                "methods": {"M0": "원래 모델", "M1": "메모리에서만 삭제", "M2": "남길 데이터로 재학습",
-                            "M3": "되돌린 뒤 다시 학습"},
+                "methods": methods,
+                "fine_tuning": {k: exp.config.get(k) for k in ("ft_steps", "ft_lr", "ft_layers", "ft_retain",
+                                                               "ft_early_stopping") if k in exp.config},
+                "m4": None if not m4cfg else {
+                    "unlearning_method_id": m4cfg.get("method_id"), "name": m4cfg.get("name"),
+                    "params": m4cfg.get("params"),
+                    "rule": "Episode 가 학습 이력(200 Step)에서 마지막으로 나온 Step 이 앞쪽 절반이면 older, "
+                            "뒤쪽 절반이면 recent 설정(lr · Update 수 · 최적 Step 복원)을 적용"},
                 "histories": ["early", "late"], "references": {"early": "R_early", "late": "R_late"},
                 "combine": "0.8*CNN + 0.2*kNN(5)", "deletion_mode": req.scenario if req else None,
                 "reruns": runs}), "config")
@@ -246,10 +335,23 @@ def register(A):
                     for i in range(len(ids)):
                         pr.append([key[: -len(s) - 1], s, str(ids[i]), int(labels[i]),
                                    *[round(float(x), 5) for x in arr[i]]])
-            add("experiment/predictions/model_predictions.csv",
-                _csv(["source", "subset", "sample_id", "label"] + [f"p{c}" for c in range(10)], pr), "prediction")
+            pcols = ["source", "subset", "sample_id", "label"] + [f"p{c}" for c in range(10)]
+            add("experiment/predictions/model_predictions.parquet", _parquet(pcols, pr), "prediction")
+            add("experiment/predictions/model_predictions.csv", _csv(pcols, pr), "prediction")
+
+            # Ablation: 이 실험으로 끝낸 Ablation 실행을 한 표로 (명세서 16장 ablation_results.csv)
+            abl_rows = []
+            for a in sql("SELECT ablation_id, job_id FROM ablation_run WHERE experiment_id = :e "
+                         "ORDER BY created_at", e=exp.experiment_id):
+                f = A.ARTIFACTS_DIR / "ablation" / a["ablation_id"] / "result.json"
+                if A.job_status(a["job_id"]) == "succeeded" and f.is_file():
+                    abl_rows += [[a["ablation_id"], *r] for r in ablation.csv_rows(json.loads(f.read_text()))]
+            add("experiment/ablation_results.csv", _csv(["ablation_id"] + ablation.csv_header(), abl_rows),
+                "experiment")
+            if not abl_rows:
+                notes.append("이 실험으로 끝낸 Ablation 이 없어 ablation_results.csv 는 머리글만 있습니다.")
             exp_info = {"experiment_id": exp.experiment_id, "run_mode": exp.run_mode,
-                        "rows": len(rows), "prediction_rows": len(pr)}
+                        "rows": len(rows), "prediction_rows": len(pr), "ablation_rows": len(abl_rows)}
             if exp.run_mode == "mock":
                 notes.append("빠른 미리보기(mock)로 만든 실험이라 정식 결과로 쓰면 안 됩니다.")
 
@@ -272,10 +374,25 @@ def register(A):
                        "predictions_id": ev["predictions_id"], "predictions_sha256": _sha(data),
                        "evaluation_number": res.get("evaluation_number")}
 
-        add("config/environment.json", _json({
-            "python": sys.version, "platform": platform.platform(), "numpy": np.__version__,
-            "schema_version": V, "dataset_source": "data/raw (torchvision 원본)",
-            "exported_at": A.utc_now().isoformat()}), "config")
+        add("config/environment.json", _json(environment(A, V)), "config")
+
+        # 재현 스크립트 (명세서 16장 최종 재현성 제출, 20장 시연 16): 이 묶음을 다시 만드는 명령과 설정
+        run_cfg = {
+            "schema_version": V, "git_commit": _git_commit(A.PROJECT_ROOT),
+            "dataset": did, "seed": split.seed, "scenario": req.scenario if req else None,
+            "target_class": req.target_class if req else None,
+            "run_mode": exp.run_mode if exp else None,
+            "experiment_config": ({k: v for k, v in exp.config.items() if k not in ("model_id", "m4")}
+                                  if exp else None),
+            "m4_params": ((exp.config.get("m4") or {}).get("params") if exp else None),
+            "expected": {"split_hash": split.split_hash, "manifest_sha256": split.manifest_sha256,
+                         "forget_requests_sha256": req.forget_requests_sha256 if req else None},
+        }
+        add("reproduce/run_config.json", _json(run_cfg), "reproduce")
+        script = A.PROJECT_ROOT / "scripts" / "reproduce.py"
+        if script.is_file():
+            add("reproduce/reproduce.py", script.read_bytes(), "reproduce")
+        add("reproduce/README.md", _reproduce_readme(run_cfg).encode("utf-8"), "reproduce")
 
         manifest = {
             "schema_version": V, "export_id": None, "exported_at": A.utc_now().isoformat(),
@@ -317,6 +434,55 @@ def register(A):
         return d
 
     # ------------------------------------------------------------ API
+    def create_export(p):
+        """POST /api/export/ 와 GET /api/experiments/{id}/export 가 함께 쓰는 zip 만들기. (export_id, zip 경로, manifest)"""
+        split = db.session.get(A.Split, p["split_id"])
+        if split is None:
+            ns.abort(404, f"{p['split_id']} 분할이 없습니다")
+        req = None
+        if p.get("deletion_request_id"):
+            req = db.session.get(A.DeletionRequest, p["deletion_request_id"])
+            if req is None or req.split_id != split.split_id:
+                ns.abort(400, f"{p['deletion_request_id']} 는 이 분할의 삭제 요청이 아닙니다")
+        exp = None
+        if p.get("experiment_id"):
+            exp = db.session.get(A.Experiment, p["experiment_id"])
+            if exp is None:
+                ns.abort(404, f"{p['experiment_id']} 실험이 없습니다")
+            if exp.split_id != split.split_id or (req and exp.deletion_request_id != req.deletion_request_id):
+                ns.abort(400, "이 실험은 고른 분할·삭제 요청으로 만든 것이 아닙니다")
+            if A.job_status(exp.job_id) != "succeeded":
+                ns.abort(409, f"실험이 아직 끝나지 않았습니다 ({A.job_status(exp.job_id)})")
+            req = req or db.session.get(A.DeletionRequest, exp.deletion_request_id)
+        ev = None
+        if p.get("evaluation_id"):
+            ev = next((r for r in holdout_evaluations() if r["evaluation_id"] == p["evaluation_id"]), None)
+            if ev is None:
+                ns.abort(404, f"{p['evaluation_id']} 최종 평가가 없습니다")
+            if ev["split_id"] != split.split_id:
+                ns.abort(400, "이 최종 평가는 고른 분할의 것이 아닙니다")
+        try:
+            top, files, manifest = build(split, req, exp, ev, bool(p.get("include_holdout_labels")),
+                                         bool(p.get("confirm_sensitive")))
+        except ValueError as e:
+            ns.abort(409, str(e))
+        except FileNotFoundError as e:
+            ns.abort(409, f"필요한 파일이 없습니다: {e.filename}")
+        except A.PipelineError as e:  # dataset_manifest.json 을 만들지 못함
+            ns.abort(e.status, str(e))
+        export_id = A.new_id("export")
+        manifest["export_id"] = export_id
+        d = export_root() / export_id
+        d.mkdir(parents=True, exist_ok=True)
+        mbytes = _json(manifest)
+        with zipfile.ZipFile(d / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for path, (data, _) in files.items():
+                z.writestr(path, data)
+            z.writestr(f"{top}/export_manifest.json", mbytes)
+        (d / "export_manifest.json").write_bytes(mbytes)
+        return export_id, d / f"{top}.zip", manifest
+
+
     @ns.route("/options")
     class ExportOptions(Resource):
         @ns.doc("내보낼 수 있는 항목")
@@ -351,49 +517,7 @@ def register(A):
         @ns.response(409, "실험이 아직 끝나지 않았거나 파일이 맞지 않습니다")
         def post(self):
             """고른 분할(+삭제 요청, 실험, 최종 평가)의 분할·정답·예측·설정 파일을 zip 으로 묶고 manifest 를 돌려준다"""
-            p = request.get_json()
-            split = db.session.get(A.Split, p["split_id"])
-            if split is None:
-                ns.abort(404, f"{p['split_id']} 분할이 없습니다")
-            req = None
-            if p.get("deletion_request_id"):
-                req = db.session.get(A.DeletionRequest, p["deletion_request_id"])
-                if req is None or req.split_id != split.split_id:
-                    ns.abort(400, f"{p['deletion_request_id']} 는 이 분할의 삭제 요청이 아닙니다")
-            exp = None
-            if p.get("experiment_id"):
-                exp = db.session.get(A.Experiment, p["experiment_id"])
-                if exp is None:
-                    ns.abort(404, f"{p['experiment_id']} 실험이 없습니다")
-                if exp.split_id != split.split_id or (req and exp.deletion_request_id != req.deletion_request_id):
-                    ns.abort(400, "이 실험은 고른 분할·삭제 요청으로 만든 것이 아닙니다")
-                if A.job_status(exp.job_id) != "succeeded":
-                    ns.abort(409, f"실험이 아직 끝나지 않았습니다 ({A.job_status(exp.job_id)})")
-                req = req or db.session.get(A.DeletionRequest, exp.deletion_request_id)
-            ev = None
-            if p.get("evaluation_id"):
-                ev = next((r for r in holdout_evaluations() if r["evaluation_id"] == p["evaluation_id"]), None)
-                if ev is None:
-                    ns.abort(404, f"{p['evaluation_id']} 최종 평가가 없습니다")
-                if ev["split_id"] != split.split_id:
-                    ns.abort(400, "이 최종 평가는 고른 분할의 것이 아닙니다")
-            try:
-                top, files, manifest = build(split, req, exp, ev, bool(p.get("include_holdout_labels")),
-                                             bool(p.get("confirm_sensitive")))
-            except ValueError as e:
-                ns.abort(409, str(e))
-            except FileNotFoundError as e:
-                ns.abort(409, f"필요한 파일이 없습니다: {e.filename}")
-            export_id = A.new_id("export")
-            manifest["export_id"] = export_id
-            d = export_root() / export_id
-            d.mkdir(parents=True, exist_ok=True)
-            mbytes = _json(manifest)
-            with zipfile.ZipFile(d / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
-                for path, (data, _) in files.items():
-                    z.writestr(path, data)
-                z.writestr(f"{top}/export_manifest.json", mbytes)
-            (d / "export_manifest.json").write_bytes(mbytes)
+            export_id, _, manifest = create_export(request.get_json())
             return {"schema_version": V, "export_id": export_id,
                     "download_url": f"/api/export/{export_id}/download", "manifest": manifest}, 201
 
@@ -419,5 +543,25 @@ def register(A):
             z = next(d.glob("*.zip"))
             return Response(z.read_bytes(), mimetype="application/zip",
                             headers={"Content-Disposition": f'attachment; filename="{z.name}"'})
+
+    def experiment_zip(experiment_id, evaluation_id=None):
+        """GET /api/experiments/{id}/export?format=zip (experiment_export_api.py) 가 부릅니다.
+
+        실험의 분할·정답(Holdout 정답 제외)·삭제 요청·설정·일정·이력·지표·예측·Ablation·Holdout 예측·재현 스크립트를
+        zip 으로 묶어 바로 돌려줍니다 (POST /api/export/ 와 같은 내용, X-Export-Id 헤더로 manifest 조회 가능).
+        evaluation_id 를 비우면 이 실험의 가장 최근 최종 평가를 넣습니다 (없으면 넣지 않음).
+        """
+        e = db.session.get(A.Experiment, experiment_id)
+        if e is None:
+            ns.abort(404, f"{experiment_id} 실험이 없습니다")
+        if not evaluation_id:
+            mine = [r for r in holdout_evaluations(e.split_id) if r["experiment_id"] == experiment_id]
+            evaluation_id = mine[0]["evaluation_id"] if mine else None
+        export_id, zpath, _ = create_export({"split_id": e.split_id, "deletion_request_id": e.deletion_request_id,
+                                             "experiment_id": experiment_id, "evaluation_id": evaluation_id})
+        return Response(zpath.read_bytes(), mimetype="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="{zpath.name}"', "X-Export-Id": export_id})
+
+    A.experiment_export_zip = experiment_zip
 
     A.app.add_url_rule("/export", "export_page", lambda: render_template("export.html"))

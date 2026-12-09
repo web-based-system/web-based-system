@@ -8,10 +8,18 @@
       :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; }
       * { box-sizing: border-box; }
       body { margin:0; background:var(--bg); color:var(--text); font:14px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
-      header { padding:20px 24px 8px; max-width:1100px; margin:0 auto; }
+      header { padding:18px 24px 8px; max-width:1440px; margin:0 auto; }
       header h1 { margin:0; font-size:20px; }
       header p { margin:4px 0 0; color:var(--muted); line-height:1.5; }
-      main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:16px; }
+      main { max-width:1440px; margin:0 auto; padding:12px 16px 40px; }
+      .workspace { display:grid; grid-template-columns:360px minmax(0, 1fr); gap:16px; align-items:start; }
+      .sidebar { position:sticky; top:58px; max-height:calc(100vh - 70px); overflow-y:auto; display:grid; gap:12px; min-width:0; }
+      .sidebar section { padding:14px; }
+      .sidebar label { width:100%; }
+      .sidebar input:not([type="checkbox"]), .sidebar select { width:100%; min-width:0; }
+      .workspace-main { min-width:0; display:grid; gap:12px; }
+      @media (max-width: 1120px) { .workspace { grid-template-columns: 265px minmax(0, 1fr); gap: 12px; } }
+      @media (max-width: 700px) { .workspace { grid-template-columns: 1fr; } .sidebar { position:static; max-height:none; } }
       section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; min-width:0; }
       section h2 { margin:0 0 10px; font-size:16px; }
       .step { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; margin-right:6px; }
@@ -55,64 +63,60 @@
       </p>
     </header>
 
-    <main>
+    <main class="workspace">
+      <aside class="sidebar">
       <section>
-        <div class="warnbox">
-          ⚠️ <b>Holdout은 마지막 한 번만 쓰는 시험지입니다.</b> 결과를 보고 모델이나 방법을 다시 고르면
-          그 결과는 더 이상 믿을 수 없는 점수가 됩니다. 모델·방법 고르기는 삭제 실험 화면의 결과
-          (지울/남길/처음 보는 데이터)로 끝내고, 여기서는 고른 것을 <b>확정한 뒤 한 번만</b> 평가해 주세요.
-          같은 조합을 다시 평가하면 기록에 횟수와 경고가 남습니다. 오프라인에서 이미 끝낸 공식 M4 v2 결과(체크포인트)는 이 화면에서 불러올 수 없고, 웹에서 만든 M4 설정(Unlearning 개선 방법)만 평가할 수 있습니다. 빠른 미리보기로 만든 실험은 공식 결과로 쓰면 안 됩니다.
+        <div class="warnbox" style="font-size:12.5px">
+          ⚠️ <b>Holdout은 마지막 한 번만 쓰는 시험지입니다.</b> 모델·방법 선택을 끝낸 뒤 <b>확정하고 한 번만</b> 평가해 주세요.
+          같은 조합을 다시 평가하면 횟수와 경고가 남습니다.
         </div>
       </section>
 
       <section>
-        <h2><span class="step">1</span>평가할 모델과 방법 고르기</h2>
+        <h2 style="font-size:14px"><span class="step">1</span>평가할 모델과 방법 고르기</h2>
         <div class="row">
           <label>실험
             <select id="exp"><option value="">불러오는 중…</option></select>
           </label>
-          <label>학습 시점
-            <select id="hist">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label>방법
-            <select id="method">
-              <option value="M1">M1 Memory Deletion</option>
-              <option value="M2" selected>M2 Retain Fine-tuning</option>
-              <option value="M3">M3 Rollback + Replay</option>
-              <option value="M4">M4 Unlearning 개선 방법 (웹에서 만든 설정)</option>
-              <option value="M0">M0 Original (비교용)</option>
-            </select>
-          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+            <label>학습 시점
+              <select id="hist">
+                <option value="early">Early</option>
+                <option value="late">Late</option>
+              </select>
+            </label>
+            <label>방법
+              <select id="method">
+                <option value="M1">M1 Memory Deletion</option>
+                <option value="M2" selected>M2 Retain Fine-tuning</option>
+                <option value="M3">M3 Rollback + Replay</option>
+                <option value="M4">M4 Unlearning 개선 방법</option>
+                <option value="M0">M0 Original (비교용)</option>
+              </select>
+            </label>
+          </div>
           <label>다시 실행한 결과 (선택)
             <select id="run"><option value="">없음 — 실험 기본 결과 사용</option></select>
           </label>
         </div>
         <p class="hint" id="pick-info"></p>
-        <p class="hint">
-          CNN 모델(기본 B1 / 개선 B2)은 고른 실험이 쓴 모델로 정해집니다. 개선한 재학습(B3)은 '모델 개선' 화면에서
-          다시 실행한 결과를 위 목록에서 고르세요. 실험 목록은 <a href="/library">저장소</a>의 닉네임과 같은 실험입니다.
-        </p>
         <div class="row" style="margin-top:8px">
           <label>분할 파일 상태 확인
             <span id="files-info" class="hint" style="margin:0">고른 실험의 Holdout 파일을 확인합니다.</span>
           </label>
         </div>
         <details id="labels-box" style="margin-top:10px">
-          <summary>Holdout 정답 파일 올리기 · 교체 (holdout_labels.csv)</summary>
+          <summary>Holdout 정답 파일 올리기 · 교체</summary>
           <p class="hint">
-            열 이름은 <code>sample_id,label</code> 두 개, label 은 0~9 정수. 올리기 전에 형식·ID 일치(Holdout 입력 이미지와 정확히 같아야 함)·행 수·클래스 분포를 검사합니다.
-            정답 값 자체는 화면에 보여 주지 않고 클래스별 개수만 보여 줍니다. 교체하면 원래 파일은 <code>holdout/backup/</code>에 복사해 두고 해시만 기록합니다.
+            <code>sample_id,label</code> 형식 (0~9 정수). 정답 값은 표시하지 않고 형식·ID 일치만 검사합니다.
           </p>
           <div class="row">
             <input type="file" id="lab-file" accept=".csv,text/csv" />
-            <button class="ghost" id="lab-check" type="button">검사만 하기</button>
-            <button id="lab-save" type="button">올리기 / 교체</button>
+            <button class="ghost" id="lab-check" type="button" style="flex:1">검사만 하기</button>
+            <button id="lab-save" type="button" style="flex:1">올리기 / 교체</button>
           </div>
-          <label style="display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px;margin-top:6px">
-            <input type="checkbox" id="lab-confirm" /> 이미 최종 평가를 한 분할이어도 정답을 교체하는 데 동의합니다 (이전 평가 기록은 다시 계산되지 않음)
+          <label style="display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:12px;margin-top:6px">
+            <input type="checkbox" id="lab-confirm" /> 이미 평가한 분할이어도 교체에 동의합니다
           </label>
           <div class="msg" id="lab-msg"></div>
           <div id="lab-detail"></div>
@@ -122,34 +126,41 @@
       </section>
 
       <section>
-        <h2><span class="step">2</span>최종 평가 실행</h2>
-        <div class="stage" id="stages">
-          <div id="st1"><b>① 모델 확정</b><br /><small>고른 모델을 같은 설정으로 다시 만들고 저장된 실험 결과와 같은지 확인</small></div>
-          <div id="st2"><b>② 정답 없이 예측</b><br /><small>Holdout 이미지만 읽어 예측합니다. 정답 파일은 열지 않습니다</small></div>
-          <div id="st3"><b>③ 정답과 대조</b><br /><small>예측·모델 파일이 그대로인지 확인한 뒤 처음으로 정답을 엽니다</small></div>
-        </div>
-        <div class="row" style="margin-top:12px">
-          <label style="display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px">
-            <input type="checkbox" id="agree" /> 위 경고를 읽었고, 이 조합으로 최종 결과를 낼 준비가 되었습니다
+        <h2 style="font-size:14px"><span class="step">2</span>최종 평가 실행</h2>
+        <div class="row">
+          <label style="display:flex;flex-direction:row;align-items:flex-start;gap:6px;color:var(--text);font-size:12.5px">
+            <input type="checkbox" id="agree" style="margin-top:3px" /> 위 경고를 읽었고, 이 조합으로 최종 결과를 낼 준비가 되었습니다
           </label>
-          <button id="go" disabled>최종 평가 실행</button>
+          <button id="go" disabled style="width:100%">최종 평가 실행</button>
         </div>
         <div class="msg" id="run-msg"></div>
       </section>
+      </aside>
 
-      <section id="result" class="hidden">
-        <h2><span class="step">3</span>최종 결과</h2>
-        <div id="result-body"></div>
-      </section>
+      <div class="workspace-main">
+        <section>
+          <h2 style="margin-bottom:4px">평가 진행 단계</h2>
+          <div class="stage" id="stages">
+            <div id="st1"><b>① 모델 확정</b><br /><small>고른 모델을 같은 설정으로 다시 만들고 저장된 실험 결과와 같은지 확인</small></div>
+            <div id="st2"><b>② 정답 없이 예측</b><br /><small>Holdout 이미지만 읽어 예측합니다. 정답 파일은 열지 않습니다</small></div>
+            <div id="st3"><b>③ 정답과 대조</b><br /><small>예측·모델 파일이 그대로인지 확인한 뒤 처음으로 정답을 엽니다</small></div>
+          </div>
+        </section>
 
-      <section>
-        <h2><span class="step">4</span>지금까지의 최종 평가 기록</h2>
-        <table id="hist-table">
-          <thead><tr><th>시각</th><th>실험</th><th>모델</th><th>방법</th><th>횟수</th><th>Accuracy</th><th>Prediction Gap</th><th>Gap Reduction</th><th></th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p class="hint" id="hist-empty">아직 없습니다.</p>
-      </section>
+        <section id="result" class="hidden">
+          <h2><span class="step">3</span>최종 결과</h2>
+          <div id="result-body"></div>
+        </section>
+
+        <section>
+          <h2><span class="step">4</span>지금까지의 최종 평가 기록</h2>
+          <table id="hist-table">
+            <thead><tr><th>시각</th><th>실험</th><th>모델</th><th>방법</th><th>횟수</th><th>Accuracy</th><th>Prediction Gap</th><th>Gap Reduction</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="hint" id="hist-empty">아직 없습니다.</p>
+        </section>
+      </div>
     </main>
 
     <script>
@@ -194,6 +205,12 @@
       function syncRunFields() {
         const useRun = !!$("run").value;
         $("hist").disabled = $("method").disabled = useRun;
+        const e0 = curExp();
+        // M4 는 Unlearning 방법 ID 로 실행한 실험에서만 고를 수 있습니다
+        const m4opt = $("method").querySelector('option[value="M4"]');
+        m4opt.disabled = !(e0 && e0.has_m4);
+        m4opt.textContent = "M4 Unlearning 개선 방법 (웹에서 만든 설정)" + (e0 && e0.has_m4 ? (e0.m4_name ? " · " + e0.m4_name : "") : " — 이 실험에는 없음");
+        if (m4opt.disabled && $("method").value === "M4") $("method").value = "M2";
         const e = curExp(), t = target();
         if (!e || !t) { $("pick-info").textContent = ""; $("go").disabled = true; return; }
         const used = e.evaluations[key()] || 0;

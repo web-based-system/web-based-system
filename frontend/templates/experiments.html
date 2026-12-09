@@ -47,8 +47,8 @@
         font-size: 14px;
       }
       header {
-        padding: 20px 24px 8px;
-        max-width: 1100px;
+        padding: 18px 24px 8px;
+        max-width: 1440px;
         margin: 0 auto;
       }
       header h1 {
@@ -68,11 +68,134 @@
         margin-right: 12px;
       }
       main {
-        max-width: 1100px;
+        max-width: 1440px;
         margin: 0 auto;
         padding: 12px 16px 40px;
+      }
+      .workspace {
         display: grid;
+        grid-template-columns: 310px minmax(0, 1fr);
         gap: 16px;
+        align-items: start;
+      }
+      .sidebar {
+        position: sticky;
+        top: 58px;
+        max-height: calc(100vh - 70px);
+        overflow-y: auto;
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .sidebar section {
+        padding: 14px;
+      }
+      .sidebar label {
+        width: 100%;
+      }
+      .sidebar label.check {
+        width: auto;
+      }
+      .sidebar input[type="text"],
+      .sidebar select {
+        width: 100%;
+        min-width: 0;
+      }
+      .sidebar .row {
+        gap: 8px;
+      }
+      .sidebar .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin: 10px 0 0;
+      }
+      .sidebar .card {
+        min-width: 0;
+        padding: 6px 8px;
+      }
+      .sidebar .card .k {
+        font-size: 11px;
+      }
+      .sidebar .card .v {
+        font-size: 12px;
+        word-break: break-all;
+      }
+      .run-details summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 14px;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .run-details summary::-webkit-details-marker {
+        display: none;
+      }
+      .run-details summary::after {
+        content: "▾";
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .run-details:not([open]) summary::after {
+        content: "▸";
+      }
+      .workspace-main {
+        min-width: 0;
+        display: grid;
+        gap: 12px;
+      }
+      .res-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px;
+        position: sticky;
+        top: 58px;
+        z-index: 20;
+      }
+      .res-tabs button {
+        flex: 1 1 130px;
+        background: transparent;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 13px;
+        padding: 8px 12px;
+        border-radius: 7px;
+      }
+      .res-tabs button:hover {
+        background: #f2f5fb;
+        color: var(--text);
+      }
+      .res-tabs button.on {
+        background: var(--accent);
+        color: #fff;
+      }
+      .tab-pane {
+        display: none;
+      }
+      .tab-pane.active {
+        display: block;
+      }
+      @media (max-width: 1120px) {
+        .workspace {
+          grid-template-columns: 245px minmax(0, 1fr);
+          gap: 12px;
+        }
+      }
+      @media (max-width: 700px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+        .sidebar,
+        .res-tabs {
+          position: static;
+          max-height: none;
+        }
       }
       section {
         background: var(--card);
@@ -216,8 +339,9 @@
       }
       .three {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         gap: 14px;
+        margin-top: 12px;
       }
       .three > div { min-width: 0; }
       .three h3 { margin: 6px 0 2px; font-size: 13px; }
@@ -372,86 +496,150 @@
       </p>
     </header>
 
-    <main>
-      <!-- 1. 실험 실행 / 불러오기 -->
-      <section>
-        <h2><span class="step">1</span>새 실험 시작 또는 지난 실험 열기</h2>
-        <div class="row">
-          <label
-            >분할 ID
-            <input
-              id="split-id"
-              type="text"
-              placeholder="예: split_20835ba5092846d1"
-          /></label>
-          <label
-            >삭제 요청 ID
-            <input
-              id="del-id"
-              type="text"
-              placeholder="예: del_b82078ff561eaf12"
-          /></label>
-          <label
-            >Base 모델 ID (선택)
-            <input
-              id="model-id"
-              type="text"
-              placeholder="비워 두면 처음부터 새로 학습"
-          /></label>
-          <label
-            >Unlearning 방법 ID (선택)
-            <input
-              id="um-id"
-              type="text"
-              placeholder="비워 두면 M3 까지만 · 예: um_3f2a..."
-          /></label>
-          <label
-            >시드
-            <select id="seed">
-              <option value="21">21</option>
-              <option value="42">42</option>
-            </select>
-          </label>
-          <label
-            >실행 모드
-            <select id="run-mode">
-              <option value="mock">mock (빠른 확인용)</option>
-              <option value="research">research (정식 결과)</option>
-            </select>
-          </label>
-          <button id="btn-run">실험 실행</button>
+    <main class="workspace">
+      <!-- 왼쪽 고정 사이드바: 실험 열기 · 새 실험 실행(접기) · 실시간 결과 필터 -->
+      <aside class="sidebar">
+        <section>
+          <h2 style="font-size: 14px; margin-bottom: 8px"><span class="step">1</span>실험 불러오기</h2>
+          <div class="row">
+            <label
+              >실험 ID
+              <input
+                id="exp-id"
+                type="text"
+                list="recent-exps"
+                placeholder="예: exp_3f2a..."
+            /></label>
+            <datalist id="recent-exps"></datalist>
+            <button class="ghost" id="btn-load" style="width: 100%">지난 실험 열기</button>
+          </div>
+          <div id="job" class="hidden">
+            <div class="progress"><div id="job-bar"></div></div>
+          </div>
+          <div id="msg-exp" class="msg"></div>
+          <div class="cards hidden" id="exp-cards"></div>
+        </section>
+
+        <section>
+          <details id="run-panel" class="run-details" open>
+            <summary><span>새 실험 실행 설정</span></summary>
+            <div class="row" style="margin-top: 10px">
+              <label
+                >분할 ID
+                <input
+                  id="split-id"
+                  type="text"
+                  placeholder="예: split_20835ba5092846d1"
+              /></label>
+              <label
+                >삭제 요청 ID
+                <input
+                  id="del-id"
+                  type="text"
+                  placeholder="예: del_b82078ff561eaf12"
+              /></label>
+              <label
+                >Base 모델 ID (선택)
+                <input
+                  id="model-id"
+                  type="text"
+                  placeholder="비워 두면 처음부터 새로 학습"
+              /></label>
+              <label
+                >Unlearning 방법 ID (선택)
+                <input
+                  id="um-id"
+                  type="text"
+                  placeholder="비워 두면 M3 까지만 · 예: um_3f2a..."
+              /></label>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%">
+                <label
+                  >시드
+                  <select id="seed">
+                    <option value="21">21</option>
+                    <option value="42">42</option>
+                  </select>
+                </label>
+                <label
+                  >실행 모드
+                  <select id="run-mode">
+                    <option value="mock">mock (빠른 확인)</option>
+                    <option value="research">research (정식)</option>
+                  </select>
+                </label>
+              </div>
+              <button id="btn-run" style="width: 100%">실험 실행</button>
+            </div>
+            <p class="note">
+              Early·Late 모델과 기준 모델(Reference)을 학습한 뒤 M1~M3(방법 ID 입력 시 M4 포함)를 적용합니다.
+            </p>
+          </details>
+        </section>
+
+        <!-- 실시간 결과 필터 (오른쪽 그래프·표에 즉시 반영) -->
+        <section id="side-filters" class="hidden">
+          <h2 style="font-size: 14px; margin-bottom: 8px">결과 필터 · 보기 설정</h2>
+          <div class="row" style="gap: 10px">
+            <div style="width: 100%">
+              <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">학습 시점</div>
+              <div class="row" style="gap: 12px">
+                <label class="check" style="width: auto"><input type="checkbox" name="hist" value="early" checked />Early</label>
+                <label class="check" style="width: auto"><input type="checkbox" name="hist" value="late" checked />Late</label>
+              </div>
+            </div>
+            <div style="width: 100%">
+              <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">방법</div>
+              <div class="row" style="gap: 8px 10px" id="method-checks"></div>
+            </div>
+            <label
+              >Gap · MIA 기준 집합
+              <select id="cmp-subset">
+                <option value="forget">Forget</option>
+                <option value="retain">Retain</option>
+                <option value="test">Public Test</option>
+              </select>
+            </label>
+            <label
+              >비용 기준 (점도표 X축)
+              <select id="cmp-cost">
+                <option value="seconds">실행 시간 (초)</option>
+                <option value="gradient_updates">Gradient Update 수</option>
+                <option value="checkpoint_bytes">Checkpoint 용량</option>
+              </select>
+            </label>
+            <label
+              >예측 기준
+              <select class="basis">
+                <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+                <option value="cnn">CNN 만</option>
+              </select>
+            </label>
+            <p class="note" style="margin: 0; line-height: 1.45">
+              M1은 Memory Bank(20%)만 삭제하므로 <b>결합</b>에서만 효과가 나타나고, <b>CNN 만</b>에서는 M0와 같습니다.
+            </p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 오른쪽 메인 결과 영역: 탭 전환 -->
+      <div class="workspace-main">
+        <section id="empty-guide">
+          <h2>실험 결과가 여기에 표시됩니다</h2>
+          <p class="note" style="font-size: 13px">
+            왼쪽에서 <b>지난 실험 열기</b>로 기존 실험을 불러오거나, <b>새 실험 실행 설정</b>을 채워 실행하세요.
+            결과가 로드되면 상단 탭으로 <b>삭제 결과 비교 · 학습 이력 · 이미지별 변화 · Ablation</b>을 스크롤 없이 전환해 볼 수 있습니다.
+          </p>
+        </section>
+
+        <div id="res-tabs" class="res-tabs hidden" role="tablist">
+          <button type="button" data-pane="sec-compare" class="on">삭제 결과 비교</button>
+          <button type="button" data-pane="sec-history">학습 이력</button>
+          <button type="button" data-pane="sec-samples">이미지별 변화</button>
+          <button type="button" data-pane="sec-ablation" id="tab-ablation" class="hidden">Ablation (M4)</button>
         </div>
-        <div class="row" style="margin-top: 10px">
-          <label
-            >실험 ID
-            <input
-              id="exp-id"
-              type="text"
-              list="recent-exps"
-              placeholder="예: exp_3f2a..."
-          /></label>
-          <datalist id="recent-exps"></datalist>
-          <button class="ghost" id="btn-load">지난 실험 열기</button>
-        </div>
-        <div id="job" class="hidden">
-          <div class="progress"><div id="job-bar"></div></div>
-        </div>
-        <div id="msg-exp" class="msg"></div>
-        <div class="cards hidden" id="exp-cards"></div>
-        <p class="note">
-          실험을 실행하면 같은 출발점에서 모델을 네 번 학습합니다. 지울 데이터를
-          학습 초반에 본 모델(Early)과 후반에 본 모델(Late), 그리고 비교 기준으로
-          지울 데이터를 아예 보지 않은 모델 두 개입니다. 그다음 Early · Late 모델에
-          세 가지 삭제 방법(M1 · M2 · M3)을 각각 적용해 결과를 모읍니다.
-          "Unlearning 방법 ID"를 넣으면 <a href="/unlearning-improve">Unlearning 개선</a>에서 만든 M4 를 한 가지 더 적용해
-          M0 ~ M4 를 함께 비교합니다 (비워 두면 M3 까지만).
-          "시작 모델"을 비워 두면 출발점이 될 모델부터 새로 학습하고, 이미 학습해 둔 모델을
-          고르면 그 모델에서 바로 시작합니다.
-        </p>
-      </section>
 
       <!-- 2. V2 학습 이력 -->
-      <section id="sec-history" class="hidden">
+      <section id="sec-history" class="tab-pane">
         <h2><span class="step">2</span>학습 과정 살펴보기</h2>
         <div class="row">
           <div>
@@ -543,55 +731,11 @@
       </section>
 
       <!-- 3. V3 Unlearning 결과 비교 -->
-      <section id="sec-compare" class="hidden">
-        <h2><span class="step">3</span>삭제 방법별 결과 비교</h2>
-        <div class="row" style="gap: 18px">
-          <div>
-            <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
-              학습 시점
-            </div>
-            <div class="row" style="gap: 12px">
-              <label class="check"
-                ><input type="checkbox" name="hist" value="early" checked />Early</label
-              >
-              <label class="check"
-                ><input type="checkbox" name="hist" value="late" checked />Late</label
-              >
-            </div>
-          </div>
-          <div>
-            <div style="color: var(--muted); font-size: 12px; margin-bottom: 4px">
-              방법
-            </div>
-            <div class="row" style="gap: 12px" id="method-checks"></div>
-          </div>
-          <label
-            >Gap · MIA 기준 집합
-            <select id="cmp-subset">
-              <option value="forget">Forget</option>
-              <option value="retain">Retain</option>
-              <option value="test">Public Test</option>
-            </select>
-          </label>
-          <label
-            >비용 기준 (X축)
-            <select id="cmp-cost">
-              <option value="seconds">실행 시간 (초)</option>
-              <option value="gradient_updates">Gradient Update 수</option>
-              <option value="checkpoint_bytes">Checkpoint 용량</option>
-            </select>
-          </label>
-          <label
-            >예측 기준
-            <select class="basis">
-              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
-              <option value="cnn">CNN 만</option>
-            </select>
-          </label>
-        </div>
-        <div class="msg" id="msg-cmp"></div>
+      <section id="sec-compare" class="tab-pane">
+        <h2>삭제 방법별 결과 비교</h2>
+        <div class="msg" id="msg-cmp" style="margin-top: 0"></div>
 
-        <!-- Grouped Bar Chart: Accuracy -->
+        <!-- 1행: Accuracy · Prediction Gap · MIA ROC -->
         <div class="three">
           <div>
             <h3>Accuracy (Forget / Retain / Public Test)</h3>
@@ -604,16 +748,44 @@
             </div>
           </div>
           <div>
-            <!-- Scatter Plot: 계산 비용 vs Prediction Gap -->
-            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
-            <div class="chart" id="scatter"></div>
-            <div class="legend" id="method-legend"></div>
+            <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+            <div class="chart" id="gap-bars"></div>
+            <div class="legend">
+              <span><i style="background: var(--forget)"></i>Forget</span>
+              <span><i style="background: var(--retain)"></i>Retain</span>
+              <span><i style="background: var(--test)"></i>Public Test</span>
+              <span>낮을수록 Reference 와 비슷함</span>
+            </div>
           </div>
           <div>
             <!-- ROC Curve: MIA -->
             <h3>MIA ROC 곡선 (Loss 기반)</h3>
             <div class="chart" id="roc"></div>
             <div class="legend" id="roc-legend"></div>
+          </div>
+        </div>
+
+        <!-- 2행: Gradient Update 수 · 계산 비용 · 계산 비용 vs Prediction Gap -->
+        <div class="three">
+          <div>
+            <h3>Gradient Update 수</h3>
+            <div class="chart" id="update-bars"></div>
+            <div class="legend">
+              <span>낮을수록 연산량이 적음 (계산 비용의 핵심 요인)</span>
+            </div>
+          </div>
+          <div>
+            <h3>계산 비용 (실행 시간 · 초)</h3>
+            <div class="chart" id="cost-bars"></div>
+            <div class="legend">
+              <span>낮을수록 빠름 · 막대를 누르면 표에서 선택</span>
+            </div>
+          </div>
+          <div>
+            <!-- Scatter Plot: 계산 비용 vs Prediction Gap -->
+            <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+            <div class="chart" id="scatter"></div>
+            <div class="legend" id="method-legend"></div>
           </div>
         </div>
 
@@ -658,7 +830,7 @@
       </section>
 
       <!-- 4. 개별 이미지 예측 원자료 -->
-      <section id="sec-samples" class="hidden">
+      <section id="sec-samples" class="tab-pane">
         <h2><span class="step">4</span>이미지 하나하나의 예측 변화</h2>
         <p class="note" style="margin-top: 0">지울/남길 데이터를 나눠 골라 보고, 잘 잊었는지·잘 유지됐는지 판정과 실패 사례 순위를 보려면
           <a href="/cases" id="cases-link">이미지별 결과 · 실패 사례</a> 화면을 여세요.</p>
@@ -724,13 +896,13 @@
       </section>
 
       <!-- 5. Ablation (Unlearning 방법 ID 가 있는 실험일 때만) -->
-      <section id="sec-ablation" class="hidden">
-        <h2><span class="step">5</span>Ablation 결과 (M4 의 요소별 효과)</h2>
+      <section id="sec-ablation" class="tab-pane">
+        <h2>Ablation 결과 (M4 의 요소별 효과)</h2>
         <p class="note" style="margin-top: 0">'Unlearning 방법 ID' 가 있는 실험이라 M4 를 변형(이력 제거 · 배정 뒤집기 · Update 균등 · 복원 끔)으로 다시 계산해 비교할 수 있습니다.
-          저장된 결과가 있으면 바로 보이고, 없으면 'Ablation 실행'을 누르세요. 전체 화면은 <a href="/ablation" id="ablation-link">Ablation</a> 메뉴에서도 볼 수 있습니다.</p>
+          저장된 결과가 있으면 바로 보이고, 없으면 'Ablation 실행'을 누르세요. <a href="/ablation" id="ablation-link">별도 화면으로 열기 ↗</a></p>
         <div id="ablation-panel"></div>
       </section>
-
+      </div>
     </main>
 
     <script>
@@ -868,6 +1040,8 @@
         `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.min(w, 520)}px">`;
       const svgOpenSm = (w, h) =>
         `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.55)}px">`;
+      const svgOpenBar = (w, h, pxH = 240) =>
+        `<svg viewBox="0 0 ${w} ${h}" style="height:${pxH}px;width:${Math.round((w / h) * pxH)}px;min-width:100%">`;
 
       // ------------------------------------------------------------------ 1. 실험
       function rememberExperiment(id) {
@@ -989,8 +1163,11 @@
         setupMethodChecks(metrics.rows.some((r) => r.method === "M4")); // M4 는 방법 ID 로 실험했을 때만
         setupHistory();
         drawCompare();
-        for (const s of ["sec-history", "sec-compare", "sec-samples"])
-          $(s).classList.remove("hidden");
+        $("empty-guide").classList.add("hidden");
+        $("res-tabs").classList.remove("hidden");
+        $("side-filters").classList.remove("hidden");
+        $("run-panel").open = false;
+        setResultTab("sec-compare");
         syncAblation();
         setMsg(
           "msg-exp",
@@ -1274,15 +1451,18 @@
           rows.length ? "" : "시점과 삭제 방법을 하나 이상 골라 주세요.",
         );
         drawGroupedBars(rows);
-        drawScatter(rows);
+        drawGapBars(rows);
         drawRoc(rows);
+        drawMetricBars("cost-bars", rows, (r) => r.cost && r.cost.seconds, "실행 시간 (초)", (v) => num(v, 1) + "s");
+        drawScatter(rows);
+        drawMetricBars("update-bars", rows, (r) => r.cost && r.cost.gradient_updates, "Gradient Update 수", (v) => fmt(Math.round(v)));
         drawCompareTable(rows);
         drawClasswise();
       }
 
       // Grouped Bar Chart: 학습·방법마다 Forget / Retain / Test 막대 3개
       function drawGroupedBars(rows) {
-        const W = Math.max(440, rows.length * 66 + 56),
+        const W = Math.max(420, rows.length * 82 + 56),
           H = 300,
           L = 46,
           R = 10,
@@ -1290,8 +1470,8 @@
           B = 42;
         const y = scale(0, 1, H - B, T);
         const gw = (W - L - R) / Math.max(rows.length, 1);
-        const bw = Math.min(22, (gw - 14) / 3);
-        let s = svgOpenSm(W, H);
+        const bw = Math.min(22, (gw - 16) / 3);
+        let s = svgOpenBar(W, H);
         s += yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
         s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy</text>`;
         rows.forEach((r, i) => {
@@ -1312,6 +1492,85 @@
         bindClicks($("bars"));
       }
 
+      // Grouped Bar Chart: 학습·방법마다 Forget / Retain / Test Prediction Gap 막대 3개
+      function drawGapBars(rows) {
+        const W = Math.max(420, rows.length * 82 + 56),
+          H = 300,
+          L = 48,
+          R = 10,
+          T = 14,
+          B = 42;
+        const hi =
+          Math.max(
+            ...rows.flatMap((r) => ["forget", "retain", "test"].map((sub) => gapOf(r, sub) || 0)),
+            0.02,
+          ) * 1.18;
+        const y = scale(0, hi, H - B, T);
+        const gw = (W - L - R) / Math.max(rows.length, 1);
+        const bw = Math.min(22, (gw - 16) / 3);
+        let s = svgOpenBar(W, H);
+        s += yAxis(niceTicks(0, hi, 4), y, L, W - R, (t) => Number(t).toFixed(2));
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
+        rows.forEach((r, i) => {
+          const key = rowKey(r);
+          const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
+          const sel = selectedRow === key;
+          if (sel)
+            s += `<rect x="${L + i * gw + 2}" y="${T}" width="${gw - 4}" height="${H - B - T}" fill="#e9eef8" rx="4"/>`;
+          ["forget", "retain", "test"].forEach((sub, j) => {
+            const v = gapOf(r, sub);
+            if (v == null) return;
+            s += `<rect class="clickable" data-key="${key}" x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - B - y(v))}" fill="var(--${sub})"><title>${rowName(r)} · ${SUBSET_NAMES[sub]} Gap ${num(v)}</title></rect>`;
+          });
+          s += `<text class="clickable" data-key="${key}" x="${L + i * gw + gw / 2}" y="${H - B + 15}" text-anchor="middle" style="fill:${sel ? "var(--accent)" : "var(--text)"}">${HISTORY_NAMES[r.history]}</text>`;
+          s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 30}" text-anchor="middle" style="fill:${METHODS[r.method] ? METHODS[r.method].color : "#888"};font-weight:600">${r.method}</text>`;
+        });
+        $("gap-bars").innerHTML = s + "</svg>";
+        bindClicks($("gap-bars"));
+      }
+
+      // Single Bar Chart: 학습·방법별 단일 비용 지표 (실행 시간 · Gradient Update 수)
+      function drawMetricBars(elId, rows, getter, yLabel, fmtVal) {
+        const vals = rows.map(getter);
+        const valid = vals.filter((v) => v != null);
+        if (!valid.length) {
+          $(elId).innerHTML = `<p class="note">표시할 값이 없습니다.</p>`;
+          return;
+        }
+        const W = Math.max(420, rows.length * 76 + 60),
+          H = 300,
+          L = 52,
+          R = 12,
+          T = 16,
+          B = 42;
+        const hi = Math.max(...valid, 1) * 1.18;
+        const y = scale(0, hi, H - B, T);
+        const gw = (W - L - R) / Math.max(rows.length, 1);
+        const bw = Math.min(34, Math.max(14, gw - 20));
+        let s = svgOpenBar(W, H);
+        s += yAxis(niceTicks(0, hi, 4), y, L, W - R, (t) => fmt(t));
+        s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+        s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+        rows.forEach((r, i) => {
+          const key = rowKey(r);
+          const cx = L + i * gw + gw / 2;
+          const sel = selectedRow === key;
+          const c = METHODS[r.method] ? METHODS[r.method].color : "#888";
+          if (sel)
+            s += `<rect x="${L + i * gw + 2}" y="${T}" width="${gw - 4}" height="${H - B - T}" fill="#e9eef8" rx="4"/>`;
+          const v = vals[i];
+          if (v != null) {
+            const h = Math.max(v > 0 ? 2 : 0, H - B - y(v));
+            s += `<rect class="clickable" data-key="${key}" x="${cx - bw / 2}" y="${H - B - h}" width="${bw}" height="${h}" fill="${c}" rx="2"><title>${rowName(r)} · ${yLabel} ${fmtVal(v)}</title></rect>`;
+            s += `<text x="${cx}" y="${H - B - h - 4}" text-anchor="middle" style="font-size:10px;fill:var(--text)">${fmtVal(v)}</text>`;
+          }
+          s += `<text class="clickable" data-key="${key}" x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${sel ? "var(--accent)" : "var(--text)"}">${HISTORY_NAMES[r.history]}</text>`;
+          s += `<text x="${cx}" y="${H - B + 30}" text-anchor="middle" style="fill:${c};font-weight:600">${r.method}</text>`;
+        });
+        $(elId).innerHTML = s + "</svg>";
+        bindClicks($(elId));
+      }
+
       function bindClicks(el) {
         el.querySelectorAll("[data-key]").forEach((n) =>
           n.addEventListener("click", () => selectRow(n.dataset.key)),
@@ -1328,7 +1587,7 @@
         const pts = rows.filter(
           (r) => r.cost && r.cost[costKey] != null && gapOf(r, sub) != null,
         );
-        const W = 440,
+        const W = 420,
           H = 300,
           L = 52,
           R = 16,
@@ -1372,7 +1631,7 @@
       // ROC Curve: MIA. 대각선(AUC 0.5)에 가까울수록 Episode 를 구별하기 어렵습니다.
       function drawRoc(rows) {
         const pts = rows.filter((r) => r.mia && r.mia.fpr && r.mia.fpr.length);
-        const W = 440,
+        const W = 420,
           H = 300,
           L = 46,
           R = 16,
@@ -1592,6 +1851,18 @@
         );
       }
 
+      function setResultTab(paneId) {
+        document.querySelectorAll("#res-tabs button").forEach((b) =>
+          b.classList.toggle("on", b.dataset.pane === paneId),
+        );
+        document.querySelectorAll(".tab-pane").forEach((p) =>
+          p.classList.toggle("active", p.id === paneId),
+        );
+      }
+      document.querySelectorAll("#res-tabs button").forEach((b) =>
+        b.addEventListener("click", () => setResultTab(b.dataset.pane)),
+      );
+
       // ------------------------------------------------------------------ 버튼 연결
       $("btn-run").addEventListener("click", (e) =>
         run(e.target, "msg-exp", createExperiment),
@@ -1664,8 +1935,11 @@
         function syncAblation() {
           const mid = $("um-id").value.trim();
           const on = !!(experiment && experiment.status === "succeeded" && mid);
-          $("sec-ablation").classList.toggle("hidden", !on);
-          if (!on) return;
+          $("tab-ablation").classList.toggle("hidden", !on);
+          if (!on) {
+            if ($("sec-ablation").classList.contains("active")) setResultTab("sec-compare");
+            return;
+          }
           $("ablation-link").href = `/ablation?exp=${encodeURIComponent(experiment.experiment_id)}&unlearning_method_id=${encodeURIComponent(mid)}`;
           ablationPanel.setContext({ exp: experiment.experiment_id, mid });
         }

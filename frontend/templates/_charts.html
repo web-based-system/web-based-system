@@ -10,7 +10,7 @@
   .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-top: 14px; }
-  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 10px; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 12px; }
   .three > div { min-width: 0; }
   .three h3 { margin: 6px 0 2px; font-size: 13px; }
   .three .legend { margin: 4px 0 0; gap: 8px 10px; font-size: 11px; }
@@ -24,6 +24,7 @@
     const fmt = (n) => (n == null ? "–" : n.toLocaleString("ko-KR"));
     const NAMES = { forget: "Forget", retain: "Retain", test: "Public Test" };
     const svgOpen = (w, h) => `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.55)}px">`;
+    const svgOpenBar = (w, h, pxH = 240) => `<svg viewBox="0 0 ${w} ${h}" style="height:${pxH}px;width:${Math.round((w / h) * pxH)}px;min-width:100%">`;
     function niceTicks(lo, hi, count = 5) {
       if (hi === lo) return [lo];
       const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -39,9 +40,9 @@
     // Grouped Bar Chart: 방법마다 Forget / Retain / Test 막대 3개
     function bars(el, rows) {
       if (!rows.length) return empty(el, "아직 결과가 없습니다.");
-      const W = Math.max(440, rows.length * 66 + 56), H = 300, L = 46, R = 10, T = 12, B = 42;
-      const y = scale(0, 1, H - B, T), gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 14) / 3);
-      let s = svgOpen(W, H) + yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
+      const W = Math.max(420, rows.length * 82 + 56), H = 300, L = 46, R = 10, T = 12, B = 42;
+      const y = scale(0, 1, H - B, T), gw = (W - L - R) / rows.length, bw = Math.min(24, (gw - 16) / 3);
+      let s = svgOpenBar(W, H) + yAxis([0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => t * 100 + "%");
       s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Accuracy</text>`;
       rows.forEach((r, i) => {
         const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
@@ -55,11 +56,55 @@
       el.innerHTML = s + "</svg>";
     }
 
+    // Grouped Bar Chart: 방법마다 Forget / Retain / Test Prediction Gap 막대 3개
+    function gapBars(el, rows) {
+      if (!rows.length) return empty(el, "아직 결과가 없습니다.");
+      const W = Math.max(420, rows.length * 82 + 56), H = 300, L = 48, R = 10, T = 14, B = 42;
+      const hi = Math.max(...rows.flatMap((r) => ["forget", "retain", "test"].map((s) => (r.gap && r.gap[s]) || 0)), 0.02) * 1.18;
+      const y = scale(0, hi, H - B, T), gw = (W - L - R) / rows.length, bw = Math.min(24, (gw - 16) / 3);
+      let s = svgOpenBar(W, H) + yAxis(niceTicks(0, hi, 4), y, L, W - R, (t) => Number(t).toFixed(2));
+      s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
+      rows.forEach((r, i) => {
+        const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
+        ["forget", "retain", "test"].forEach((sub, j) => {
+          const v = r.gap && r.gap[sub]; if (v == null) return;
+          s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - B - y(v))}" fill="var(--${sub})"><title>${r.label} · ${NAMES[sub]} Gap ${numf(v)}</title></rect>`;
+          s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle" style="font-size:10px">${v.toFixed(2)}</text>`;
+        });
+        s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${r.short}</text>`;
+      });
+      el.innerHTML = s + "</svg>";
+    }
+
+    // Single Bar Chart: 항목마다 단일 수치 막대 (실행 시간 · Gradient Update 수 등)
+    function metricBars(el, rows, getter, { yLabel = "", format = (v) => fmt(v), emptyMsg = "표시할 값이 없습니다." } = {}) {
+      const vals = rows.map((r) => getter(r));
+      const valid = vals.filter((v) => v != null);
+      if (!valid.length) return empty(el, emptyMsg);
+      const W = Math.max(420, rows.length * 76 + 60), H = 300, L = 52, R = 12, T = 16, B = 42;
+      const hi = Math.max(...valid, 1) * 1.18;
+      const y = scale(0, hi, H - B, T), gw = (W - L - R) / Math.max(rows.length, 1), bw = Math.min(34, Math.max(14, gw - 20));
+      let s = svgOpenBar(W, H) + yAxis(niceTicks(0, hi, 4), y, L, W - R, (t) => fmt(t));
+      s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+      if (yLabel) s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+      rows.forEach((r, i) => {
+        const cx = L + i * gw + gw / 2;
+        const v = vals[i];
+        if (v != null) {
+          const h = Math.max(v > 0 ? 2 : 0, H - B - y(v));
+          s += `<rect x="${cx - bw / 2}" y="${H - B - h}" width="${bw}" height="${h}" fill="${r.color}" rx="2"><title>${r.label} · ${yLabel} ${format(v)}</title></rect>`;
+          s += `<text x="${cx}" y="${H - B - h - 4}" text-anchor="middle" style="font-size:10px;fill:var(--text)">${format(v)}</text>`;
+        }
+        s += `<text x="${cx}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${r.short}</text>`;
+      });
+      el.innerHTML = s + "</svg>";
+    }
+
     // Scatter Plot: x = 계산 비용, y = Prediction Gap
-    function scatter(el, rows, sub, costKey, costLabel) {
+    function scatter(el, rows, sub, costKey, costLabel, opts = {}) {
       const pts = rows.filter((r) => r.cost && r.cost[costKey] != null && r.gap && r.gap[sub] != null);
       if (!pts.length) return empty(el, "표시할 점이 없습니다 (비용 값이 없는 방법은 제외됩니다).");
-      const W = 440, H = 300, L = 52, R = 16, T = 14, B = 40;
+      const W = opts.W || 420, H = opts.H || 300, L = 52, R = 16, T = 14, B = 40;
       const xhi = Math.max(...pts.map((r) => r.cost[costKey]), 1) * 1.15;
       const yhi = Math.max(...pts.map((r) => r.gap[sub]), 0.01) * 1.15;
       const x = scale(0, xhi, L, W - R), y = scale(0, yhi, H - B, T);
@@ -80,7 +125,7 @@
     function roc(el, legendEl, rows) {
       const pts = rows.filter((r) => r.fpr && r.fpr.length);
       if (!pts.length) { legendEl.innerHTML = ""; return empty(el, "ROC 곡선 데이터가 없습니다."); }
-      const W = 440, H = 300, L = 46, R = 16, T = 14, B = 40, S = Math.min(W - L - R, H - T - B);
+      const W = 420, H = 300, L = 46, R = 16, T = 14, B = 40, S = Math.min(W - L - R, H - T - B);
       const x = scale(0, 1, L, L + S), y = scale(0, 1, T + S, T);
       let s = svgOpen(W, H) + yAxis([0, 0.5, 1], y, L, L + S, (t) => t);
       for (const t of [0, 0.5, 1]) s += `<text x="${x(t)}" y="${T + S + 15}" text-anchor="middle">${t}</text>`;
@@ -94,6 +139,6 @@
       el.innerHTML = s + "</svg>";
       legendEl.innerHTML = pts.map((r) => `<span><i style="background:${r.color}"></i>${r.label} AUC ${numf(r.auc)}</span>`).join("") + `<span>대각선 = AUC 0.5</span>`;
     }
-    return { bars, scatter, roc };
+    return { bars, gapBars, metricBars, scatter, roc };
   })();
 </script>

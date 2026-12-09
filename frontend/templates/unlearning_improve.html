@@ -13,10 +13,32 @@
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px;
         font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
-      header { padding: 20px 24px 8px; max-width: 1100px; margin: 0 auto; }
+      header { padding: 18px 24px 8px; max-width: 1440px; margin: 0 auto; }
       header h1 { margin: 0; font-size: 20px; }
       header p { margin: 4px 0 0; color: var(--muted); }
-      main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 16px; }
+      main { max-width: 1440px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 14px; }
+      .workspace { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start; }
+      .sidebar { position: sticky; top: 58px; max-height: calc(100vh - 70px); overflow-y: auto; display: grid; gap: 12px; min-width: 0; }
+      .sidebar section { padding: 14px; }
+      .sidebar label { width: 100%; }
+      .sidebar label.check { width: auto; }
+      .sidebar input:not([type="checkbox"]), .sidebar select { width: 100%; min-width: 0 !important; }
+      .sidebar input.short { width: 100%; }
+      .sidebar .row { gap: 8px; }
+      .sidebar fieldset { width: 100%; }
+      .run-details summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+      .run-details summary::-webkit-details-marker { display: none; }
+      .run-details summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+      .run-details:not([open]) summary::after { content: "▸"; }
+      .workspace-main { min-width: 0; display: grid; gap: 12px; }
+      .res-tabs { display: flex; gap: 6px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; position: sticky; top: 58px; z-index: 20; }
+      .res-tabs button { flex: 1 1 160px; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; padding: 8px 12px; border-radius: 7px; }
+      .res-tabs button:hover { background: #f2f5fb; color: var(--text); }
+      .res-tabs button.on { background: var(--accent); color: #fff; }
+      .tab-pane { display: none; }
+      .tab-pane.active { display: block; }
+      @media (max-width: 1120px) { .workspace { grid-template-columns: 270px minmax(0, 1fr); gap: 12px; } }
+      @media (max-width: 700px) { .workspace { grid-template-columns: 1fr; } .sidebar, .res-tabs { position: static; max-height: none; } }
       section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
       section h2 { margin: 0 0 12px; font-size: 16px; }
       .step { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%;
@@ -79,20 +101,13 @@
         <button type="button" id="tab-m4" class="on">M4 방법 만들기 (History-aware)</button>
         <button type="button" id="tab-b3">일반 M2 설정 바꾸기 (B3)</button>
       </div>
-      <div class="mode" id="mode-m4">
+      <div class="mode workspace" id="mode-m4">
+      <aside class="sidebar">
       <!-- 1. 방법 만들기 -->
       <section>
-        <h2><span class="step">1</span>Unlearning 방법 만들기 (M4 · History-aware Retain Fine-tuning)</h2>
-        <div class="rule">
-          <div><b>① 노출 시점 읽기</b><br />지울 데이터(Episode)가 학습 이력 200 Step 에서 <b>마지막으로 나온 Step</b>을 찾습니다.
-            앞쪽 절반(100 Step 이하)이면 <b>older</b>, 뒤쪽이면 <b>recent</b> 입니다. 정답·성능·이름은 보지 않습니다.</div>
-          <div><b>② 설정 고르기</b><br />older 와 recent 에 Fine-tuning <b>학습률 · Update 횟수 · 최적 Step 복원</b>을 따로 정합니다.
-            (Early 학습은 보통 older, Late 학습은 recent 가 됩니다.)</div>
-          <div><b>③ Fine-tuning</b><br />M2 와 같습니다. Step 200 모델에서 시작, 새 Adam, 전체 계층, 남길(Base) 이미지 배치 50장씩.
-            지울 데이터는 절대 쓰지 않습니다.</div>
-        </div>
-
-        <div class="row" style="margin-top: 14px">
+        <details class="run-details" open>
+        <summary><span>1. M4 방법 만들기</span></summary>
+        <div class="row" style="margin-top: 10px">
           <label
             >시작 설정 (프리셋)
             <select id="preset"></select>
@@ -104,62 +119,36 @@
         </div>
         <p class="note" id="preset-desc"></p>
 
-        <div class="row" style="margin-top: 10px; align-items: stretch">
+        <div class="row" style="margin-top: 8px">
           <fieldset id="fs-older">
-            <legend><span class="dot" style="background: var(--m2)"></span>older — 학습 앞쪽에서 노출이 끝난 경우</legend>
+            <legend><span class="dot" style="background: var(--m2)"></span>older — 학습 앞쪽 노출</legend>
             <div class="row">
               <label>Fine-tuning lr<input id="older-lr" class="short" type="number" step="any" /></label>
               <label>Update 횟수 (steps)<input id="older-steps" class="short" type="number" step="1" /></label>
-              <label class="check" style="margin-top: 16px"><input id="older-restore" type="checkbox" />최적 Step 복원</label>
+              <label class="check"><input id="older-restore" type="checkbox" />최적 Step 복원</label>
             </div>
           </fieldset>
           <fieldset id="fs-recent">
-            <legend><span class="dot" style="background: var(--m4)"></span>recent — 학습 뒤쪽에서 노출이 끝난 경우</legend>
+            <legend><span class="dot" style="background: var(--m4)"></span>recent — 학습 뒤쪽 노출</legend>
             <div class="row">
               <label>Fine-tuning lr<input id="recent-lr" class="short" type="number" step="any" /></label>
               <label>Update 횟수 (steps)<input id="recent-steps" class="short" type="number" step="1" /></label>
-              <label class="check" style="margin-top: 16px"><input id="recent-restore" type="checkbox" />최적 Step 복원</label>
+              <label class="check"><input id="recent-restore" type="checkbox" />최적 Step 복원</label>
             </div>
           </fieldset>
         </div>
-        <p class="note">
-          <b>lr</b>: Adam 학습률 (0.000001 ~ 0.01, M2 기본 0.0001). <b>steps</b>: Gradient Update 횟수 (1 ~ 200, M2 기본 50.
-          50 을 넘으면 Retain 배치를 더 뽑아 이어 씁니다). <b>최적 Step 복원</b>: 10 Update 마다 Validation Cross-Entropy 를 재서
-          가장 낮았던 시점의 가중치로 되돌리고, 연속 2번 나아지지 않으면 멈춥니다 (steps 10 이상).
-          <span class="eq" id="equals"></span>
-        </p>
-
-        <div class="row" style="margin-top: 12px">
-          <button id="btn-create">Unlearning 방법 만들기</button>
+        <p class="note"><span class="eq" id="equals" style="margin-left:0"></span></p>
+        <div class="row" style="margin-top: 10px">
+          <button id="btn-create" style="width: 100%">Unlearning 방법 만들기</button>
         </div>
         <div id="msg-create" class="msg"></div>
         <div id="created" class="idbox hidden"></div>
+        </details>
       </section>
 
-      <!-- 2. 만든 방법 -->
+      <!-- 3. 시험 실행 (입력) -->
       <section>
-        <h2><span class="step">2</span>만든 방법</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Unlearning 방법 ID</th><th>이름</th><th>구분</th>
-                <th>older (lr · steps · 복원)</th><th>recent (lr · steps · 복원)</th><th>만든 시각</th><th></th>
-              </tr>
-            </thead>
-            <tbody id="list"></tbody>
-          </table>
-        </div>
-        <p class="note">이름은 <a href="/library">저장소</a>에서 바꿀 수 있고, 삭제 실험 화면의 '저장소에서 고르기'에도 나타납니다.</p>
-      </section>
-
-      <!-- 3. 시험 실행 -->
-      <section>
-        <h2><span class="step">3</span>끝난 실험에 바로 시험해 보기 (선택)</h2>
-        <p class="note" style="margin-top: 0">
-          이미 끝난 실험이 있으면 M4 만 다시 돌려서 같은 실험의 M0 · M2 와 비교합니다. 새 실험을 처음부터 하고 싶다면
-          삭제 실험 화면에 방법 ID 를 넣어 실행하세요.
-        </p>
+        <h2 style="font-size: 14px"><span class="step">2</span>끝난 실험에 M4 시험 실행</h2>
         <div class="row">
           <label>실험 ID<input id="um-exp" class="wide" type="text" placeholder="예: exp_3f2a..." /></label>
           <label>Unlearning 방법 ID<input id="um-pick" class="wide" type="text" placeholder="um_..." /></label>
@@ -170,88 +159,141 @@
               <option value="late">Late</option>
             </select>
           </label>
-          <button id="btn-try">M4 시험 실행</button>
+          <button id="btn-try" style="width: 100%">M4 시험 실행</button>
         </div>
         <div id="job" class="hidden"><div class="progress"><div id="job-bar"></div></div></div>
         <div id="msg-try" class="msg"></div>
-        <div class="table-wrap hidden" id="try-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>방법</th><th class="num">Forget Acc</th><th class="num">Retain Acc</th><th class="num">Test Acc</th>
-                <th class="num">Prediction Gap (Forget)</th><th class="num">Gap Reduction</th><th class="num">MIA AUC</th>
-                <th class="num">Gradient Update</th><th class="num">시간(초)</th>
-              </tr>
-            </thead>
-            <tbody id="try-table"></tbody>
-          </table>
-        </div>
-
-        <div class="row hidden" id="try-csv-row" style="margin-top: 12px">
-          <button id="btn-try-csv">비교표 내려받기 (CSV)</button>
-        </div>
-
-        <div id="charts" class="hidden">
-          <div class="row" style="margin-top: 14px">
-            <label>Gap 기준 집합
-              <select id="cmp-subset">
-                <option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option>
-              </select>
-            </label>
-            <label>비용 기준 (X축)
-              <select id="cmp-cost">
-                <option value="seconds">실행 시간 (초)</option>
-                <option value="gradient_updates">Gradient Update 수</option>
-              </select>
-            </label>
-          </div>
-          <div class="three">
-            <div>
-              <h3>Accuracy (Forget / Retain / Public Test)</h3>
-              <div class="chart" id="bars"></div>
-              <div class="legend">
-                <span><i style="background: var(--forget)"></i>Forget</span>
-                <span><i style="background: var(--retain)"></i>Retain</span>
-                <span><i style="background: var(--test)"></i>Public Test</span>
-              </div>
-            </div>
-            <div>
-              <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
-              <div class="chart" id="scatter"></div>
-              <div class="legend">
-                <span><i style="background: var(--m0)"></i>M0 Original</span>
-                <span><i style="background: var(--m2)"></i>M2 Retain FT</span>
-                <span><i style="background: var(--m4)"></i>M4</span>
-              </div>
-            </div>
-            <div>
-              <h3>MIA ROC 곡선 (Loss 기반)</h3>
-              <div class="chart" id="roc"></div>
-              <div class="legend" id="roc-legend"></div>
-            </div>
-          </div>
-        </div>
-        <p class="note" id="charts-empty">M4 시험을 실행하면 이곳에 막대 · 산점도 · ROC 곡선이 나타납니다.</p>
       </section>
+      </aside>
+
+      <div class="workspace-main">
+        <div id="m4-tabs" class="res-tabs" role="tablist">
+          <button type="button" data-pane="pane-m4-try" class="on">시험 실행 결과 · 2×3 차트</button>
+          <button type="button" data-pane="pane-m4-list">만든 방법 목록</button>
+        </div>
+
+        <section id="pane-m4-try" class="tab-pane active">
+          <h2>M4 시험 실행 결과 (M0 · M2 · M4 비교)</h2>
+          <div class="rule" style="margin-bottom: 12px">
+            <div><b>① 노출 시점 읽기</b><br />Episode가 학습 200 Step 중 <b>마지막으로 나온 Step</b>이 앞쪽 절반(≤100)이면 <b>older</b>, 뒤쪽이면 <b>recent</b>로 분류합니다.</div>
+            <div><b>② 이력별 설정 적용</b><br />older와 recent에 서로 다른 <b>학습률 · Update 횟수 · 최적 Step 복원</b>을 적용합니다.</div>
+            <div><b>③ Retain Fine-tuning</b><br />Step 200 모델에서 시작해 남길(Base) 배치만 사용하며, 지울 데이터는 학습에 절대 쓰지 않습니다.</div>
+          </div>
+          <div class="table-wrap hidden" id="try-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>방법</th><th class="num">Forget Acc</th><th class="num">Retain Acc</th><th class="num">Test Acc</th>
+                  <th class="num">Prediction Gap (Forget)</th><th class="num">Gap Reduction</th><th class="num">MIA AUC</th>
+                  <th class="num">Gradient Update</th><th class="num">시간(초)</th>
+                </tr>
+              </thead>
+              <tbody id="try-table"></tbody>
+            </table>
+          </div>
+
+          <div class="row hidden" id="try-csv-row" style="margin-top: 12px">
+            <button id="btn-try-csv">비교표 내려받기 (CSV)</button>
+          </div>
+
+          <div id="charts" class="hidden">
+            <div class="row" style="margin-top: 14px">
+              <label>Gap 기준 집합
+                <select id="cmp-subset">
+                  <option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option>
+                </select>
+              </label>
+              <label>비용 기준 (X축)
+                <select id="cmp-cost">
+                  <option value="seconds">실행 시간 (초)</option>
+                  <option value="gradient_updates">Gradient Update 수</option>
+                </select>
+              </label>
+            </div>
+            <div class="three">
+              <div>
+                <h3>Accuracy (Forget / Retain / Public Test)</h3>
+                <div class="chart" id="bars"></div>
+                <div class="legend">
+                  <span><i style="background: var(--forget)"></i>Forget</span>
+                  <span><i style="background: var(--retain)"></i>Retain</span>
+                  <span><i style="background: var(--test)"></i>Public Test</span>
+                </div>
+              </div>
+              <div>
+                <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+                <div class="chart" id="gap-bars"></div>
+                <div class="legend">
+                  <span><i style="background: var(--forget)"></i>Forget</span>
+                  <span><i style="background: var(--retain)"></i>Retain</span>
+                  <span><i style="background: var(--test)"></i>Public Test</span>
+                </div>
+              </div>
+              <div>
+                <h3>MIA ROC 곡선 (Loss 기반)</h3>
+                <div class="chart" id="roc"></div>
+                <div class="legend" id="roc-legend"></div>
+              </div>
+            </div>
+            <div class="three">
+              <div>
+                <h3>계산 비용 (실행 시간 · 초)</h3>
+                <div class="chart" id="cost-bars"></div>
+                <div class="legend"><span>낮을수록 빠름</span></div>
+              </div>
+              <div>
+                <h3 id="scatter-title">계산 비용 vs Prediction Gap</h3>
+                <div class="chart" id="scatter"></div>
+                <div class="legend">
+                  <span><i style="background: var(--m0)"></i>M0 Original</span>
+                  <span><i style="background: var(--m2)"></i>M2 Retain FT</span>
+                  <span><i style="background: var(--m4)"></i>M4</span>
+                </div>
+              </div>
+              <div>
+                <h3>Gradient Update 수</h3>
+                <div class="chart" id="update-bars"></div>
+                <div class="legend"><span>낮을수록 연산량이 적음</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="note" id="charts-empty">왼쪽에서 실험 ID와 방법 ID를 넣고 'M4 시험 실행'을 누르면 이곳에 비교표와 2×3 차트가 나타납니다.</p>
+        </section>
+
+        <!-- 2. 만든 방법 -->
+        <section id="pane-m4-list" class="tab-pane">
+          <h2>만든 방법</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Unlearning 방법 ID</th><th>이름</th><th>구분</th>
+                  <th>older (lr · steps · 복원)</th><th>recent (lr · steps · 복원)</th><th>만든 시각</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="list"></tbody>
+            </table>
+          </div>
+          <p class="note">이름은 <a href="/library">저장소</a>에서 바꿀 수 있고, 삭제 실험 화면의 '저장소에서 고르기'에도 나타납니다.</p>
+        </section>
+      </div>
       </div>
 
       <!-- B3: 일반 M2 설정 바꾸기 (/improve 에서 옮겨 온 기능) -->
-      <div class="mode hidden" id="mode-b3">
+      <div class="mode workspace hidden" id="mode-b3">
+      <aside class="sidebar">
       <section>
-        <h2><span class="step">1</span>일반 M2 설정 바꾸기 (B3 · Fine-tuning 개선)</h2>
-        <p class="note" style="margin-top: 0">
-          B3 = 개선한 CNN(B1/B2)에 <b>M2 설정만 바꿔 다시 돌린 결과</b> (명세 Step 4). 끝난 실험의 Original 모델에서 시작해
-          Fine-tuning 의 Step 수 · 학습률 · 계층 범위 · Retain 선택 · 조기 종료를 바꾼 M2 를 다시 실행합니다. 결과는 같은 실험에
-          B3 행으로 저장되어 <a href="/improve">모델 개선</a> ③ 비교, <a href="/compare">결과 비교</a>, 저장소·내보내기에 그대로 나타납니다.
-        </p>
+        <h2 style="font-size: 14px"><span class="step">1</span>일반 M2 설정 바꾸기 (B3)</h2>
         <div class="row">
           <label>실험 ID<input id="b3-exp" class="wide" type="text" list="b3-recent" placeholder="exp_..." /></label>
           <datalist id="b3-recent"></datalist>
           <label>학습 시점
             <select id="b3-history"><option value="early">Early</option><option value="late">Late</option></select>
           </label>
-          <label>Step 수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
-          <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%">
+            <label>Step 수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
+            <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
+          </div>
           <label>계층 범위
             <select id="b3-layers">
               <option value="all">전체</option>
@@ -267,15 +309,19 @@
             </select>
           </label>
           <label class="check"><input id="b3-es" type="checkbox" />조기 종료</label>
-          <label>확인 간격<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
-          <label>참는 횟수<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
-          <button id="b3-run">이 설정으로 재학습</button>
-          <button id="b3-load" class="ghost">이 실험의 결과 불러오기</button>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%">
+            <label>확인 간격<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
+            <label>참는 횟수<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
+          </div>
+          <button id="b3-run" style="width: 100%">이 설정으로 재학습</button>
+          <button id="b3-load" class="ghost" style="width: 100%">이 실험의 결과 불러오기</button>
         </div>
         <div id="b3-job" class="hidden"><div class="progress"><div id="b3-job-bar"></div></div></div>
         <div id="b3-msg" class="msg"></div>
       </section>
+      </aside>
 
+      <div class="workspace-main">
       <section>
         <h2><span class="step">2</span>설정별 결과 (M0 · 실험 기본 M2 · 다시 실행한 M2 = B3)</h2>
         <div class="row" style="margin-bottom: 8px">
@@ -305,6 +351,7 @@
           <span><i style="background: var(--test)"></i>Public Test Accuracy ↑ 좋음</span>
         </div>
       </section>
+      </div>
       </div>
     </main>
 
@@ -427,8 +474,11 @@
         const subName = { forget: "Forget", retain: "Retain", test: "Public Test" }[sub];
         $("scatter-title").textContent = `계산 비용 vs Prediction Gap (${subName})`;
         UCharts.bars($("bars"), tryRows);
-        UCharts.scatter($("scatter"), tryRows, sub, ck, $("cmp-cost").selectedOptions[0].textContent);
+        UCharts.gapBars($("gap-bars"), tryRows);
         UCharts.roc($("roc"), $("roc-legend"), tryRows);
+        UCharts.metricBars($("cost-bars"), tryRows, (r) => r.cost && r.cost.seconds, { yLabel: "실행 시간 (초)", format: (v) => num(v, 1) + "s" });
+        UCharts.scatter($("scatter"), tryRows, sub, ck, $("cmp-cost").selectedOptions[0].textContent);
+        UCharts.metricBars($("update-bars"), tryRows, (r) => r.cost && r.cost.gradient_updates, { yLabel: "Gradient Update 수", format: (v) => Number(Math.round(v)).toLocaleString("ko-KR") });
       }
       $("cmp-subset").addEventListener("change", drawCharts);
       $("cmp-cost").addEventListener("change", drawCharts);
@@ -466,6 +516,12 @@
         btn.disabled = true;
         try { await fn(); } catch (e) { setMsg(msg, e.message, true); } finally { btn.disabled = false; }
       }
+      document.querySelectorAll("#m4-tabs button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#m4-tabs button").forEach((x) => x.classList.toggle("on", x === b));
+          document.querySelectorAll("#mode-m4 .tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
+        }),
+      );
       $("preset").addEventListener("change", applyPreset);
       document.querySelectorAll("fieldset input").forEach((i) => i.addEventListener("input", showEquals));
       $("btn-create").addEventListener("click", (e) => guarded(e.target, "msg-create", create));

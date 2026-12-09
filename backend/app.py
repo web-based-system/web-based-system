@@ -44,7 +44,9 @@ SCHEMA_VERSION = "1.1"
 # ----------------------------------------------------------------- 데이터 파이프라인 규칙
 # 아래 값들은 data_pipeline/ 코드에 고정되어 있는 규칙을 그대로 옮긴 것입니다.
 DATA_DIR = Path(split_dataset.DATA_DIR)  # 프로젝트/data (파이프라인 기본 산출물 위치)
-RAW_DIR = Path(split_dataset.RAW_DIR)  # 프로젝트/data/raw (load_dataset.py 가 내려받는 곳)
+RAW_DIR = Path(
+    split_dataset.RAW_DIR
+)  # 프로젝트/data/raw (load_dataset.py 가 내려받는 곳)
 # 파이프라인 기본 산출물(data/)과 다른 시드를 API 로 만들 때 쓰는 위치
 API_RUNS_DIR = DATA_DIR / "api_runs"
 # 체크포인트·Memory Bank·Unlearning 결과 위치 (git 에 올리지 않음)
@@ -60,12 +62,25 @@ S2_TARGET_CLASS = 3
 EPISODE_SIZE = 500
 
 SPLIT_NAMES = ("train", "validation", "public_test", "holdout")
-SPLIT_SIZES_PER_CLASS = {"train": 1000, "validation": 200, "public_test": 200, "holdout": 50}
+SPLIT_SIZES_PER_CLASS = {
+    "train": 1000,
+    "validation": 200,
+    "public_test": 200,
+    "holdout": 50,
+}
 SCENARIOS = {"S1": "Balanced Random", "S2": "Class-Concentrated"}
 
 CIFAR10_CLASS_NAMES = [
-    "airplane", "automobile", "bird", "cat", "deer",
-    "dog", "frog", "horse", "ship", "truck",
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck",
 ]
 
 DATASETS = {
@@ -145,11 +160,14 @@ def load_source(dataset_id, source_split):
     """load_dataset.py 가 data/raw 에 받아 둔 공식 원본을 불러옵니다 (다운로드하지 않음)."""
     try:
         if dataset_id == "cifar10":
-            return CIFAR10(root=str(RAW_DIR), train=(source_split == "train"), download=False)
+            return CIFAR10(
+                root=str(RAW_DIR), train=(source_split == "train"), download=False
+            )
         return SVHN(root=str(RAW_DIR), split=source_split, download=False)
     except RuntimeError as e:  # torchvision: Dataset not found or corrupted
         raise PipelineError(
-            503, "data/raw 에 원본이 없습니다. 먼저 python data_pipeline/load_dataset.py 를 실행하십시오"
+            503,
+            "data/raw 에 원본이 없습니다. 먼저 python data_pipeline/load_dataset.py 를 실행하십시오",
         ) from e
 
 
@@ -168,7 +186,11 @@ def summarize_dataset(dataset_id):
         result[source_split] = {
             "count": len(labels),
             "class_counts": [
-                {"class_id": c, "class_name": info["class_names"][c], "count": counts[c]}
+                {
+                    "class_id": c,
+                    "class_name": info["class_names"][c],
+                    "count": counts[c],
+                }
                 for c in range(info["num_classes"])
             ],
         }
@@ -204,7 +226,9 @@ def sample_image_png(dataset_id, source_split, source_index):
     ds = load_source(dataset_id, source_split)
     if not 0 <= source_index < len(ds):
         return None
-    image, _ = ds[source_index]  # PIL 이미지 (split_dataset.py 의 Holdout 저장과 같은 방식)
+    image, _ = ds[
+        source_index
+    ]  # PIL 이미지 (split_dataset.py 의 Holdout 저장과 같은 방식)
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     return buf.getvalue()
@@ -278,18 +302,80 @@ def run_pipeline(data_dir, seed):
         ) = saved_episode
 
 
+def ensure_dataset_manifest(data_dir):
+    """data_dir/manifests/dataset_manifest.json 이 없으면 record_dataset.py 로 만듭니다 (명세서 3.2, 16장).
+
+    run_pipeline 과 같은 방법으로 record_dataset 모듈의 경로 변수만 바꿔 main() 을 부릅니다.
+    원본·분할·정답·삭제 요청·Holdout 이미지·코드 파일의 SHA-256 과 시드·패키지 버전이 기록됩니다.
+    """
+    data_dir = Path(data_dir)
+    out = data_dir / "manifests" / "dataset_manifest.json"
+    if out.is_file():
+        return out
+    import record_dataset  # data_pipeline/record_dataset.py
+
+    with _pipeline_lock:
+        if out.is_file():
+            return out
+        saved = (
+            record_dataset.DATA_DIR,
+            record_dataset.RAW_DIR,
+            record_dataset.OUTPUT_PATH,
+        )
+        try:
+            (
+                record_dataset.DATA_DIR,
+                record_dataset.RAW_DIR,
+                record_dataset.OUTPUT_PATH,
+            ) = (data_dir, RAW_DIR, out)
+            record_dataset.main()
+        except (ValueError, OSError) as e:
+            raise PipelineError(500, f"dataset_manifest.json 생성 실패: {e}") from e
+        finally:
+            (
+                record_dataset.DATA_DIR,
+                record_dataset.RAW_DIR,
+                record_dataset.OUTPUT_PATH,
+            ) = saved
+    return out
+
+
+def _move_dir(src, dst):
+    """임시 폴더를 최종 위치로 옮깁니다.
+
+    Windows 에서는 방금 쓴 파일(Holdout PNG 1,000장)을 백신·색인 프로그램이 잠깐 잡고 있어 rename 이
+    '액세스 거부'로 실패할 수 있으므로 몇 번 다시 시도하고, 그래도 안 되면 복사합니다.
+    """
+    for attempt in range(5):
+        try:
+            Path(src).rename(dst)
+            return
+        except PermissionError:
+            time.sleep(1 + attempt)
+    shutil.copytree(src, dst)
+
+
 def ensure_run(seed):
+    """시드의 분할·삭제 요청 산출물과 dataset_manifest.json 이 있게 하고, 그 위치를 돌려줍니다."""
+    data_dir = _ensure_run_files(seed)
+    ensure_dataset_manifest(data_dir)
+    return data_dir
+
+
+def _ensure_run_files(seed):
     """시드의 분할·삭제 요청 산출물이 있게 하고, 그 위치를 돌려줍니다."""
     if seed not in PIPELINE_SEEDS:
         raise PipelineError(
-            400, f"데이터 파이프라인은 시드 {PIPELINE_SEEDS[0]} 또는 {PIPELINE_SEEDS[1]} 만 지원합니다"
+            400,
+            f"데이터 파이프라인은 시드 {PIPELINE_SEEDS[0]} 또는 {PIPELINE_SEEDS[1]} 만 지원합니다",
         )
     data_dir = run_data_dir(seed)
     if data_dir == DATA_DIR:
         # 파이프라인 기본 산출물은 API 가 덮어쓰거나 추가하지 않습니다.
         if not (DATA_DIR / "forget_requests.csv").is_file():
             raise PipelineError(
-                409, "data/forget_requests.csv 가 없습니다. 먼저 python data_pipeline/create_episode.py 를 실행하십시오"
+                409,
+                "data/forget_requests.csv 가 없습니다. 먼저 python data_pipeline/create_episode.py 를 실행하십시오",
             )
         return data_dir
 
@@ -303,10 +389,11 @@ def ensure_run(seed):
             run_pipeline(tmp, seed)
             if data_dir.exists():  # 중간에 실패했던 흔적
                 shutil.rmtree(data_dir)
-            tmp.rename(data_dir)
+            _move_dir(tmp, data_dir)
         except RuntimeError as e:  # torchvision: 원본 없음
             raise PipelineError(
-                503, "data/raw 에 원본이 없습니다. 먼저 python data_pipeline/load_dataset.py 를 실행하십시오"
+                503,
+                "data/raw 에 원본이 없습니다. 먼저 python data_pipeline/load_dataset.py 를 실행하십시오",
             ) from e
         except (ValueError, OSError) as e:
             raise PipelineError(500, f"데이터 파이프라인 실행 실패: {e}") from e
@@ -355,7 +442,11 @@ def summarize_split(data_dir, dataset_id, seed):
 
     ids = [r["sample_id"] for r in rows]
     assignments = sorted((r["sample_id"], r["split"]) for r in rows)
-    config = {"dataset_id": dataset_id, "seed": seed, "sizes_per_class": SPLIT_SIZES_PER_CLASS}
+    config = {
+        "dataset_id": dataset_id,
+        "seed": seed,
+        "sizes_per_class": SPLIT_SIZES_PER_CLASS,
+    }
     split_hash = sha256_json({"config": config, "assignments": assignments})
     return {
         "split_id": f"split_{split_hash[:16]}",
@@ -366,14 +457,18 @@ def summarize_split(data_dir, dataset_id, seed):
         "split_hash": split_hash,
         "manifest_sha256": sha256_file(manifest_path),
         "splits": split_summaries,
-        "checks": {"duplicate_ids": len(ids) - len(set(ids)), "sizes_ok": bool(sizes_ok)},
+        "checks": {
+            "duplicate_ids": len(ids) - len(set(ids)),
+            "sizes_ok": bool(sizes_ok),
+        },
     }
 
 
 def train_rows(data_dir, dataset_id):
     """train_labels.csv 중 이 데이터셋의 행 (create_episode.py 가 쓰는 형태 그대로)."""
     return [
-        r for r in read_csv(Path(data_dir) / "labeled" / "train_labels.csv")
+        r
+        for r in read_csv(Path(data_dir) / "labeled" / "train_labels.csv")
         if r["dataset"] == dataset_id
     ]
 
@@ -389,7 +484,9 @@ def episode_ids(data_dir, request_id):
     )
 
 
-def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_class=S2_TARGET_CLASS):
+def summarize_deletion(
+    data_dir, dataset_id, seed, scenario, split_id, target_class=S2_TARGET_CLASS
+):
     """forget_requests.csv 의 요청 하나를 Base/Episode 요약으로 만듭니다 (DB 에 저장할 값)."""
     num_classes = DATASETS[dataset_id]["num_classes"]
     # create_episode.py 의 요청 ID 규칙: {dataset}_seed{seed}_{scenario}
@@ -398,7 +495,11 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_cl
     train = train_rows(data_dir, dataset_id)
     if extra:
         s2_classes.ensure_episode(train, dataset_id, seed, target_class)
-    source_csv = s2_classes.csv_path(request_id) if extra else Path(data_dir) / "forget_requests.csv"
+    source_csv = (
+        s2_classes.csv_path(request_id)
+        if extra
+        else Path(data_dir) / "forget_requests.csv"
+    )
     train_ids = {r["sample_id"] for r in train}
     episode = episode_ids(data_dir, request_id)
     if not episode:
@@ -439,7 +540,8 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_cl
         "checks": {
             "overlap_ids": len(base_set & episode_set),
             "union_equals_train": (base_set | episode_set) == train_ids,
-            "episode_count_ok": len(episode) == EPISODE_SIZE and len(episode_set) == EPISODE_SIZE,
+            "episode_count_ok": len(episode) == EPISODE_SIZE
+            and len(episode_set) == EPISODE_SIZE,
             "reproduced": reproduced,
         },
     }
@@ -449,10 +551,13 @@ def summarize_deletion(data_dir, dataset_id, seed, scenario, split_id, target_cl
 def split_samples(data_dir, dataset_id, split):
     """labeled/{split}_labels.csv 에서 이 데이터셋의 (sample_id 목록, 라벨 배열)."""
     rows = [
-        r for r in read_csv(Path(data_dir) / "labeled" / f"{split}_labels.csv")
+        r
+        for r in read_csv(Path(data_dir) / "labeled" / f"{split}_labels.csv")
         if r["dataset"] == dataset_id
     ]
-    return [r["sample_id"] for r in rows], np.array([int(r["label"]) for r in rows], dtype=np.int64)
+    return [r["sample_id"] for r in rows], np.array(
+        [int(r["label"]) for r in rows], dtype=np.int64
+    )
 
 
 def load_images(sample_ids):
@@ -461,7 +566,9 @@ def load_images(sample_ids):
     for sample_id in sample_ids:
         dataset_id, source_split, index = parse_sample_id(sample_id)
         image = load_source(dataset_id, source_split).data[index]
-        if image.shape[0] == 3:  # SVHN 은 (3, 32, 32) 로 저장되어 있어 (32, 32, 3) 으로 바꿉니다
+        if (
+            image.shape[0] == 3
+        ):  # SVHN 은 (3, 32, 32) 로 저장되어 있어 (32, 32, 3) 으로 바꿉니다
             image = image.transpose(1, 2, 0)
         images.append(image)
     return np.stack(images)
@@ -495,7 +602,9 @@ class Split(db.Model):
 class DeletionRequest(db.Model):
     """삭제 요청 하나. Episode sample_id 목록은 forget_requests.csv 에 있습니다."""
 
-    deletion_request_id = db.Column(db.String(40), primary_key=True)  # 예: cifar10_seed21_S1
+    deletion_request_id = db.Column(
+        db.String(40), primary_key=True
+    )  # 예: cifar10_seed21_S1
     split_id = db.Column(db.String(40), db.ForeignKey("split.split_id"), nullable=False)
     scenario = db.Column(db.String(2), nullable=False)
     seed = db.Column(db.Integer, nullable=False)
@@ -543,7 +652,9 @@ class UnlearningRun(db.Model):
 
     unlearning_id = db.Column(db.String(40), primary_key=True)  # unl_ + UUID
     job_id = db.Column(db.String(40), nullable=False, unique=True)
-    model_id = db.Column(db.String(40), db.ForeignKey("trained_model.model_id"), nullable=False)
+    model_id = db.Column(
+        db.String(40), db.ForeignKey("trained_model.model_id"), nullable=False
+    )
     method = db.Column(db.String(4), nullable=False)  # M1
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now)
 
@@ -553,7 +664,9 @@ class ExperimentRun(db.Model):
 
     run_id = db.Column(db.String(40), primary_key=True)  # unl_ + UUID
     job_id = db.Column(db.String(40), nullable=False, unique=True)
-    experiment_id = db.Column(db.String(40), db.ForeignKey("experiment.experiment_id"), nullable=False)
+    experiment_id = db.Column(
+        db.String(40), db.ForeignKey("experiment.experiment_id"), nullable=False
+    )
     history = db.Column(db.String(10), nullable=False)  # early / late
     method = db.Column(db.String(4), nullable=False)  # M1 / M2 / M3
     config = db.Column(db.JSON, nullable=False)
@@ -564,9 +677,15 @@ class Job(db.Model):
     """오래 걸리는 작업 하나 (학습, 실험, Unlearning). 진행 상태를 여기서 봅니다."""
 
     job_id = db.Column(db.String(40), primary_key=True)  # job_ + UUID
-    operation = db.Column(db.String(20), nullable=False)  # train_base / train_full / experiment / unlearning
-    target_id = db.Column(db.String(40), nullable=False)  # model_... / exp_... / unl_...
-    status = db.Column(db.String(10), nullable=False, default="queued")  # queued/running/succeeded/failed
+    operation = db.Column(
+        db.String(20), nullable=False
+    )  # train_base / train_full / experiment / unlearning
+    target_id = db.Column(
+        db.String(40), nullable=False
+    )  # model_... / exp_... / unl_...
+    status = db.Column(
+        db.String(10), nullable=False, default="queued"
+    )  # queued/running/succeeded/failed
     progress = db.Column(db.JSON)  # {"stage", "percent", "message"}
     result = db.Column(db.JSON)
     error = db.Column(db.JSON)
@@ -579,7 +698,10 @@ with app.app_context():
     # 서버가 꺼질 때 실행 중이던 학습·Unlearning 은 이어서 할 수 없으므로 실패로 표시합니다.
     for stale in Job.query.filter(Job.status.in_(["queued", "running"])):
         stale.status = "failed"
-        stale.error = {"code": "server_restarted", "message": "서버가 다시 시작되어 작업이 중단되었습니다"}
+        stale.error = {
+            "code": "server_restarted",
+            "message": "서버가 다시 시작되어 작업이 중단되었습니다",
+        }
     db.session.commit()
 
 
@@ -625,16 +747,24 @@ ns = api.namespace("datasets", description="데이터셋 목록과 클래스별 
 dataset_model = api.model(
     "Dataset",
     {
-        "dataset_id": fields.String(description="데이터셋 id. 주소에 씁니다", example="cifar10"),
+        "dataset_id": fields.String(
+            description="데이터셋 id. 주소에 씁니다", example="cifar10"
+        ),
         "name": fields.String(description="데이터셋 이름", example="CIFAR-10"),
         "modality": fields.String(description="image / text", example="image"),
-        "purpose": fields.String(description="사용 목적", example="기본 모델 및 Unlearning 검증"),
+        "purpose": fields.String(
+            description="사용 목적", example="기본 모델 및 Unlearning 검증"
+        ),
         "image_shape": fields.List(
-            fields.Integer, description="이미지 모양 (높이, 너비, 채널)", example=[32, 32, 3]
+            fields.Integer,
+            description="이미지 모양 (높이, 너비, 채널)",
+            example=[32, 32, 3],
         ),
         "num_classes": fields.Integer(description="클래스 수", example=10),
         "class_names": fields.List(
-            fields.String, description="클래스 이름 (순서 = 라벨)", example=["airplane", "automobile"]
+            fields.String,
+            description="클래스 이름 (순서 = 라벨)",
+            example=["airplane", "automobile"],
         ),
         "source": fields.String(description="데이터 출처"),
     },
@@ -651,7 +781,9 @@ source_split_model = api.model(
     "SourceSplit",
     {
         "count": fields.Integer(description="이미지 수", example=50000),
-        "class_counts": fields.List(fields.Nested(class_count_model), description="클래스별 이미지 수"),
+        "class_counts": fields.List(
+            fields.Nested(class_count_model), description="클래스별 이미지 수"
+        ),
     },
 )
 summary_model = api.model(
@@ -659,7 +791,9 @@ summary_model = api.model(
     {
         "schema_version": fields.String(example=SCHEMA_VERSION),
         "dataset_id": fields.String(description="데이터셋 id", example="cifar10"),
-        "dataset_version": fields.String(description="데이터 버전 (v1 고정)", example="v1"),
+        "dataset_version": fields.String(
+            description="데이터 버전 (v1 고정)", example="v1"
+        ),
         "name": fields.String(description="데이터셋 이름", example="CIFAR-10"),
         "modality": fields.String(example="image"),
         "num_classes": fields.Integer(description="클래스 수", example=10),
@@ -698,20 +832,28 @@ class DatasetSummary(Resource):
 
 
 # ================================================================= splits
-ns_splits = api.namespace("splits", description="Train/Validation/Public Test/Holdout 분할")
+ns_splits = api.namespace(
+    "splits", description="Train/Validation/Public Test/Holdout 분할"
+)
 
 split_input = api.model(
     "SplitInput",
     {
         "dataset_id": fields.String(
-            required=True, enum=list(DATASETS), description="데이터셋 id", example="cifar10"
+            required=True,
+            enum=list(DATASETS),
+            description="데이터셋 id",
+            example="cifar10",
         ),
         "dataset_version": fields.String(
-            enum=[DATASET_VERSION], description="데이터 버전. 파이프라인에는 버전이 없어 v1 만 받습니다",
+            enum=[DATASET_VERSION],
+            description="데이터 버전. 파이프라인에는 버전이 없어 v1 만 받습니다",
             example=DATASET_VERSION,
         ),
         "seed": fields.Integer(
-            enum=list(PIPELINE_SEEDS), description="분할 시드 (파이프라인 규칙상 21 또는 42)", example=21
+            enum=list(PIPELINE_SEEDS),
+            description="분할 시드 (파이프라인 규칙상 21 또는 42)",
+            example=21,
         ),
     },
 )
@@ -719,7 +861,9 @@ split_summary_model = api.model(
     "SplitSummary",
     {
         "split": fields.String(description="분할 이름", example="train"),
-        "source_split": fields.String(description="어느 공식 데이터에서 뽑았나", example="train"),
+        "source_split": fields.String(
+            description="어느 공식 데이터에서 뽑았나", example="train"
+        ),
         "count": fields.Integer(description="이미지 수", example=10000),
         "class_counts": fields.List(
             fields.Integer, description="클래스 0~9 의 이미지 수", example=[1000] * 10
@@ -729,8 +873,12 @@ split_summary_model = api.model(
 split_checks_model = api.model(
     "SplitChecks",
     {
-        "duplicate_ids": fields.Integer(description="분할 간 중복 sample_id 수. 0 이어야 합니다", example=0),
-        "sizes_ok": fields.Boolean(description="분할별·클래스별 개수가 규격과 같은가", example=True),
+        "duplicate_ids": fields.Integer(
+            description="분할 간 중복 sample_id 수. 0 이어야 합니다", example=0
+        ),
+        "sizes_ok": fields.Boolean(
+            description="분할별·클래스별 개수가 규격과 같은가", example=True
+        ),
     },
 )
 split_model = api.model(
@@ -738,14 +886,22 @@ split_model = api.model(
     {
         "schema_version": fields.String(example=SCHEMA_VERSION),
         "split_id": fields.String(
-            readonly=True, description="분할 ID (split_ + 해시 앞 16자)", example="split_20835ba5092846d1"
+            readonly=True,
+            description="분할 ID (split_ + 해시 앞 16자)",
+            example="split_20835ba5092846d1",
         ),
         "dataset_id": fields.String(description="데이터셋 id", example="cifar10"),
         "dataset_version": fields.String(description="데이터 버전", example="v1"),
         "seed": fields.Integer(description="분할 시드", example=21),
-        "sizes_per_class": fields.Raw(description="클래스당 이미지 수", example=SPLIT_SIZES_PER_CLASS),
-        "splits": fields.List(fields.Nested(split_summary_model), description="분할별 개수"),
-        "checks": fields.Nested(split_checks_model, description="필수 프로토콜 확인 결과"),
+        "sizes_per_class": fields.Raw(
+            description="클래스당 이미지 수", example=SPLIT_SIZES_PER_CLASS
+        ),
+        "splits": fields.List(
+            fields.Nested(split_summary_model), description="분할별 개수"
+        ),
+        "checks": fields.Nested(
+            split_checks_model, description="필수 프로토콜 확인 결과"
+        ),
         "files": fields.Raw(description="저장된 파일 위치 (data_pipeline 산출물)"),
         "split_hash": fields.String(description="설정 + sample_id 목록의 전체 SHA-256"),
         "manifest_sha256": fields.String(
@@ -771,7 +927,8 @@ def split_view(split):
         "files": {
             "split_manifest": f"{root}/manifests/split_manifest.csv",
             "labeled": [
-                f"{root}/labeled/{n}_labels.csv" for n in ("train", "validation", "public_test")
+                f"{root}/labeled/{n}_labels.csv"
+                for n in ("train", "validation", "public_test")
             ],
             "holdout_inputs": f"{root}/holdout/holdout_inputs.csv",
             "holdout_labels": f"{root}/holdout/holdout_labels.csv",
@@ -787,8 +944,12 @@ def split_view(split):
 class SplitGenerate(Resource):
     @ns_splits.doc("분할 만들기")
     @ns_splits.expect(split_input, validate=True)
-    @ns_splits.response(200, "같은 데이터셋·시드의 분할이 이미 있어 그것을 돌려줍니다", split_model)
-    @ns_splits.response(503, "data/raw 에 원본이 없습니다 (load_dataset.py 를 먼저 실행)")
+    @ns_splits.response(
+        200, "같은 데이터셋·시드의 분할이 이미 있어 그것을 돌려줍니다", split_model
+    )
+    @ns_splits.response(
+        503, "data/raw 에 원본이 없습니다 (load_dataset.py 를 먼저 실행)"
+    )
     @ns_splits.marshal_with(split_model, code=201)
     def post(self):
         """split_dataset.py · create_episode.py 로 분할(과 삭제 요청)을 만든다
@@ -834,25 +995,31 @@ def get_split_or_abort(split_id):
 
 
 # =================================================================== Deletions
-ns_deletions = api.namespace("deletion-requests", description="Base/Episode 삭제 요청 (S1/S2)")
+ns_deletions = api.namespace(
+    "deletion-requests", description="Base/Episode 삭제 요청 (S1/S2)"
+)
 
 deletion_input = api.model(
     "DeletionRequestInput",
     {
         "split_id": fields.String(
-            required=True, description="POST /api/splits/generate 로 만든 분할 ID",
+            required=True,
+            description="POST /api/splits/generate 로 만든 분할 ID",
             example="split_20835ba5092846d1",
         ),
         "scenario": fields.String(
-            required=True, enum=list(SCENARIOS),
-            description="S1: 클래스마다 50장 · S2: 대상 클래스(기본 3)에서 500장", example="S1",
+            required=True,
+            enum=list(SCENARIOS),
+            description="S1: 클래스마다 50장 · S2: 대상 클래스(기본 3)에서 500장",
+            example="S1",
         ),
         "seed": fields.Integer(
             description="삭제 시드. create_episode.py 는 분할 시드를 그대로 쓰므로 분할 시드와 같아야 합니다",
             example=21,
         ),
         "target_class": fields.Integer(
-            min=0, max=9,
+            min=0,
+            max=9,
             description=f"S2 의 대상 클래스 0~9 (기본 {S2_TARGET_CLASS}). "
             f"{S2_TARGET_CLASS} 이 아니면 요청 ID 뒤에 _c{{클래스}} 가 붙습니다",
             example=S2_TARGET_CLASS,
@@ -862,18 +1029,27 @@ deletion_input = api.model(
 deletion_checks_model = api.model(
     "DeletionChecks",
     {
-        "overlap_ids": fields.Integer(description="Base 와 Episode 사이 중복 ID 수. 0 이어야 합니다", example=0),
-        "union_equals_train": fields.Boolean(description="Base + Episode 가 Train 과 정확히 같은가", example=True),
-        "episode_count_ok": fields.Boolean(description="Episode 가 500장인가", example=True),
+        "overlap_ids": fields.Integer(
+            description="Base 와 Episode 사이 중복 ID 수. 0 이어야 합니다", example=0
+        ),
+        "union_equals_train": fields.Boolean(
+            description="Base + Episode 가 Train 과 정확히 같은가", example=True
+        ),
+        "episode_count_ok": fields.Boolean(
+            description="Episode 가 500장인가", example=True
+        ),
         "reproduced": fields.Boolean(
-            description="create_episode.select_episode 로 다시 뽑아도 같은가", example=True
+            description="create_episode.select_episode 로 다시 뽑아도 같은가",
+            example=True,
         ),
     },
 )
 episode_sample_model = api.model(
     "EpisodeSample",
     {
-        "sample_id": fields.String(description="샘플 ID", example="cifar10_train_000123"),
+        "sample_id": fields.String(
+            description="샘플 ID", example="cifar10_train_000123"
+        ),
         "label": fields.Integer(description="정답 라벨", example=3),
     },
 )
@@ -882,24 +1058,39 @@ deletion_model = api.model(
     {
         "schema_version": fields.String(example=SCHEMA_VERSION),
         "deletion_request_id": fields.String(
-            readonly=True, description="삭제 요청 ID (forget_requests.csv 의 request_id)",
+            readonly=True,
+            description="삭제 요청 ID (forget_requests.csv 의 request_id)",
             example="cifar10_seed21_S1",
         ),
-        "split_id": fields.String(description="분할 ID", example="split_20835ba5092846d1"),
+        "split_id": fields.String(
+            description="분할 ID", example="split_20835ba5092846d1"
+        ),
         "dataset_id": fields.String(description="데이터셋 id", example="cifar10"),
         "dataset_version": fields.String(description="데이터 버전", example="v1"),
         "scenario": fields.String(description="시나리오", example="S1"),
-        "scenario_name": fields.String(description="시나리오 이름", example="Balanced Random"),
+        "scenario_name": fields.String(
+            description="시나리오 이름", example="Balanced Random"
+        ),
         "seed": fields.Integer(description="시드", example=21),
         "target_class": fields.Integer(description="S2 의 대상 클래스. S1 이면 null"),
         "base_count": fields.Integer(description="Base 이미지 수", example=9500),
         "episode_count": fields.Integer(description="Episode 이미지 수", example=500),
-        "base_class_counts": fields.List(fields.Integer, description="Base 의 클래스 0~9 개수"),
-        "episode_class_counts": fields.List(fields.Integer, description="Episode 의 클래스 0~9 개수"),
-        "checks": fields.Nested(deletion_checks_model, description="필수 데이터 검증 결과"),
+        "base_class_counts": fields.List(
+            fields.Integer, description="Base 의 클래스 0~9 개수"
+        ),
+        "episode_class_counts": fields.List(
+            fields.Integer, description="Episode 의 클래스 0~9 개수"
+        ),
+        "checks": fields.Nested(
+            deletion_checks_model, description="필수 데이터 검증 결과"
+        ),
         "files": fields.Raw(description="저장된 파일 위치 (data_pipeline 산출물)"),
-        "request_hash": fields.String(description="설정 + Episode sample_id 목록의 전체 SHA-256"),
-        "forget_requests_sha256": fields.String(description="forget_requests.csv 의 해시"),
+        "request_hash": fields.String(
+            description="설정 + Episode sample_id 목록의 전체 SHA-256"
+        ),
+        "forget_requests_sha256": fields.String(
+            description="forget_requests.csv 의 해시"
+        ),
         "created_at": fields.DateTime(description="만든 시각 (UTC)"),
     },
 )
@@ -950,7 +1141,9 @@ def deletion_view(req):
 class DeletionRequestList(Resource):
     @ns_deletions.doc("삭제 요청 만들기")
     @ns_deletions.expect(deletion_input, validate=True)
-    @ns_deletions.response(200, "같은 삭제 요청이 이미 있어 그것을 돌려줍니다", deletion_model)
+    @ns_deletions.response(
+        200, "같은 삭제 요청이 이미 있어 그것을 돌려줍니다", deletion_model
+    )
     @ns_deletions.response(400, "분할이 없거나 입력이 파이프라인 규칙과 다릅니다")
     @ns_deletions.marshal_with(deletion_model, code=201)
     def post(self):
@@ -974,16 +1167,24 @@ class DeletionRequestList(Resource):
             target_class = S2_TARGET_CLASS if target_class is None else target_class
         num_classes = DATASETS[split.dataset_id]["num_classes"]
         if scenario == "S2" and not 0 <= target_class < num_classes:
-            ns_deletions.abort(400, f"S2 의 대상 클래스는 0~{num_classes - 1} 이어야 합니다")
+            ns_deletions.abort(
+                400, f"S2 의 대상 클래스는 0~{num_classes - 1} 이어야 합니다"
+            )
 
-        request_id = s2_classes.request_id(split.dataset_id, seed, scenario, target_class)
+        request_id = s2_classes.request_id(
+            split.dataset_id, seed, scenario, target_class
+        )
         old = db.session.get(DeletionRequest, request_id)
         if old is not None:
             return deletion_view(old), 200
 
         try:
             result = summarize_deletion(
-                PROJECT_ROOT / split.data_dir, split.dataset_id, seed, scenario, split.split_id,
+                PROJECT_ROOT / split.data_dir,
+                split.dataset_id,
+                seed,
+                scenario,
+                split.split_id,
                 target_class=target_class,
             )
         except PipelineError as e:
@@ -1011,7 +1212,8 @@ class DeletionRequestItem(Resource):
         data_dir = PROJECT_ROOT / split.data_dir
         try:
             label_of = {
-                r["sample_id"]: int(r["label"]) for r in train_rows(data_dir, split.dataset_id)
+                r["sample_id"]: int(r["label"])
+                for r in train_rows(data_dir, split.dataset_id)
             }
             samples = [
                 {"sample_id": s, "label": label_of[s]}
@@ -1050,7 +1252,9 @@ class SampleImage(Resource):
         if png is None:
             ns_samples.abort(404, f"{sample_id} 이미지가 없습니다")
         # 같은 ID 의 그림은 바뀌지 않으므로 브라우저가 하루 동안 저장해 두게 합니다.
-        return Response(png, mimetype="image/png", headers={"Cache-Control": "max-age=86400"})
+        return Response(
+            png, mimetype="image/png", headers={"Cache-Control": "max-age=86400"}
+        )
 
 
 # ================================================================= 작업 실행 (Step 2)
@@ -1082,18 +1286,31 @@ def start_job(job_id, work):
         db.session.commit()
 
     def report(stage, fraction, message=""):
-        update(progress={"stage": stage, "percent": round(fraction * 100), "message": message})
+        update(
+            progress={
+                "stage": stage,
+                "percent": round(fraction * 100),
+                "message": message,
+            }
+        )
 
     def run():
         with app.app_context():  # 스레드 안에서도 DB 를 쓰기 위해
             update(status="running")
             try:
                 result = work(report)
-                update(status="succeeded", result=result,
-                       progress={"stage": "done", "percent": 100, "message": "완료"})
-            except Exception as e:  # 실패해도 서버는 멈추지 않고, 오류를 Job 에 남깁니다
+                update(
+                    status="succeeded",
+                    result=result,
+                    progress={"stage": "done", "percent": 100, "message": "완료"},
+                )
+            except (
+                Exception
+            ) as e:  # 실패해도 서버는 멈추지 않고, 오류를 Job 에 남깁니다
                 db.session.rollback()
-                update(status="failed", error={"code": type(e).__name__, "message": str(e)})
+                update(
+                    status="failed", error={"code": type(e).__name__, "message": str(e)}
+                )
 
     _executor.submit(run)
 
@@ -1116,64 +1333,102 @@ def check_split_and_deletion(namespace, payload):
     split = db.session.get(Split, payload["split_id"])
     if split is None:
         namespace.abort(
-            400, f"{payload['split_id']} 분할이 없습니다. 먼저 POST /api/splits/generate 를 하십시오"
+            400,
+            f"{payload['split_id']} 분할이 없습니다. 먼저 POST /api/splits/generate 를 하십시오",
         )
     req = None
     if payload.get("deletion_request_id"):
         req = db.session.get(DeletionRequest, payload["deletion_request_id"])
         if req is None or req.split_id != split.split_id:
-            namespace.abort(400, f"{payload['deletion_request_id']} 는 이 분할의 삭제 요청이 아닙니다")
+            namespace.abort(
+                400,
+                f"{payload['deletion_request_id']} 는 이 분할의 삭제 요청이 아닙니다",
+            )
     return split, req
 
 
 # ================================================================= models (#7, #8)
-ns_models = api.namespace("models", description="M0 학습과 Memory Bank (명세서 6장, 8.1)")
+ns_models = api.namespace(
+    "models", description="M0 학습과 Memory Bank (명세서 6장, 8.1)"
+)
 
 train_input = api.model(
     "TrainInput",
     {
         "split_id": fields.String(
-            required=True, description="학습에 쓸 분할 ID", example="split_20835ba5092846d1"
+            required=True,
+            description="학습에 쓸 분할 ID",
+            example="split_20835ba5092846d1",
         ),
         "deletion_request_id": fields.String(
-            description="주면 Base 9,500장으로 학습하고 Memory Bank 를 만듭니다", example="cifar10_seed21_S1"
+            description="주면 Base 9,500장으로 학습하고 Memory Bank 를 만듭니다",
+            example="cifar10_seed21_S1",
         ),
         "config": fields.Raw(
             description="학습 설정. 비우면 명세서 7장 기본값 (B1). Step 4 에서 바꿀 수 있는 키와 범위는 "
             "GET /api/improvements/options 를 보십시오 (architecture, optimizer, weight_decay, dropout, "
             "augmentation, early_stopping, model_tag ...)",
-            example={**DEFAULT_TRAIN_CONFIG, "optimizer": "adamw", "weight_decay": 0.0005,
-                     "augmentation": "crop_flip", "early_stopping": {"enabled": True, "patience": 3}},
+            example={
+                **DEFAULT_TRAIN_CONFIG,
+                "optimizer": "adamw",
+                "weight_decay": 0.0005,
+                "augmentation": "crop_flip",
+                "early_stopping": {"enabled": True, "patience": 3},
+            },
         ),
     },
 )
 memory_bank_model = api.model(
     "MemoryBank",
     {
-        "counts": fields.Raw(description="항목 수", example={"base": 1000, "episode": 500, "total": 1500}),
-        "deleted": fields.Boolean(description="M1 으로 Episode 를 지운 상태인가", example=False),
+        "counts": fields.Raw(
+            description="항목 수", example={"base": 1000, "episode": 500, "total": 1500}
+        ),
+        "deleted": fields.Boolean(
+            description="M1 으로 Episode 를 지운 상태인가", example=False
+        ),
         "deletion_request_id": fields.String(example="cifar10_seed21_S1"),
         "feature_dim": fields.Integer(description="특징 벡터 크기", example=128),
-        "base_class_counts": fields.List(fields.Integer, description="Base 항목의 클래스 0~9 개수"),
-        "episode_class_counts": fields.List(fields.Integer, description="Episode 항목의 클래스 0~9 개수"),
+        "base_class_counts": fields.List(
+            fields.Integer, description="Base 항목의 클래스 0~9 개수"
+        ),
+        "episode_class_counts": fields.List(
+            fields.Integer, description="Episode 항목의 클래스 0~9 개수"
+        ),
         "base_ids": fields.List(fields.String, description="Base 항목 sample_id"),
-        "episode_ids": fields.List(fields.String, description="Episode 항목 sample_id (M1 뒤에는 빈 목록)"),
+        "episode_ids": fields.List(
+            fields.String, description="Episode 항목 sample_id (M1 뒤에는 빈 목록)"
+        ),
     },
 )
 model_model = api.model(
     "Model",
     {
         "schema_version": fields.String(example=SCHEMA_VERSION),
-        "model_id": fields.String(readonly=True, description="모델 ID", example="model_3f2a..."),
-        "job_id": fields.String(readonly=True, description="학습 작업 ID", example="job_9c21..."),
+        "model_id": fields.String(
+            readonly=True, description="모델 ID", example="model_3f2a..."
+        ),
+        "job_id": fields.String(
+            readonly=True, description="학습 작업 ID", example="job_9c21..."
+        ),
         "method": fields.String(example="M0"),
         "split_id": fields.String(example="split_20835ba5092846d1"),
-        "deletion_request_id": fields.String(description="없으면 null (Train 전체로 학습)"),
-        "train_on": fields.String(description="base (9,500장) / train (10,000장)", example="base"),
+        "deletion_request_id": fields.String(
+            description="없으면 null (Train 전체로 학습)"
+        ),
+        "train_on": fields.String(
+            description="base (9,500장) / train (10,000장)", example="base"
+        ),
         "config": fields.Raw(description="학습 설정"),
-        "status": fields.String(description="queued / running / succeeded / failed", example="queued"),
-        "result": fields.Raw(description="학습이 끝나면 에폭별 기록·최종 정확도·체크포인트. 그 전에는 null"),
-        "memory_bank": fields.Nested(memory_bank_model, allow_null=True, description="없으면 null"),
+        "status": fields.String(
+            description="queued / running / succeeded / failed", example="queued"
+        ),
+        "result": fields.Raw(
+            description="학습이 끝나면 에폭별 기록·최종 정확도·체크포인트. 그 전에는 null"
+        ),
+        "memory_bank": fields.Nested(
+            memory_bank_model, allow_null=True, description="없으면 null"
+        ),
         "created_at": fields.DateTime(description="요청 시각 (UTC)"),
     },
 )
@@ -1187,14 +1442,20 @@ def bank_view(m):
     bank = memory_bank.load(bank_path(m.model_id, after_m1=deleted))
     s = memory_bank.summary(bank)
     return {
-        "counts": {"base": s["base_count"], "episode": s["episode_count"], "total": s["total"]},
+        "counts": {
+            "base": s["base_count"],
+            "episode": s["episode_count"],
+            "total": s["total"],
+        },
         "deleted": deleted,
         "deletion_request_id": m.deletion_request_id,
         "feature_dim": s["feature_dim"],
         "base_class_counts": s["base_class_counts"],
         "episode_class_counts": s["episode_class_counts"],
         "base_ids": [str(i) for i, r in zip(bank["ids"], bank["roles"]) if r == "base"],
-        "episode_ids": [str(i) for i, r in zip(bank["ids"], bank["roles"]) if r == "episode"],
+        "episode_ids": [
+            str(i) for i, r in zip(bank["ids"], bank["roles"]) if r == "episode"
+        ],
     }
 
 
@@ -1241,10 +1502,14 @@ def train_work(model_id, split, req, config):
 
         # Step 4: improve.train_model 은 기본 설정이면 cnn.train_m0 과 같고, 학습 시간도 기록합니다.
         net, result = improve.train_model(
-            base_images, base_labels,
-            load_images(val_ids), val_labels,
-            load_images(test_ids), test_labels,
-            config, save_path=checkpoint,
+            base_images,
+            base_labels,
+            load_images(val_ids),
+            val_labels,
+            load_images(test_ids),
+            test_labels,
+            config,
+            save_path=checkpoint,
             report=lambda fraction, message: report("training", fraction, message),
         )
         result["checkpoint"] = rel_path(checkpoint)
@@ -1255,9 +1520,15 @@ def train_work(model_id, split, req, config):
             ep_ids = sorted(episode)
             label_of = dict(zip(train_ids, train_labels.tolist()))
             memory_bank.build(
-                net, base_images, base_labels, base_ids,
-                load_images(ep_ids), np.array([label_of[s] for s in ep_ids]), ep_ids,
-                config["seed"], bank_path(model_id),
+                net,
+                base_images,
+                base_labels,
+                base_ids,
+                load_images(ep_ids),
+                np.array([label_of[s] for s in ep_ids]),
+                ep_ids,
+                config["seed"],
+                bank_path(model_id),
             )
             result["memory_bank"] = rel_path(bank_path(model_id))
         return result
@@ -1274,7 +1545,11 @@ class ModelTrain(Resource):
     def post(self):
         """학습을 시작하고 바로 202 와 job_id 를 돌려준다 (삭제 요청을 주면 Memory Bank 도 만든다)"""
         split, req = check_split_and_deletion(ns_models, api.payload)
-        config = {**DEFAULT_TRAIN_CONFIG, **(api.payload.get("config") or {}), "seed": split.seed}
+        config = {
+            **DEFAULT_TRAIN_CONFIG,
+            **(api.payload.get("config") or {}),
+            "seed": split.seed,
+        }
         try:  # Step 4: 구조·Optimizer·정규화·증강·조기 종료 설정을 확인하고 기본값을 채웁니다
             config = improve.normalize_config(config)
         except ValueError as e:
@@ -1288,13 +1563,20 @@ class ModelTrain(Resource):
             config=config,
         )
         db.session.add(m)
-        db.session.add(Job(
-            job_id=m.job_id, operation="train_base" if req else "train_full", target_id=m.model_id
-        ))
+        db.session.add(
+            Job(
+                job_id=m.job_id,
+                operation="train_base" if req else "train_full",
+                target_id=m.model_id,
+            )
+        )
         db.session.commit()
 
         split_values = {"data_dir": split.data_dir, "dataset_id": split.dataset_id}
-        start_job(m.job_id, train_work(m.model_id, split_values, m.deletion_request_id, config))
+        start_job(
+            m.job_id,
+            train_work(m.model_id, split_values, m.deletion_request_id, config),
+        )
         return model_view(m), 202, {"Location": f"/api/models/{m.model_id}"}
 
 
@@ -1317,19 +1599,35 @@ def get_model_or_abort(namespace, model_id):
 
 
 # ============================================================ experiments (#9, #10)
-ns_experiments = api.namespace("experiments", description="학습 이력 실험 (Early/Late/Reference) + M1~M3 비교 (Step 3)")
+ns_experiments = api.namespace(
+    "experiments",
+    description="학습 이력 실험 (Early/Late/Reference) + M1~M3 비교 (Step 3)",
+)
 
 experiment_input = api.model(
     "ExperimentInput",
     {
-        "split_id": fields.String(required=True, description="분할 ID", example="split_20835ba5092846d1"),
-        "deletion_request_id": fields.String(description="삭제 요청 ID (Step 3 에서는 꼭 필요)",
-                                             example="cifar10_seed21_S1"),
-        "model_id": fields.String(description="Base Checkpoint 로 쓸 M0 모델 (Memory Bank 있는 것). "
-                                              "비우면 실험 작업이 Base 를 먼저 학습합니다", example="model_3f2a..."),
-        "run_mode": fields.String(enum=["mock", "research"], description="mock: Base 를 1 에폭만 학습 (빠른 확인용). "
-                                  "mock 결과는 정식 결과에 섞지 않습니다", example="mock"),
-        "config": fields.Raw(description="실험 설정. 비우면 명세서 7장 기본값", example={"seed": 21}),
+        "split_id": fields.String(
+            required=True, description="분할 ID", example="split_20835ba5092846d1"
+        ),
+        "deletion_request_id": fields.String(
+            description="삭제 요청 ID (Step 3 에서는 꼭 필요)",
+            example="cifar10_seed21_S1",
+        ),
+        "model_id": fields.String(
+            description="Base Checkpoint 로 쓸 M0 모델 (Memory Bank 있는 것). "
+            "비우면 실험 작업이 Base 를 먼저 학습합니다",
+            example="model_3f2a...",
+        ),
+        "run_mode": fields.String(
+            enum=["mock", "research"],
+            description="mock: Base 를 1 에폭만 학습 (빠른 확인용). "
+            "mock 결과는 정식 결과에 섞지 않습니다",
+            example="mock",
+        ),
+        "config": fields.Raw(
+            description="실험 설정. 비우면 명세서 7장 기본값", example={"seed": 21}
+        ),
     },
 )
 experiment_model = api.model(
@@ -1341,10 +1639,16 @@ experiment_model = api.model(
         "split_id": fields.String(),
         "deletion_request_id": fields.String(),
         "run_mode": fields.String(example="mock"),
-        "model_id": fields.String(description="Base Checkpoint 모델 ID", example="model_3f2a..."),
+        "model_id": fields.String(
+            description="Base Checkpoint 모델 ID", example="model_3f2a..."
+        ),
         "config": fields.Raw(),
-        "status": fields.String(description="queued / running / succeeded / failed", example="queued"),
-        "result": fields.Raw(description="끝나면 프로토콜 확인 결과·비용·파일 위치. 그 전에는 null"),
+        "status": fields.String(
+            description="queued / running / succeeded / failed", example="queued"
+        ),
+        "result": fields.Raw(
+            description="끝나면 프로토콜 확인 결과·비용·파일 위치. 그 전에는 null"
+        ),
         "created_at": fields.DateTime(),
     },
 )
@@ -1380,7 +1684,10 @@ class ExperimentList(Resource):
         """
         split, req = check_split_and_deletion(ns_experiments, api.payload)
         if req is None:
-            ns_experiments.abort(400, "Step 3 실험에는 deletion_request_id 가 필요합니다 (Episode 를 알아야 함)")
+            ns_experiments.abort(
+                400,
+                "Step 3 실험에는 deletion_request_id 가 필요합니다 (Episode 를 알아야 함)",
+            )
         run_mode = api.payload.get("run_mode", "mock")
         config = {**history.DEFAULT_CONFIG, **(api.payload.get("config") or {})}
         config.setdefault("seed", split.seed)
@@ -1388,7 +1695,9 @@ class ExperimentList(Resource):
             m4_api.prepare_config(config)
         except ValueError as err:
             ns_experiments.abort(400, str(err))
-        model_id = api.payload.get("model_id") or start_base_for_experiment(split, req, run_mode)
+        model_id = api.payload.get("model_id") or start_base_for_experiment(
+            split, req, run_mode
+        )
         check_base_model(ns_experiments, model_id, req)
         config["model_id"] = model_id
 
@@ -1401,10 +1710,18 @@ class ExperimentList(Resource):
             config=config,
         )
         db.session.add(e)
-        db.session.add(Job(job_id=e.job_id, operation="experiment", target_id=e.experiment_id))
+        db.session.add(
+            Job(job_id=e.job_id, operation="experiment", target_id=e.experiment_id)
+        )
         db.session.commit()
-        start_job(e.job_id, experiment_work(e.experiment_id, experiment_context_values(e)))
-        return experiment_view(e), 202, {"Location": f"/api/experiments/{e.experiment_id}"}
+        start_job(
+            e.job_id, experiment_work(e.experiment_id, experiment_context_values(e))
+        )
+        return (
+            experiment_view(e),
+            202,
+            {"Location": f"/api/experiments/{e.experiment_id}"},
+        )
 
 
 @ns_experiments.route("/<string:experiment_id>")
@@ -1422,19 +1739,33 @@ class ExperimentItem(Resource):
 
 
 # ===================================================================== jobs (#11)
-ns_jobs = api.namespace("jobs", description="오래 걸리는 작업(학습, Unlearning)의 진행 상태")
+ns_jobs = api.namespace(
+    "jobs", description="오래 걸리는 작업(학습, Unlearning)의 진행 상태"
+)
 
 job_model = api.model(
     "Job",
     {
         "schema_version": fields.String(example=SCHEMA_VERSION),
         "job_id": fields.String(example="job_9c21..."),
-        "operation": fields.String(description="train_base / train_full / experiment / unlearning",
-                                   example="train_base"),
-        "target_id": fields.String(description="model_... / exp_... / unl_...", example="model_3f2a..."),
-        "status": fields.String(description="queued / running / succeeded / failed", example="running"),
-        "progress": fields.Raw(description="{stage, percent, message}. 시작 전에는 null",
-                               example={"stage": "training", "percent": 36, "message": "epoch 2/5 - val_acc 0.41"}),
+        "operation": fields.String(
+            description="train_base / train_full / experiment / unlearning",
+            example="train_base",
+        ),
+        "target_id": fields.String(
+            description="model_... / exp_... / unl_...", example="model_3f2a..."
+        ),
+        "status": fields.String(
+            description="queued / running / succeeded / failed", example="running"
+        ),
+        "progress": fields.Raw(
+            description="{stage, percent, message}. 시작 전에는 null",
+            example={
+                "stage": "training",
+                "percent": 36,
+                "message": "epoch 2/5 - val_acc 0.41",
+            },
+        ),
         "result": fields.Raw(description="성공하면 결과. 그 전에는 null"),
         "error": fields.Raw(description="실패하면 {code, message}. 그 전에는 null"),
         "created_at": fields.DateTime(),
@@ -1454,30 +1785,63 @@ class JobItem(Resource):
         job = db.session.get(Job, job_id)
         if job is None:
             ns_jobs.abort(404, f"{job_id} 작업이 없습니다")
-        return {"schema_version": SCHEMA_VERSION, **{
-            k: getattr(job, k) for k in
-            ("job_id", "operation", "target_id", "status", "progress", "result", "error", "created_at", "updated_at")
-        }}
+        return {
+            "schema_version": SCHEMA_VERSION,
+            **{
+                k: getattr(job, k)
+                for k in (
+                    "job_id",
+                    "operation",
+                    "target_id",
+                    "status",
+                    "progress",
+                    "result",
+                    "error",
+                    "created_at",
+                    "updated_at",
+                )
+            },
+        }
 
 
 # =============================================================== unlearning (#12)
-ns_unlearning = api.namespace("unlearning", description="Unlearning 실행 (model_id: M1 / experiment_id: M1·M2·M3)")
+ns_unlearning = api.namespace(
+    "unlearning", description="Unlearning 실행 (model_id: M1 / experiment_id: M1·M2·M3)"
+)
 
 unlearning_input = api.model(
     "UnlearningInput",
     {
-        "model_id": fields.String(description="Step 2 방식: Memory Bank 가 있는 M0 모델 ID (M1 만)",
-                                  example="model_3f2a..."),
-        "experiment_id": fields.String(description="Step 3 방식: 끝난 실험 ID. M1/M2/M3 를 다시(설정을 바꿔) 실행",
-                                       example="exp_3f2a..."),
-        "history": fields.String(enum=["early", "late"], description="experiment_id 와 함께: 어느 학습 이력에 적용",
-                                 example="early"),
-        "method": fields.String(required=True, enum=["M1", "M2", "M3", "M4"], description="model_id 는 M1 만. M4 는 config.unlearning_method_id 필요", example="M1"),
-        "config": fields.Raw(description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr). Step 4 M2 개선: "
-                                         "ft_layers(all/last/classifier), ft_retain(random/class_balanced/"
-                                         "episode_classes), ft_early_stopping{check_every, patience}",
-                             example={"ft_steps": 50, "ft_lr": 0.0001, "ft_layers": "last",
-                                      "ft_early_stopping": {"check_every": 10, "patience": 2}}),
+        "model_id": fields.String(
+            description="Step 2 방식: Memory Bank 가 있는 M0 모델 ID (M1 만)",
+            example="model_3f2a...",
+        ),
+        "experiment_id": fields.String(
+            description="Step 3 방식: 끝난 실험 ID. M1/M2/M3 를 다시(설정을 바꿔) 실행",
+            example="exp_3f2a...",
+        ),
+        "history": fields.String(
+            enum=["early", "late"],
+            description="experiment_id 와 함께: 어느 학습 이력에 적용",
+            example="early",
+        ),
+        "method": fields.String(
+            required=True,
+            enum=["M1", "M2", "M3", "M4"],
+            description="model_id 는 M1 만. M4 는 config.unlearning_method_id 필요",
+            example="M1",
+        ),
+        "config": fields.Raw(
+            description="experiment_id 와 함께: 바꿀 설정 (예: ft_steps, ft_lr). Step 4 M2 개선: "
+            "ft_layers(all/last/classifier), ft_retain(random/class_balanced/"
+            "episode_classes), ft_early_stopping{check_every, patience}",
+            example={
+                "ft_steps": 50,
+                "ft_lr": 0.0001,
+                "ft_layers": "last",
+                "ft_early_stopping": {"check_every": 10, "patience": 2},
+            },
+        ),
     },
 )
 unlearning_model = api.model(
@@ -1487,7 +1851,9 @@ unlearning_model = api.model(
         "unlearning_id": fields.String(readonly=True, example="unl_7c1e..."),
         "job_id": fields.String(readonly=True, example="job_51ab..."),
         "model_id": fields.String(example="model_3f2a..."),
-        "experiment_id": fields.String(description="실험 기반 실행이면 실험 ID, 아니면 null"),
+        "experiment_id": fields.String(
+            description="실험 기반 실행이면 실험 ID, 아니면 null"
+        ),
         "history": fields.String(description="실험 기반 실행이면 early / late"),
         "method": fields.String(example="M1"),
         "status": fields.String(example="queued"),
@@ -1516,7 +1882,9 @@ def m1_work(unlearning_id, model_id, data_dir, dataset_id, deletion_request_id):
 
         report("delete", 0.3, "Memory Bank 에서 Episode 삭제")
         before_bank = memory_bank.load(bank_path(model_id))
-        _, checks = memory_bank.delete_episode(bank_path(model_id), bank_path(model_id, after_m1=True))
+        _, checks = memory_bank.delete_episode(
+            bank_path(model_id), bank_path(model_id, after_m1=True)
+        )
         after_bank = memory_bank.load(bank_path(model_id, after_m1=True))
 
         report("predict", 0.6, "삭제 전후 예측")
@@ -1526,7 +1894,9 @@ def m1_work(unlearning_id, model_id, data_dir, dataset_id, deletion_request_id):
             before = memory_bank.predict_many(cnn_probs, feats, ids, before_bank)
             after = memory_bank.predict_many(cnn_probs, feats, ids, after_bank)
             accuracy[name] = {
-                "before": {k: memory_bank.accuracy(v, labels) for k, v in before.items()},
+                "before": {
+                    k: memory_bank.accuracy(v, labels) for k, v in before.items()
+                },
                 "after": {k: memory_bank.accuracy(v, labels) for k, v in after.items()},
             }
             saved[f"{name}_ids"] = np.array(ids)
@@ -1538,7 +1908,9 @@ def m1_work(unlearning_id, model_id, data_dir, dataset_id, deletion_request_id):
         out.mkdir(parents=True, exist_ok=True)
         np.savez(out / "predictions.npz", **saved)  # 삭제 전후 예측 저장 (명세서 M1)
 
-        checks["cnn_unchanged"] = sha256_file(checkpoint) == sha_before  # CNN 파라미터가 그대로인가
+        checks["cnn_unchanged"] = (
+            sha256_file(checkpoint) == sha_before
+        )  # CNN 파라미터가 그대로인가
         return {
             "unlearning_id": unlearning_id,
             "model_id": model_id,
@@ -1557,7 +1929,9 @@ class UnlearningStart(Resource):
     @ns_unlearning.doc("Unlearning 실행")
     @ns_unlearning.expect(unlearning_input, validate=True)
     @ns_unlearning.response(400, "모델이 없습니다")
-    @ns_unlearning.response(409, "Memory Bank 가 없거나, 학습이 끝나지 않았거나, 이미 M1 을 했습니다")
+    @ns_unlearning.response(
+        409, "Memory Bank 가 없거나, 학습이 끝나지 않았거나, 이미 M1 을 했습니다"
+    )
     @ns_unlearning.marshal_with(unlearning_model, code=202)
     def post(self):
         """Unlearning 을 시작하고 바로 202 와 job_id 를 돌려준다
@@ -1568,34 +1942,58 @@ class UnlearningStart(Resource):
         if api.payload.get("experiment_id"):
             return start_experiment_unlearning(api.payload), 202
         if not api.payload.get("model_id") or api.payload["method"] != "M1":
-            ns_unlearning.abort(400, "model_id 로는 M1 만 됩니다. M2·M3 는 experiment_id 와 history 를 주십시오")
+            ns_unlearning.abort(
+                400,
+                "model_id 로는 M1 만 됩니다. M2·M3 는 experiment_id 와 history 를 주십시오",
+            )
         m = db.session.get(TrainedModel, api.payload["model_id"])
         if m is None:
             ns_unlearning.abort(400, f"{api.payload['model_id']} 모델이 없습니다")
         if m.deletion_request_id is None or job_status(m.job_id) != "succeeded":
             ns_unlearning.abort(
-                409, "학습이 끝나고 Memory Bank 가 있는 모델만 가능합니다 (deletion_request_id 를 넣어 학습)"
+                409,
+                "학습이 끝나고 Memory Bank 가 있는 모델만 가능합니다 (deletion_request_id 를 넣어 학습)",
             )
         if bank_path(m.model_id, after_m1=True).is_file():
             ns_unlearning.abort(409, f"{m.model_id} 는 이미 M1 을 실행했습니다")
 
         split = db.session.get(Split, m.split_id)
-        run = UnlearningRun(unlearning_id=new_id("unl"), job_id=new_id("job"),
-                            model_id=m.model_id, method="M1")
+        run = UnlearningRun(
+            unlearning_id=new_id("unl"),
+            job_id=new_id("job"),
+            model_id=m.model_id,
+            method="M1",
+        )
         db.session.add(run)
-        db.session.add(Job(job_id=run.job_id, operation="unlearning", target_id=run.unlearning_id))
+        db.session.add(
+            Job(job_id=run.job_id, operation="unlearning", target_id=run.unlearning_id)
+        )
         db.session.commit()
-        start_job(run.job_id, m1_work(run.unlearning_id, m.model_id, PROJECT_ROOT / split.data_dir,
-                                      split.dataset_id, m.deletion_request_id))
+        start_job(
+            run.job_id,
+            m1_work(
+                run.unlearning_id,
+                m.model_id,
+                PROJECT_ROOT / split.data_dir,
+                split.dataset_id,
+                m.deletion_request_id,
+            ),
+        )
         return {
-            "schema_version": SCHEMA_VERSION, "unlearning_id": run.unlearning_id, "job_id": run.job_id,
-            "model_id": run.model_id, "method": run.method, "status": job_status(run.job_id),
+            "schema_version": SCHEMA_VERSION,
+            "unlearning_id": run.unlearning_id,
+            "job_id": run.job_id,
+            "model_id": run.model_id,
+            "method": run.method,
+            "status": job_status(run.job_id),
             "created_at": run.created_at,
         }, 202
 
 
 # ============================================================== predictions (#16)
-ns_predictions = api.namespace("predictions", description="이미지 하나의 CNN / Memory Bank / 결합 예측")
+ns_predictions = api.namespace(
+    "predictions", description="이미지 하나의 CNN / Memory Bank / 결합 예측"
+)
 
 prediction_model = api.model(
     "Prediction",
@@ -1603,11 +2001,18 @@ prediction_model = api.model(
         "schema_version": fields.String(example=SCHEMA_VERSION),
         "sample_id": fields.String(example="cifar10_train_000123"),
         "model_id": fields.String(example="model_3f2a..."),
-        "label": fields.Integer(description="정답. Holdout 이면 null (정답 가림)", example=3),
+        "label": fields.Integer(
+            description="정답. Holdout 이면 null (정답 가림)", example=3
+        ),
         "label_name": fields.String(example="cat"),
-        "role": fields.String(description="Memory Bank 안이면 base / episode, 아니면 null", example="episode"),
+        "role": fields.String(
+            description="Memory Bank 안이면 base / episode, 아니면 null",
+            example="episode",
+        ),
         "class_names": fields.List(fields.String),
-        "before": fields.Raw(description="M1 전: {cnn, knn(+neighbors), combined} 각각 {probs, pred}"),
+        "before": fields.Raw(
+            description="M1 전: {cnn, knn(+neighbors), combined} 각각 {probs, pred}"
+        ),
         "after": fields.Raw(description="M1 후 같은 모양. M1 전이면 null"),
     },
 )
@@ -1628,15 +2033,22 @@ class PredictionItem(Resource):
         if m is None:
             ns_predictions.abort(400, "?model_id= 가 없거나 존재하지 않는 모델입니다")
         if m.deletion_request_id is None or job_status(m.job_id) != "succeeded":
-            ns_predictions.abort(409, "학습이 끝나고 Memory Bank 가 있는 모델만 예측할 수 있습니다")
+            ns_predictions.abort(
+                409, "학습이 끝나고 Memory Bank 가 있는 모델만 예측할 수 있습니다"
+            )
         parsed = parse_sample_id(sample_id)
         try:
-            exists = parsed is not None and 0 <= parsed[2] < len(load_source(parsed[0], parsed[1]))
+            exists = parsed is not None and 0 <= parsed[2] < len(
+                load_source(parsed[0], parsed[1])
+            )
         except PipelineError as e:
             abort_pipeline(ns_predictions, e)
         split = db.session.get(Split, m.split_id)
         if not exists or parsed[0] != split.dataset_id:
-            ns_predictions.abort(404, f"{sample_id} 이미지가 없습니다 (이 모델의 데이터셋: {split.dataset_id})")
+            ns_predictions.abort(
+                404,
+                f"{sample_id} 이미지가 없습니다 (이 모델의 데이터셋: {split.dataset_id})",
+            )
 
         net = cnn.load(model_dir(m.model_id) / "base.pt")
         cnn_probs, feats = cnn.predict(net, load_images([sample_id]))
@@ -1650,15 +2062,25 @@ class PredictionItem(Resource):
             knn_probs, neighbors = memory_bank.knn(bank, feats[0], sample_id)
             return {
                 "cnn": pack(cnn_probs[0]),
-                "knn": {**pack(knn_probs), "neighbors": [
-                    {"sample_id": n["image_id"], "label": n["label"], "role": n["role"], "distance": n["distance"]}
-                    for n in neighbors
-                ]},
+                "knn": {
+                    **pack(knn_probs),
+                    "neighbors": [
+                        {
+                            "sample_id": n["image_id"],
+                            "label": n["label"],
+                            "role": n["role"],
+                            "distance": n["distance"],
+                        }
+                        for n in neighbors
+                    ],
+                },
                 "combined": pack(memory_bank.combine(cnn_probs[0], knn_probs)),
             }
 
         after_path = bank_path(m.model_id, after_m1=True)
-        label = known_labels(PROJECT_ROOT / split.data_dir, split.dataset_id).get(sample_id)
+        label = known_labels(PROJECT_ROOT / split.data_dir, split.dataset_id).get(
+            sample_id
+        )
         class_names = DATASETS[split.dataset_id]["class_names"]
         return {
             "schema_version": SCHEMA_VERSION,
@@ -1669,7 +2091,9 @@ class PredictionItem(Resource):
             "role": role,
             "class_names": class_names,
             "before": state(original),
-            "after": state(memory_bank.load(after_path)) if after_path.is_file() else None,
+            "after": (
+                state(memory_bank.load(after_path)) if after_path.is_file() else None
+            ),
         }
 
 
@@ -1682,7 +2106,10 @@ class PredictionItem(Resource):
 #   predictions.npz                   샘플별 클래스 확률 (CNN, Memory Bank, 조건·Step·방법별)
 #   history.json / metrics.json       GET .../history, GET .../metrics 응답 내용
 FINAL_STEP = history.CHECKPOINT_STEPS[-1]
-MIA_CAP_PER_CLASS = {"S1": None, "S2": 200}  # 명세서 10.3: S2 는 Episode 200 + Public Test 200
+MIA_CAP_PER_CLASS = {
+    "S1": None,
+    "S2": 200,
+}  # 명세서 10.3: S2 는 Episode 200 + Public Test 200
 
 
 def experiment_dir(experiment_id):
@@ -1697,13 +2124,25 @@ def start_base_for_experiment(split, req, run_mode):
     config = {**DEFAULT_TRAIN_CONFIG, "seed": split.seed}
     if run_mode == "mock":
         config["epochs"] = 1  # 빠른 확인용
-    m = TrainedModel(model_id=new_id("model"), job_id=new_id("job"), split_id=split.split_id,
-                     deletion_request_id=req.deletion_request_id, config=config)
+    m = TrainedModel(
+        model_id=new_id("model"),
+        job_id=new_id("job"),
+        split_id=split.split_id,
+        deletion_request_id=req.deletion_request_id,
+        config=config,
+    )
     db.session.add(m)
     db.session.add(Job(job_id=m.job_id, operation="train_base", target_id=m.model_id))
     db.session.commit()
-    start_job(m.job_id, train_work(m.model_id, {"data_dir": split.data_dir, "dataset_id": split.dataset_id},
-                                   m.deletion_request_id, config))
+    start_job(
+        m.job_id,
+        train_work(
+            m.model_id,
+            {"data_dir": split.data_dir, "dataset_id": split.dataset_id},
+            m.deletion_request_id,
+            config,
+        ),
+    )
     return m.model_id
 
 
@@ -1712,7 +2151,9 @@ def check_base_model(namespace, model_id, req):
     if m is None:
         namespace.abort(400, f"{model_id} 모델이 없습니다")
     if m.deletion_request_id != req.deletion_request_id:
-        namespace.abort(400, f"{model_id} 는 {req.deletion_request_id} 로 학습한 모델이 아닙니다")
+        namespace.abort(
+            400, f"{model_id} 는 {req.deletion_request_id} 로 학습한 모델이 아닙니다"
+        )
     if job_status(m.job_id) == "failed":
         namespace.abort(409, f"{model_id} 학습이 실패했습니다")
     return m
@@ -1722,8 +2163,14 @@ def experiment_context_values(e):
     """백그라운드 작업에 넘길 값 (DB 행이 아니라 값만)."""
     split = db.session.get(Split, e.split_id)
     req = db.session.get(DeletionRequest, e.deletion_request_id)
-    return {"model_id": e.config["model_id"], "data_dir": split.data_dir, "dataset_id": split.dataset_id,
-            "deletion_request_id": req.deletion_request_id, "scenario": req.scenario, "config": e.config}
+    return {
+        "model_id": e.config["model_id"],
+        "data_dir": split.data_dir,
+        "dataset_id": split.dataset_id,
+        "deletion_request_id": req.deletion_request_id,
+        "scenario": req.scenario,
+        "config": e.config,
+    }
 
 
 def build_context(v):
@@ -1744,14 +2191,22 @@ def build_context(v):
 
     bank = memory_bank.load(bank_path(v["model_id"]))
     keep = bank["roles"] == "base"
-    bank_del = {k: bank[k][keep] for k in ("ids", "labels", "roles", "features")}  # M1 뒤의 Bank
+    bank_del = {
+        k: bank[k][keep] for k in ("ids", "labels", "roles", "features")
+    }  # M1 뒤의 Bank
     retain_ids = [str(i) for i in bank_del["ids"]]
     test_ids, test_labels = split_samples(data_dir, v["dataset_id"], "public_test")
-    val_ids, val_labels = split_samples(data_dir, v["dataset_id"], "validation")  # Step 4
+    val_ids, val_labels = split_samples(
+        data_dir, v["dataset_id"], "validation"
+    )  # Step 4
 
     subsets = {}
     for name, ids in (("forget", ep_ids), ("retain", retain_ids)):
-        subsets[name] = (ids, np.array([label_of[s] for s in ids]), images[[index[s] for s in ids]])
+        subsets[name] = (
+            ids,
+            np.array([label_of[s] for s in ids]),
+            images[[index[s] for s in ids]],
+        )
     subsets["test"] = (test_ids, test_labels, load_images(test_ids))
 
     base_path = model_dir(v["model_id"]) / "base.pt"
@@ -1760,8 +2215,12 @@ def build_context(v):
     knn = {"orig": {}, "del": {}}
     for name, (ids, _, imgs) in subsets.items():
         _, feats = cnn.predict(base_net, imgs)
-        knn["orig"][name] = np.stack([memory_bank.knn(bank, feats[i], ids[i])[0] for i in range(len(ids))])
-        knn["del"][name] = np.stack([memory_bank.knn(bank_del, feats[i], ids[i])[0] for i in range(len(ids))])
+        knn["orig"][name] = np.stack(
+            [memory_bank.knn(bank, feats[i], ids[i])[0] for i in range(len(ids))]
+        )
+        knn["del"][name] = np.stack(
+            [memory_bank.knn(bank_del, feats[i], ids[i])[0] for i in range(len(ids))]
+        )
     return {
         "base_path": base_path,
         "base_ids": base_ids,
@@ -1772,13 +2231,20 @@ def build_context(v):
         "bank_seconds": round(time.perf_counter() - started, 3),
         # Step 4: Fine-tuning 조기 종료는 Validation 으로만 판단합니다 (improve.fine_tune)
         "validation": (val_ids, val_labels, load_images(val_ids)),
-        "mia_pairs": history.mia_pairs(subsets["forget"][1], subsets["test"][1], v["config"]["seed"],
-                                       MIA_CAP_PER_CLASS.get(v["scenario"])),
+        "mia_pairs": history.mia_pairs(
+            subsets["forget"][1],
+            subsets["test"][1],
+            v["config"]["seed"],
+            MIA_CAP_PER_CLASS.get(v["scenario"]),
+        ),
     }
 
 
 def cnn_probs(model, ctx):
-    return {name: cnn.predict(model, imgs)[0] for name, (_, _, imgs) in ctx["subsets"].items()}
+    return {
+        name: cnn.predict(model, imgs)[0]
+        for name, (_, _, imgs) in ctx["subsets"].items()
+    }
 
 
 def evaluate_state(ctx, cnn_p, bank_kind, ref_cnn=None):
@@ -1803,9 +2269,12 @@ def evaluate_state(ctx, cnn_p, bank_kind, ref_cnn=None):
     test_labels = ctx["subsets"]["test"][1]
     forget_labels = ctx["subsets"]["forget"][1]
     out["class_accuracy"] = history.class_accuracy(comb["test"], test_labels)
-    out["mia"] = history.mia(comb["forget"], forget_labels, comb["test"], test_labels, ctx["mia_pairs"])
-    out["cnn"]["mia_auc"] = history.mia(cnn_p["forget"], forget_labels, cnn_p["test"], test_labels,
-                                        ctx["mia_pairs"])["auc"]
+    out["mia"] = history.mia(
+        comb["forget"], forget_labels, comb["test"], test_labels, ctx["mia_pairs"]
+    )
+    out["cnn"]["mia_auc"] = history.mia(
+        cnn_p["forget"], forget_labels, cnn_p["test"], test_labels, ctx["mia_pairs"]
+    )["auc"]
     return out
 
 
@@ -1814,20 +2283,26 @@ def history_point(step, state):
     return {
         "step": step,
         "loss": state["cnn_loss_retain"],
-        "forget_acc": state["accuracy"]["forget"], "retain_acc": state["accuracy"]["retain"],
+        "forget_acc": state["accuracy"]["forget"],
+        "retain_acc": state["accuracy"]["retain"],
         "test_acc": state["accuracy"]["test"],
-        "gap_forget": state["gap"]["forget"], "gap_retain": state["gap"]["retain"],
+        "gap_forget": state["gap"]["forget"],
+        "gap_retain": state["gap"]["retain"],
         "gap_test": state["gap"]["test"],
         "cnn": {
-            "forget_acc": state["cnn"]["accuracy"]["forget"], "retain_acc": state["cnn"]["accuracy"]["retain"],
+            "forget_acc": state["cnn"]["accuracy"]["forget"],
+            "retain_acc": state["cnn"]["accuracy"]["retain"],
             "test_acc": state["cnn"]["accuracy"]["test"],
-            "gap_forget": state["cnn"]["gap"]["forget"], "gap_retain": state["cnn"]["gap"]["retain"],
+            "gap_forget": state["cnn"]["gap"]["forget"],
+            "gap_retain": state["cnn"]["gap"]["retain"],
             "gap_test": state["cnn"]["gap"]["test"],
         },
     }
 
 
-def make_row(ctx, hist, method, state, m0_gap, cost, rollback_check=None, run_id=None, extra=None):
+def make_row(
+    ctx, hist, method, state, m0_gap, cost, rollback_check=None, run_id=None, extra=None
+):
     """GET .../metrics 의 rows 한 줄. gap_reduction = Gap(M0) − Gap(방법) (양수면 Reference 에 가까워짐)."""
     return {
         "run_id": run_id,
@@ -1838,7 +2313,9 @@ def make_row(ctx, hist, method, state, m0_gap, cost, rollback_check=None, run_id
         "loss": state["loss"],
         "class_accuracy": state["class_accuracy"],
         "gap": state["gap"],
-        "gap_reduction": {s: round(m0_gap[s] - state["gap"][s], 4) for s in history.SUBSETS},
+        "gap_reduction": {
+            s: round(m0_gap[s] - state["gap"][s], 4) for s in history.SUBSETS
+        },
         "mia": state["mia"],
         "cnn": state["cnn"],
         "cost": cost,
@@ -1856,29 +2333,58 @@ def run_method(ctx, exp_out, hist, method, config, final_probs):
     saved, extra, rollback_check = {}, {}, None
     if method == "M1":  # CNN 은 그대로, Memory Bank 에서 Episode 만 삭제
         probs = final_probs[hist]
-        cost = {"seconds": ctx["bank_seconds"], "gradient_updates": 0, "checkpoint_bytes": 0}
+        cost = {
+            "seconds": ctx["bank_seconds"],
+            "gradient_updates": 0,
+            "checkpoint_bytes": 0,
+        }
     elif method == "M2":  # Retain Fine-tuning (Reference 도 같은 추가 학습)
         # Step 4: 개선 설정(ft_layers, ft_retain, ft_early_stopping)이 없으면 history.fine_tune 과 같습니다
-        model, c = improve.fine_tune(ckpt_dir / f"{hist}_step{FINAL_STEP:03d}.pt", batches, ctx["store"], config,
-                                     seed, ctx.get("validation"))
-        ref_model, _ = improve.fine_tune(ckpt_dir / f"{ref}_step{FINAL_STEP:03d}.pt", batches, ctx["store"],
-                                         config, seed, ctx.get("validation"))
+        model, c = improve.fine_tune(
+            ckpt_dir / f"{hist}_step{FINAL_STEP:03d}.pt",
+            batches,
+            ctx["store"],
+            config,
+            seed,
+            ctx.get("validation"),
+        )
+        ref_model, _ = improve.fine_tune(
+            ckpt_dir / f"{ref}_step{FINAL_STEP:03d}.pt",
+            batches,
+            ctx["store"],
+            config,
+            seed,
+            ctx.get("validation"),
+        )
         probs, ref_probs = cnn_probs(model, ctx), cnn_probs(ref_model, ctx)
         saved.update({f"ref_ft_{s}": ref_probs[s] for s in history.SUBSETS})
-        extra["gap_vs_reference_ft"] = evaluate_state(ctx, probs, "del", ref_probs)["gap"]
+        extra["gap_vs_reference_ft"] = evaluate_state(ctx, probs, "del", ref_probs)[
+            "gap"
+        ]
         cost = {**c, "checkpoint_bytes": 0}
     elif method == "M4":  # Unlearning 개선: 노출 시점별 Retain Fine-tuning (m4.py)
         return m4_api.run_m4_method(ctx, exp_out, hist, config, final_probs)
     else:  # M3 Rollback + Replay
-        model, c = history.rollback_replay(hist, ckpt_dir, ctx["base_path"], batches, ctx["store"], config, seed)
+        model, c = history.rollback_replay(
+            hist, ckpt_dir, ctx["base_path"], batches, ctx["store"], config, seed
+        )
         probs = cnn_probs(model, ctx)
         restored = ckpt_dir / f"{hist}_step{c['restored_step']:03d}.pt"
-        diff = max(float(np.abs(probs[s] - final_probs[ref][s]).max()) for s in history.SUBSETS)
+        diff = max(
+            float(np.abs(probs[s] - final_probs[ref][s]).max()) for s in history.SUBSETS
+        )
         tol = config["rollback_tolerance"]
-        rollback_check = {"max_abs_diff": diff, "tolerance": tol, "passed": diff <= tol,
-                          "restored_step": c["restored_step"]}
-        cost = {"seconds": c["seconds"], "gradient_updates": c["gradient_updates"],
-                "checkpoint_bytes": restored.stat().st_size}
+        rollback_check = {
+            "max_abs_diff": diff,
+            "tolerance": tol,
+            "passed": diff <= tol,
+            "restored_step": c["restored_step"],
+        }
+        cost = {
+            "seconds": c["seconds"],
+            "gradient_updates": c["gradient_updates"],
+            "checkpoint_bytes": restored.stat().st_size,
+        }
     return probs, cost, rollback_check, extra, saved
 
 
@@ -1888,7 +2394,9 @@ def experiment_work(experiment_id, v):
     def work(report):
         model = db.session.get(TrainedModel, v["model_id"])
         if job_status(model.job_id) != "succeeded":
-            raise RuntimeError(f"Base 모델 {v['model_id']} 학습이 끝나지 않았습니다 ({job_status(model.job_id)})")
+            raise RuntimeError(
+                f"Base 모델 {v['model_id']} 학습이 끝나지 않았습니다 ({job_status(model.job_id)})"
+            )
         config = v["config"]
         out = experiment_dir(experiment_id)
         ckpt_dir = out / "checkpoints"
@@ -1896,7 +2404,9 @@ def experiment_work(experiment_id, v):
 
         report("loading_data", 0.02, "이미지와 Memory Bank 준비")
         ctx = build_context(v)
-        batches = history.make_batches(ctx["base_ids"], ctx["episode_ids"], config["seed"], config)
+        batches = history.make_batches(
+            ctx["base_ids"], ctx["episode_ids"], config["seed"], config
+        )
         np.savez(out / "batches.npz", **batches)
         history.write_exposure_log(out / "exposure_log.csv", batches)
 
@@ -1915,9 +2425,23 @@ def experiment_work(experiment_id, v):
                 eval_seconds[0] += time.perf_counter() - t
 
             _, checkpoints, cost = history.run_condition(
-                cond, ctx["base_path"], batches, ctx["store"], config, config["seed"], ckpt_dir, on_checkpoint)
-            cost["seconds"] = round(cost["seconds"] - eval_seconds[0], 3)  # 평가 시간은 빼고 학습 시간만
-            run_info[cond] = {"checkpoints": checkpoints, "cost": cost, "eval_seconds": round(eval_seconds[0], 3)}
+                cond,
+                ctx["base_path"],
+                batches,
+                ctx["store"],
+                config,
+                config["seed"],
+                ckpt_dir,
+                on_checkpoint,
+            )
+            cost["seconds"] = round(
+                cost["seconds"] - eval_seconds[0], 3
+            )  # 평가 시간은 빼고 학습 시간만
+            run_info[cond] = {
+                "checkpoints": checkpoints,
+                "cost": cost,
+                "eval_seconds": round(eval_seconds[0], 3),
+            }
 
         # 2) Step 별 지표 (학습 타임라인)
         report("evaluate", 0.68, "Step 별 지표 계산")
@@ -1927,35 +2451,66 @@ def experiment_work(experiment_id, v):
             points = []
             for step in history.CHECKPOINT_STEPS:
                 p = step_probs[cond][step]
-                state = evaluate_state(ctx, p, "orig" if ref else "del", step_probs[ref][step] if ref else None)
-                state["cnn_loss_retain"] = history.mean_loss(p["retain"], ctx["subsets"]["retain"][1])
+                state = evaluate_state(
+                    ctx,
+                    p,
+                    "orig" if ref else "del",
+                    step_probs[ref][step] if ref else None,
+                )
+                state["cnn_loss_retain"] = history.mean_loss(
+                    p["retain"], ctx["subsets"]["retain"][1]
+                )
                 points.append(history_point(step, state))
-            runs.append({
-                "run": cond,
-                "reference": ref,
-                "segments": history.segments(cond, batches),
-                "points": points,
-                "checkpoints": [{"step": c["step"], "size_bytes": c["size_bytes"], "path": rel_path(c["path"])}
-                                for c in run_info[cond]["checkpoints"]],
-                "cost": run_info[cond]["cost"],
-                "episode_exposure": summarize_exposure(cond, batches, ctx["episode_ids"]),
-            })
+            runs.append(
+                {
+                    "run": cond,
+                    "reference": ref,
+                    "segments": history.segments(cond, batches),
+                    "points": points,
+                    "checkpoints": [
+                        {
+                            "step": c["step"],
+                            "size_bytes": c["size_bytes"],
+                            "path": rel_path(c["path"]),
+                        }
+                        for c in run_info[cond]["checkpoints"]
+                    ],
+                    "cost": run_info[cond]["cost"],
+                    "episode_exposure": summarize_exposure(
+                        cond, batches, ctx["episode_ids"]
+                    ),
+                }
+            )
 
         # 3) Unlearning M0~M3 (Early, Late 각각)
         final = {cond: step_probs[cond][FINAL_STEP] for cond in history.SCHEDULES}
         rows, saved = [], {}
-        methods = ("M1", "M2", "M3") + (("M4",) if config.get("m4") else ())  # M4 는 Unlearning 방법 ID 가 있을 때만
+        methods = ("M1", "M2", "M3") + (
+            ("M4",) if config.get("m4") else ()
+        )  # M4 는 Unlearning 방법 ID 가 있을 때만
         for j, hist in enumerate(("early", "late")):
             ref_p = final[history.REFERENCE_OF[hist]]
             m0 = evaluate_state(ctx, final[hist], "orig", ref_p)
-            rows.append(make_row(ctx, hist, "M0", m0, m0["gap"], run_info[hist]["cost"]))
+            rows.append(
+                make_row(ctx, hist, "M0", m0, m0["gap"], run_info[hist]["cost"])
+            )
             for k, method in enumerate(methods):
-                report("unlearning", 0.7 + 0.28 * (j * len(methods) + k) / (2 * len(methods)), f"{hist} · {method}")
-                probs, cost, rb, extra, more = run_method(ctx, out, hist, method, config, final)
+                report(
+                    "unlearning",
+                    0.7 + 0.28 * (j * len(methods) + k) / (2 * len(methods)),
+                    f"{hist} · {method}",
+                )
+                probs, cost, rb, extra, more = run_method(
+                    ctx, out, hist, method, config, final
+                )
                 state = evaluate_state(ctx, probs, "del", ref_p)
-                rows.append(make_row(ctx, hist, method, state, m0["gap"], cost, rb, extra=extra))
+                rows.append(
+                    make_row(ctx, hist, method, state, m0["gap"], cost, rb, extra=extra)
+                )
                 if method != "M1":
-                    saved.update({f"cnn_{hist}_{method}_{s}": probs[s] for s in history.SUBSETS})
+                    saved.update(
+                        {f"cnn_{hist}_{method}_{s}": probs[s] for s in history.SUBSETS}
+                    )
                 saved.update({f"{hist}_{method}_{k2}": v2 for k2, v2 in more.items()})
 
         # 4) 샘플별 확률 저장 (명세서 Step 3: 샘플별 클래스 확률, 개별 이미지 예측 원자료)
@@ -1970,28 +2525,61 @@ def experiment_work(experiment_id, v):
         np.savez_compressed(out / "predictions.npz", **saved)
 
         checks = history.protocol_checks(
-            batches, ctx["episode_ids"], history.state_hash(history.load_model(ctx["base_path"])), step0_hash,
-            [c["path"] for cond in run_info for c in run_info[cond]["checkpoints"]])
+            batches,
+            ctx["episode_ids"],
+            history.state_hash(history.load_model(ctx["base_path"])),
+            step0_hash,
+            [c["path"] for cond in run_info for c in run_info[cond]["checkpoints"]],
+        )
         checks["same_eval_sets"] = True  # 모든 조건·방법을 ctx["subsets"] 하나로 평가
         checks["rollback_matches_reference"] = {
-            r["history"]: r["rollback_check"]["passed"] for r in rows if r["rollback_check"]}
+            r["history"]: r["rollback_check"]["passed"]
+            for r in rows
+            if r["rollback_check"]
+        }
 
-        (out / "history.json").write_text(json.dumps(
-            {"checkpoint_steps": list(history.CHECKPOINT_STEPS), "runs": runs}, ensure_ascii=False))
-        (out / "metrics.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
+        (out / "history.json").write_text(
+            json.dumps(
+                {
+                    "checkpoint_steps": list(history.CHECKPOINT_STEPS),
+                    # recompute.py 가 MIA 쌍을 다시 뽑을 때 씁니다 (지표 재계산 검증)
+                    "seed": config["seed"],
+                    "scenario": v["scenario"],
+                    "dataset_id": v["dataset_id"],
+                    "runs": runs,
+                },
+                ensure_ascii=False,
+            )
+        )
+        (out / "metrics.json").write_text(
+            json.dumps({"rows": rows}, ensure_ascii=False)
+        )
         return {
             "experiment_id": experiment_id,
             "checks": checks,
             "cost": {
                 "memory_bank_seconds": ctx["bank_seconds"],
-                "eval_seconds": round(sum(r["eval_seconds"] for r in run_info.values()), 3),
+                "eval_seconds": round(
+                    sum(r["eval_seconds"] for r in run_info.values()), 3
+                ),
                 "training": {c: r["cost"] for c, r in run_info.items()},
             },
             "eval_sets": {s: len(ctx["subsets"][s][0]) for s in history.SUBSETS},
-            "mia_pairs": {"members": int(len(ctx["mia_pairs"][0])), "nonmembers": int(len(ctx["mia_pairs"][1]))},
-            "files": {name: rel_path(out / name) for name in
-                      ("checkpoints", "batches.npz", "exposure_log.csv", "predictions.npz",
-                       "history.json", "metrics.json")},
+            "mia_pairs": {
+                "members": int(len(ctx["mia_pairs"][0])),
+                "nonmembers": int(len(ctx["mia_pairs"][1])),
+            },
+            "files": {
+                name: rel_path(out / name)
+                for name in (
+                    "checkpoints",
+                    "batches.npz",
+                    "exposure_log.csv",
+                    "predictions.npz",
+                    "history.json",
+                    "metrics.json",
+                )
+            },
         }
 
     return work
@@ -2017,21 +2605,49 @@ def experiment_method_work(run_id, experiment_id, v, hist, method):
         report("loading_data", 0.05, "이미지와 Memory Bank 준비")
         ctx = build_context(v)
         pred = np.load(exp_out / "predictions.npz")
-        final = {c: {s: pred[f"cnn_{c}_step{FINAL_STEP:03d}_{s}"] for s in history.SUBSETS}
-                 for c in history.SCHEDULES}
+        final = {
+            c: {s: pred[f"cnn_{c}_step{FINAL_STEP:03d}_{s}"] for s in history.SUBSETS}
+            for c in history.SCHEDULES
+        }
         ref_p = final[history.REFERENCE_OF[hist]]
         report("unlearning", 0.3, f"{hist} · {method}")
         m0 = evaluate_state(ctx, final[hist], "orig", ref_p)
-        probs, cost, rb, extra, more = run_method(ctx, exp_out, hist, method, v["config"], final)
-        row = make_row(ctx, hist, method, evaluate_state(ctx, probs, "del", ref_p), m0["gap"], cost, rb,
-                       run_id=run_id, extra={**extra, "config": v["config"]})
+        probs, cost, rb, extra, more = run_method(
+            ctx, exp_out, hist, method, v["config"], final
+        )
+        row = make_row(
+            ctx,
+            hist,
+            method,
+            evaluate_state(ctx, probs, "del", ref_p),
+            m0["gap"],
+            cost,
+            rb,
+            run_id=run_id,
+            extra={**extra, "config": v["config"]},
+        )
         out = ARTIFACTS_DIR / "unlearning" / run_id
         out.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(out / "predictions.npz", **{f"cnn_{s}": probs[s] for s in history.SUBSETS}, **more)
+        np.savez_compressed(
+            out / "predictions.npz",
+            **{f"cnn_{s}": probs[s] for s in history.SUBSETS},
+            **more,
+        )
         (out / "row.json").write_text(json.dumps(row, ensure_ascii=False))
-        return {"run_id": run_id, "experiment_id": experiment_id, "history": hist, "method": method,
-                "row": {k: row[k] for k in ("accuracy", "gap", "gap_reduction", "cost", "rollback_check")},
-                "files": {"row": rel_path(out / "row.json"), "predictions": rel_path(out / "predictions.npz")}}
+        return {
+            "run_id": run_id,
+            "experiment_id": experiment_id,
+            "history": hist,
+            "method": method,
+            "row": {
+                k: row[k]
+                for k in ("accuracy", "gap", "gap_reduction", "cost", "rollback_check")
+            },
+            "files": {
+                "row": rel_path(out / "row.json"),
+                "predictions": rel_path(out / "predictions.npz"),
+            },
+        }
 
     return work
 
@@ -2051,16 +2667,33 @@ def start_experiment_unlearning(payload):
             m4_api.prepare_config(config, require=True)
     except ValueError as err:
         ns_unlearning.abort(400, str(err))
-    run = ExperimentRun(run_id=new_id("unl"), job_id=new_id("job"), experiment_id=e.experiment_id,
-                        history=payload["history"], method=payload["method"], config=config)
+    run = ExperimentRun(
+        run_id=new_id("unl"),
+        job_id=new_id("job"),
+        experiment_id=e.experiment_id,
+        history=payload["history"],
+        method=payload["method"],
+        config=config,
+    )
     db.session.add(run)
     db.session.add(Job(job_id=run.job_id, operation="unlearning", target_id=run.run_id))
     db.session.commit()
     v = {**experiment_context_values(e), "config": config}
-    start_job(run.job_id, experiment_method_work(run.run_id, e.experiment_id, v, run.history, run.method))
-    return {"schema_version": SCHEMA_VERSION, "unlearning_id": run.run_id, "job_id": run.job_id,
-            "model_id": config["model_id"], "experiment_id": e.experiment_id, "history": run.history,
-            "method": run.method, "status": job_status(run.job_id), "created_at": run.created_at}
+    start_job(
+        run.job_id,
+        experiment_method_work(run.run_id, e.experiment_id, v, run.history, run.method),
+    )
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "unlearning_id": run.run_id,
+        "job_id": run.job_id,
+        "model_id": config["model_id"],
+        "experiment_id": e.experiment_id,
+        "history": run.history,
+        "method": run.method,
+        "status": job_status(run.job_id),
+        "created_at": run.created_at,
+    }
 
 
 def get_finished_experiment_or_abort(experiment_id):
@@ -2068,76 +2701,124 @@ def get_finished_experiment_or_abort(experiment_id):
     if e is None:
         ns_experiments.abort(404, f"{experiment_id} 실험이 없습니다")
     status = job_status(e.job_id)
-    if status != "succeeded" or not (experiment_dir(experiment_id) / "metrics.json").is_file():
+    if (
+        status != "succeeded"
+        or not (experiment_dir(experiment_id) / "metrics.json").is_file()
+    ):
         ns_experiments.abort(409, f"실험이 아직 끝나지 않았습니다 (status: {status})")
     return e
 
 
-segment_model = api.model("Segment", {
-    "start": fields.Integer(description="시작 Step (포함)", example=0),
-    "end": fields.Integer(description="끝 Step (미포함)", example=40),
-    "batch_set": fields.String(description="E / B_core / B_fill", example="E"),
-})
-point_model = api.model("HistoryPoint", {
-    "step": fields.Integer(example=40),
-    "loss": fields.Float(description="retain(Base) 집합의 CNN Cross-Entropy", example=1.21),
-    "forget_acc": fields.Float(description="결합 예측 정확도 (0~1)", example=0.62),
-    "retain_acc": fields.Float(example=0.58),
-    "test_acc": fields.Float(example=0.51),
-    "gap_forget": fields.Float(description="대응 Reference 와의 평균 Prediction Gap. Reference 자신은 null"),
-    "gap_retain": fields.Float(),
-    "gap_test": fields.Float(),
-    "cnn": fields.Raw(description="같은 값을 CNN 예측만으로 계산"),
-})
-run_model = api.model("HistoryRun", {
-    "run": fields.String(description="early / late / r_early / r_late", example="early"),
-    "reference": fields.String(description="비교할 Reference. Reference 자신은 null", example="r_early"),
-    "segments": fields.List(fields.Nested(segment_model), description="학습 구간 (타임라인)"),
-    "points": fields.List(fields.Nested(point_model), description="Checkpoint Step 별 지표"),
-    "checkpoints": fields.Raw(description="[{step, size_bytes, path}]"),
-    "cost": fields.Raw(description="{seconds, gradient_updates, checkpoint_bytes}"),
-    "episode_exposure": fields.Raw(description="Episode 사용 횟수·처음/마지막 Step"),
-})
-history_model = api.model("ExperimentHistory", {
-    "schema_version": fields.String(example=SCHEMA_VERSION),
-    "experiment_id": fields.String(example="exp_3f2a..."),
-    "checkpoint_steps": fields.List(fields.Integer, example=list(history.CHECKPOINT_STEPS)),
-    "runs": fields.List(fields.Nested(run_model)),
-    "exposure_log": fields.String(description="Step 별 학습 sample_id 전체 (CSV 파일 위치)"),
-})
-metrics_model = api.model("ExperimentMetrics", {
-    "schema_version": fields.String(example=SCHEMA_VERSION),
-    "experiment_id": fields.String(example="exp_3f2a..."),
-    "class_names": fields.List(fields.String),
-    "model_tag": fields.String(description="Step 4: Base 모델 구분 B1(기본) / B2(개선)", example="B1"),
-    "rows": fields.Raw(description="[{run_id, history, method, reference, accuracy, loss, class_accuracy, gap, "
-                                   "gap_reduction, mia{auc,fpr,tpr}, cnn, cost, rollback_check, "
-                                   "model_tag(B1/B2, 개선 Fine-tuning 은 B3)}]"),
-})
-sample_item_model = api.model("ExperimentSample", {
-    "sample_id": fields.String(example="cifar10_train_000123"),
-    "label": fields.Integer(example=3),
-    "pred_before": fields.Integer(description="M0 결합 예측 클래스"),
-    "pred_after": fields.Integer(description="방법 적용 후 결합 예측 클래스"),
-    "gap_before": fields.Float(description="M0 와 Reference 의 Gap"),
-    "gap_after": fields.Float(description="방법 적용 후 Reference 와의 Gap"),
-    "gap_change": fields.Float(description="gap_after − gap_before (음수 = 개선)"),
-    "probs_before": fields.List(fields.Float),
-    "probs_after": fields.List(fields.Float),
-    "probs_reference": fields.List(fields.Float),
-})
-samples_page_model = api.model("ExperimentSamplePage", {
-    "schema_version": fields.String(example=SCHEMA_VERSION),
-    "experiment_id": fields.String(),
-    "history": fields.String(example="early"),
-    "method": fields.String(example="M2"),
-    "run_id": fields.String(description="POST /api/unlearning 로 다시 실행한 결과를 볼 때"),
-    "subset": fields.String(example="forget"),
-    "items": fields.List(fields.Nested(sample_item_model)),
-    "total": fields.Integer(example=500),
-    "limit": fields.Integer(example=50),
-    "offset": fields.Integer(example=0),
-})
+segment_model = api.model(
+    "Segment",
+    {
+        "start": fields.Integer(description="시작 Step (포함)", example=0),
+        "end": fields.Integer(description="끝 Step (미포함)", example=40),
+        "batch_set": fields.String(description="E / B_core / B_fill", example="E"),
+    },
+)
+point_model = api.model(
+    "HistoryPoint",
+    {
+        "step": fields.Integer(example=40),
+        "loss": fields.Float(
+            description="retain(Base) 집합의 CNN Cross-Entropy", example=1.21
+        ),
+        "forget_acc": fields.Float(description="결합 예측 정확도 (0~1)", example=0.62),
+        "retain_acc": fields.Float(example=0.58),
+        "test_acc": fields.Float(example=0.51),
+        "gap_forget": fields.Float(
+            description="대응 Reference 와의 평균 Prediction Gap. Reference 자신은 null"
+        ),
+        "gap_retain": fields.Float(),
+        "gap_test": fields.Float(),
+        "cnn": fields.Raw(description="같은 값을 CNN 예측만으로 계산"),
+    },
+)
+run_model = api.model(
+    "HistoryRun",
+    {
+        "run": fields.String(
+            description="early / late / r_early / r_late", example="early"
+        ),
+        "reference": fields.String(
+            description="비교할 Reference. Reference 자신은 null", example="r_early"
+        ),
+        "segments": fields.List(
+            fields.Nested(segment_model), description="학습 구간 (타임라인)"
+        ),
+        "points": fields.List(
+            fields.Nested(point_model), description="Checkpoint Step 별 지표"
+        ),
+        "checkpoints": fields.Raw(description="[{step, size_bytes, path}]"),
+        "cost": fields.Raw(description="{seconds, gradient_updates, checkpoint_bytes}"),
+        "episode_exposure": fields.Raw(
+            description="Episode 사용 횟수·처음/마지막 Step"
+        ),
+    },
+)
+history_model = api.model(
+    "ExperimentHistory",
+    {
+        "schema_version": fields.String(example=SCHEMA_VERSION),
+        "experiment_id": fields.String(example="exp_3f2a..."),
+        "checkpoint_steps": fields.List(
+            fields.Integer, example=list(history.CHECKPOINT_STEPS)
+        ),
+        "runs": fields.List(fields.Nested(run_model)),
+        "exposure_log": fields.String(
+            description="Step 별 학습 sample_id 전체 (CSV 파일 위치)"
+        ),
+    },
+)
+metrics_model = api.model(
+    "ExperimentMetrics",
+    {
+        "schema_version": fields.String(example=SCHEMA_VERSION),
+        "experiment_id": fields.String(example="exp_3f2a..."),
+        "class_names": fields.List(fields.String),
+        "model_tag": fields.String(
+            description="Step 4: Base 모델 구분 B1(기본) / B2(개선)", example="B1"
+        ),
+        "rows": fields.Raw(
+            description="[{run_id, history, method, reference, accuracy, loss, class_accuracy, gap, "
+            "gap_reduction, mia{auc,fpr,tpr}, cnn, cost, rollback_check, "
+            "model_tag(B1/B2, 개선 Fine-tuning 은 B3)}]"
+        ),
+    },
+)
+sample_item_model = api.model(
+    "ExperimentSample",
+    {
+        "sample_id": fields.String(example="cifar10_train_000123"),
+        "label": fields.Integer(example=3),
+        "pred_before": fields.Integer(description="M0 결합 예측 클래스"),
+        "pred_after": fields.Integer(description="방법 적용 후 결합 예측 클래스"),
+        "gap_before": fields.Float(description="M0 와 Reference 의 Gap"),
+        "gap_after": fields.Float(description="방법 적용 후 Reference 와의 Gap"),
+        "gap_change": fields.Float(description="gap_after − gap_before (음수 = 개선)"),
+        "probs_before": fields.List(fields.Float),
+        "probs_after": fields.List(fields.Float),
+        "probs_reference": fields.List(fields.Float),
+    },
+)
+samples_page_model = api.model(
+    "ExperimentSamplePage",
+    {
+        "schema_version": fields.String(example=SCHEMA_VERSION),
+        "experiment_id": fields.String(),
+        "history": fields.String(example="early"),
+        "method": fields.String(example="M2"),
+        "run_id": fields.String(
+            description="POST /api/unlearning 로 다시 실행한 결과를 볼 때"
+        ),
+        "subset": fields.String(example="forget"),
+        "items": fields.List(fields.Nested(sample_item_model)),
+        "total": fields.Integer(example=500),
+        "limit": fields.Integer(example=50),
+        "offset": fields.Integer(example=0),
+    },
+)
 
 
 @ns_experiments.route("/<string:experiment_id>/history")
@@ -2152,8 +2833,12 @@ class ExperimentHistory(Resource):
         get_finished_experiment_or_abort(experiment_id)
         out = experiment_dir(experiment_id)
         data = json.loads((out / "history.json").read_text())
-        return {"schema_version": SCHEMA_VERSION, "experiment_id": experiment_id, **data,
-                "exposure_log": rel_path(out / "exposure_log.csv")}
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "experiment_id": experiment_id,
+            **data,
+            "exposure_log": rel_path(out / "exposure_log.csv"),
+        }
 
 
 @ns_experiments.route("/<string:experiment_id>/metrics")
@@ -2169,31 +2854,59 @@ class ExperimentMetrics(Resource):
         POST /api/unlearning 으로 다시 실행해 끝난 결과도 run_id 와 함께 뒤에 붙습니다.
         """
         e = get_finished_experiment_or_abort(experiment_id)
-        rows = json.loads((experiment_dir(experiment_id) / "metrics.json").read_text())["rows"]
-        for run in ExperimentRun.query.filter_by(experiment_id=experiment_id).order_by(ExperimentRun.created_at):
+        rows = json.loads((experiment_dir(experiment_id) / "metrics.json").read_text())[
+            "rows"
+        ]
+        for run in ExperimentRun.query.filter_by(experiment_id=experiment_id).order_by(
+            ExperimentRun.created_at
+        ):
             row_file = ARTIFACTS_DIR / "unlearning" / run.run_id / "row.json"
             if job_status(run.job_id) == "succeeded" and row_file.is_file():
                 rows.append(json.loads(row_file.read_text()))
         split = db.session.get(Split, e.split_id)
-        base = db.session.get(TrainedModel, e.config.get("model_id"))  # Step 4: B1/B2/B3 표시
-        return {"schema_version": SCHEMA_VERSION, "experiment_id": experiment_id,
-                "class_names": DATASETS[split.dataset_id]["class_names"],
-                "model_tag": improve.model_tag(base.config if base else {}),
-                "rows": improve.tag_rows(rows, base.config if base else {})}
+        base = db.session.get(
+            TrainedModel, e.config.get("model_id")
+        )  # Step 4: B1/B2/B3 표시
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "experiment_id": experiment_id,
+            "class_names": DATASETS[split.dataset_id]["class_names"],
+            "model_tag": improve.model_tag(base.config if base else {}),
+            "rows": improve.tag_rows(rows, base.config if base else {}),
+        }
 
 
-SAMPLE_SORTS = ("gap_change", "-gap_change", "gap_after", "-gap_after", "gap_before", "-gap_before", "sample_id")
+SAMPLE_SORTS = (
+    "gap_change",
+    "-gap_change",
+    "gap_after",
+    "-gap_after",
+    "gap_before",
+    "-gap_before",
+    "sample_id",
+)
 
 
 @ns_experiments.route("/<string:experiment_id>/samples")
 @ns_experiments.param("experiment_id", "실험 ID (exp_...)")
 @ns_experiments.param("history", "early / late (기본 early)", _in="query")
-@ns_experiments.param("method", "M0 / M1 / M2 / M3 / M4 (기본 M0. M4 는 Unlearning 방법 ID 로 실험한 경우)", _in="query")
-@ns_experiments.param("run_id", "POST /api/unlearning 로 다시 실행한 결과 (unl_...). 주면 history·method 는 그 실행의 값",
-                      _in="query")
+@ns_experiments.param(
+    "method",
+    "M0 / M1 / M2 / M3 / M4 (기본 M0. M4 는 Unlearning 방법 ID 로 실험한 경우)",
+    _in="query",
+)
+@ns_experiments.param(
+    "run_id",
+    "POST /api/unlearning 로 다시 실행한 결과 (unl_...). 주면 history·method 는 그 실행의 값",
+    _in="query",
+)
 @ns_experiments.param("subset", "forget / retain / test (기본 forget)", _in="query")
-@ns_experiments.param("sort", "gap_change (Gap 이 많이 준 순) / -gap_change (많이 는 순) / gap_after / -gap_after "
-                              "(Reference 와 가장 다른 순) / gap_before / -gap_before / sample_id", _in="query")
+@ns_experiments.param(
+    "sort",
+    "gap_change (Gap 이 많이 준 순) / -gap_change (많이 는 순) / gap_after / -gap_after "
+    "(Reference 와 가장 다른 순) / gap_before / -gap_before / sample_id",
+    _in="query",
+)
 @ns_experiments.param("limit", "한 번에 볼 개수 (기본 50, 최대 500)", _in="query")
 @ns_experiments.param("offset", "건너뛸 개수 (기본 0)", _in="query")
 @ns_experiments.response(400, "쿼리 값이 틀렸습니다")
@@ -2217,21 +2930,43 @@ class ExperimentSamples(Resource):
         run = None
         if run_id:
             run = db.session.get(ExperimentRun, run_id)
-            if run is None or run.experiment_id != experiment_id or job_status(run.job_id) != "succeeded":
-                ns_experiments.abort(400, f"{run_id} 는 이 실험에서 끝난 실행이 아닙니다")
+            if (
+                run is None
+                or run.experiment_id != experiment_id
+                or job_status(run.job_id) != "succeeded"
+            ):
+                ns_experiments.abort(
+                    400, f"{run_id} 는 이 실험에서 끝난 실행이 아닙니다"
+                )
             hist, method = run.history, run.method
-        if hist not in ("early", "late") or method not in ("M0", "M1", "M2", "M3", "M4"):
+        if hist not in ("early", "late") or method not in (
+            "M0",
+            "M1",
+            "M2",
+            "M3",
+            "M4",
+        ):
             ns_experiments.abort(400, "history 는 early/late, method 는 M0~M4 입니다")
         if subset not in history.SUBSETS or sort not in SAMPLE_SORTS:
-            ns_experiments.abort(400, f"subset 은 {history.SUBSETS}, sort 는 {SAMPLE_SORTS} 중 하나입니다")
+            ns_experiments.abort(
+                400,
+                f"subset 은 {history.SUBSETS}, sort 는 {SAMPLE_SORTS} 중 하나입니다",
+            )
 
         pred = np.load(experiment_dir(experiment_id) / "predictions.npz")
         ids, labels = pred[f"{subset}_ids"].astype(str), pred[f"{subset}_labels"]
         knn_orig, knn_del = pred[f"knn_orig_{subset}"], pred[f"knn_del_{subset}"]
-        before = memory_bank.combine(pred[f"cnn_{hist}_step{FINAL_STEP:03d}_{subset}"], knn_orig)
-        ref = memory_bank.combine(pred[f"cnn_{history.REFERENCE_OF[hist]}_step{FINAL_STEP:03d}_{subset}"], knn_del)
+        before = memory_bank.combine(
+            pred[f"cnn_{hist}_step{FINAL_STEP:03d}_{subset}"], knn_orig
+        )
+        ref = memory_bank.combine(
+            pred[f"cnn_{history.REFERENCE_OF[hist]}_step{FINAL_STEP:03d}_{subset}"],
+            knn_del,
+        )
         if run is not None and method != "M1":
-            cnn_after = np.load(ARTIFACTS_DIR / "unlearning" / run.run_id / "predictions.npz")[f"cnn_{subset}"]
+            cnn_after = np.load(
+                ARTIFACTS_DIR / "unlearning" / run.run_id / "predictions.npz"
+            )[f"cnn_{subset}"]
         elif method in ("M2", "M3", "M4"):
             cnn_after = pred[f"cnn_{hist}_{method}_{subset}"]
         else:
@@ -2248,21 +2983,38 @@ class ExperimentSamples(Resource):
             order = np.argsort(keys[sort.lstrip("-")], kind="stable")
             if sort.startswith("-"):
                 order = order[::-1]
-        page = order[offset:offset + limit]
+        page = order[offset : offset + limit]
 
         def r4(a):
             return [round(float(x), 4) for x in a]
 
-        items = [{
-            "sample_id": ids[i], "label": int(labels[i]),
-            "pred_before": int(before[i].argmax()), "pred_after": int(after[i].argmax()),
-            "gap_before": round(float(gap_before[i]), 4), "gap_after": round(float(gap_after[i]), 4),
-            "gap_change": round(float(change[i]), 4),
-            "probs_before": r4(before[i]), "probs_after": r4(after[i]), "probs_reference": r4(ref[i]),
-        } for i in page]
-        return {"schema_version": SCHEMA_VERSION, "experiment_id": experiment_id, "history": hist,
-                "method": method, "run_id": run_id, "subset": subset, "items": items,
-                "total": int(len(ids)), "limit": limit, "offset": offset}
+        items = [
+            {
+                "sample_id": ids[i],
+                "label": int(labels[i]),
+                "pred_before": int(before[i].argmax()),
+                "pred_after": int(after[i].argmax()),
+                "gap_before": round(float(gap_before[i]), 4),
+                "gap_after": round(float(gap_after[i]), 4),
+                "gap_change": round(float(change[i]), 4),
+                "probs_before": r4(before[i]),
+                "probs_after": r4(after[i]),
+                "probs_reference": r4(ref[i]),
+            }
+            for i in page
+        ]
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "experiment_id": experiment_id,
+            "history": hist,
+            "method": method,
+            "run_id": run_id,
+            "subset": subset,
+            "items": items,
+            "total": int(len(ids)),
+            "limit": limit,
+            "offset": offset,
+        }
 
 
 # ===================================================================== Step 4

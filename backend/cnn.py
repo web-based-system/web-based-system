@@ -8,12 +8,23 @@ M0 = Unlearning을 하기 전의 "기본 모델".
   - 주지 않으면: 분할의 train 10,000장 전체로 학습합니다 (Memory Bank 없음).
 나중에 M1~M4(Unlearning 방법)가 이 M0와 비교됩니다.
 """
+import os
+
 import numpy as np
-import torch
-import torch.nn as nn
-from torch.utils.data import DataLoader, TensorDataset
+
+# GPU(예: RTX 4060)에서도 같은 시드 → 같은 결과가 나오도록 결정적 연산을 씁니다.
+# Rollback = Reference 검사(허용 오차 1e-4)와 최종 모델 확정 때의 재현 확인이 이 설정에 기대고 있습니다.
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # 첫 CUDA 연산(cuBLAS 초기화) 전에만 설정하면 됨
+
+import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
+from torch.utils.data import DataLoader, TensorDataset  # noqa: E402
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+if DEVICE == "cuda":
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.use_deterministic_algorithms(True, warn_only=True)
 FEATURE_DIM = 128  # Memory Bank 에 쓰는 특징 벡터 크기 (명세서 6.1)
 
 

@@ -44,36 +44,61 @@
       return data;
     }
 
-    // Prediction Gap Grouped Bar: 변형마다 Forget / Retain / Test 막대
-    function gapBars(el, rows) {
-      const W = 700, H = 270, L = 58, R = 10, T = 14, B = 44;
-      const hi = Math.max(...rows.flatMap((r) => ["forget", "retain", "test"].map((s) => (r.gap && r.gap[s]) || 0)), 0.02) * 1.2;
-      const y = (v) => H - B - (v / hi) * (H - B - T);
-      const gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 14) / 3);
-      let s = `<svg viewBox="0 0 ${W} ${H}" style="min-width:520px">`;
-      for (let i = 0; i <= 4; i++) {
-        const t = (hi * i) / 4;
-        s += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t.toFixed(2)}</text>`;
+    // 산점도 + 점선 추세선: x = Update 수 또는 총 처리 배치 수, y = 실행 시간(초)
+    function costTrend(el, rows, xGetter, xLabel) {
+      const pts = rows
+        .map((r) => ({ r, xv: xGetter(r), yv: r.cost && r.cost.seconds }))
+        .filter((p) => p.xv != null && p.yv != null);
+      if (!pts.length) {
+        el.innerHTML = `<p class="note">표시할 비용 데이터가 없습니다.</p>`;
+        return;
       }
-      s += `<text transform="translate(11 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
-      rows.forEach((r, i) => {
-        const gx = L + i * gw + gw / 2 - (bw * 3) / 2;
-        ["forget", "retain", "test"].forEach((sub, j) => {
-          const v = r.gap && r.gap[sub]; if (v == null) return;
-          s += `<rect x="${gx + j * bw}" y="${y(v)}" width="${bw - 2}" height="${H - B - y(v)}" fill="var(--${sub})"><title>${esc(r.label)} · ${SUB[sub]} Gap ${num(v)}</title></rect>`;
-          s += `<text x="${gx + j * bw + (bw - 2) / 2}" y="${y(v) - 3}" text-anchor="middle" style="font-size:10px">${v.toFixed(2)}</text>`;
-        });
-        s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:${r.color};font-weight:600">${esc(r.short)}</text>`;
+      const W = 480, H = 260, L = 52, R = 24, T = 16, B = 40;
+      const xhi = Math.max(...pts.map((p) => p.xv), 1) * 1.18;
+      const yhi = Math.max(...pts.map((p) => p.yv), 0.1) * 1.18;
+      const x = (v) => L + (v / xhi) * (W - L - R);
+      const y = (v) => H - B - (v / yhi) * (H - B - T);
+      let s = `<svg viewBox="0 0 ${W} ${H}" style="min-width:280px">`;
+      for (let i = 0; i <= 4; i++) {
+        const ty = (yhi * i) / 4;
+        s += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(ty)}" y2="${y(ty)}"/><text x="${L - 6}" y="${y(ty) + 4}" text-anchor="end">${ty < 10 ? ty.toFixed(1) : Math.round(ty)}</text>`;
+        const tx = (xhi * i) / 4;
+        s += `<text x="${x(tx)}" y="${H - B + 15}" text-anchor="middle">${Math.round(tx).toLocaleString("ko-KR")}</text>`;
+      }
+      s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
+      s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${esc(xLabel)}</text>`;
+      s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">실행 시간 (초)</text>`;
+      // 점선 추세선 (최소제곱 직선, x 값이 모두 같으면 원점 통과 직선)
+      const xs = pts.map((p) => p.xv), ys = pts.map((p) => p.yv);
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+      const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const denom = xs.reduce((a, v) => a + (v - mx) * (v - mx), 0);
+      let slope = denom > 1e-9 ? xs.reduce((a, v, i) => a + (v - mx) * (ys[i] - my), 0) / denom : (mx > 0 ? my / mx : 0);
+      let intercept = denom > 1e-9 ? my - slope * mx : 0;
+      const x0 = 0, x1 = Math.max(...xs);
+      const y0 = Math.max(0, Math.min(yhi, slope * x0 + intercept));
+      const y1 = Math.max(0, Math.min(yhi, slope * x1 + intercept));
+      s += `<line x1="${x(x0)}" y1="${y(y0)}" x2="${x(x1)}" y2="${y(y1)}" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+      pts.forEach(({ r, xv, yv }, idx) => {
+        const cx = x(xv), cy = y(yv), dy = idx % 2 === 0 ? -9 : 14;
+        s += `<circle cx="${cx}" cy="${cy}" r="6.5" fill="${r.color}" fill-opacity="0.9"><title>${esc(r.label)} · ${esc(xLabel)} ${Math.round(xv).toLocaleString("ko-KR")} · ${num(yv, 2)}초</title></circle>`;
+        s += `<text x="${cx + 8}" y="${cy + dy}" style="fill:var(--text);font-size:10.5px">${esc(r.short)}</text>`;
       });
       el.innerHTML = s + "</svg>";
     }
 
+    const packRow = (key, label, short, color, r, keepCost = true) => ({
+      key, label, short, color,
+      acc: r.accuracy, gap: r.gap, cost: keepCost ? (r.cost || {}) : {},
+      auc: r.mia && r.mia.auc, fpr: r.mia && r.mia.fpr, tpr: r.mia && r.mia.tpr,
+    });
+
     function chartRows(res) {
-      const rows = res.variants.map((v) => ({ key: v.id, label: v.label, short: v.short, color: COLORS[v.id], acc: v.row.accuracy, gap: v.row.gap, cost: v.row.cost || {} }));
+      const rows = res.variants.map((v) => packRow(v.id, v.label, v.short, COLORS[v.id], v.row, true));
       const ref = res.reference || {};
       const refs = [];
-      if (ref.M0) refs.push({ key: "M0", label: "M0 Original (참고)", short: "M0", color: COLORS.M0, acc: ref.M0.accuracy, gap: ref.M0.gap, cost: {} });
-      if (ref.M2) refs.push({ key: "M2", label: "M2 Retain Fine-tuning (참고)", short: "M2", color: COLORS.M2, acc: ref.M2.accuracy, gap: ref.M2.gap, cost: ref.M2.cost || {} });
+      if (ref.M0) refs.push(packRow("M0", "M0 Original (참고)", "M0", COLORS.M0, ref.M0, false));
+      if (ref.M2) refs.push(packRow("M2", "M2 Retain Fine-tuning (참고)", "M2", COLORS.M2, ref.M2, true));
       return [...refs, ...rows];
     }
 
@@ -92,18 +117,44 @@
         <div class="a-result hidden">
           <p class="note a-head"></p>
           <ul class="verdicts a-verdicts"></ul>
-          <h3 class="chart-title">Prediction Gap (변형별 · Forget / Retain / Public Test)</h3>
-          <div class="chart a-gap"></div>
-          <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
-          <div class="two">
-            <div><h3 class="chart-title">Accuracy (Forget / Retain / Public Test)</h3><div class="chart a-acc"></div>
-              <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div></div>
+          <!-- 1행: Accuracy · Prediction Gap · MIA ROC -->
+          <div class="three">
             <div>
-              <div class="row" style="align-items:end">
-                <label>Gap 집합<select class="a-sub"><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>
-                <label>비용<select class="a-cost"><option value="gradient_updates">Gradient Update 횟수</option><option value="seconds">실행 시간 (초)</option></select></label>
-              </div>
-              <h3 class="chart-title a-sc-title">계산 비용 vs Prediction Gap</h3><div class="chart a-sc"></div>
+              <h3>Accuracy (Forget / Retain / Public Test)</h3>
+              <div class="chart a-acc"></div>
+              <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
+            </div>
+            <div>
+              <h3>Prediction Gap (Forget / Retain / Public Test)</h3>
+              <div class="chart a-gap"></div>
+              <div class="legend"><span><i style="background:var(--forget)"></i>Forget</span><span><i style="background:var(--retain)"></i>Retain</span><span><i style="background:var(--test)"></i>Public Test</span></div>
+            </div>
+            <div>
+              <h3>MIA ROC 곡선 (Loss 기반)</h3>
+              <div class="chart a-roc"></div>
+              <div class="legend a-roc-legend"></div>
+            </div>
+          </div>
+
+          <!-- 2행: 계산 비용 × Prediction Gap 점도표 -->
+          <div class="row" style="align-items:end;margin-top:16px">
+            <h3 class="chart-title a-sc-title" style="margin:0 12px 4px 0">계산 비용 vs Prediction Gap</h3>
+            <label>Gap 집합<select class="a-sub"><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>
+            <label>비용<select class="a-cost"><option value="gradient_updates">Gradient Update 횟수</option><option value="seconds">실행 시간 (초)</option></select></label>
+          </div>
+          <div class="chart a-sc"></div>
+
+          <!-- 3행: 실행 시간 vs Gradient Update · 실행 시간 vs 총 처리한 배치 수 (산점도 + 점선 추세선) -->
+          <div class="two">
+            <div>
+              <h3 class="chart-title">실행 시간 vs Gradient Update 수</h3>
+              <div class="chart a-cost-upd"></div>
+              <div class="legend"><span>점선 = 비례 추세선</span></div>
+            </div>
+            <div>
+              <h3 class="chart-title">실행 시간 vs 총 처리한 배치 수</h3>
+              <div class="chart a-cost-batch"></div>
+              <div class="legend a-batch-note"><span>점선 = 비례 추세선</span></div>
             </div>
           </div>
           <h3 class="chart-title">full(M4 전체)과의 차이표 <span class="note">Δ = 변형 − full. Gap 은 낮을수록, Accuracy 는 높을수록 좋음</span></h3>
@@ -127,10 +178,22 @@
       function drawCharts() {
         if (!shown) return;
         const rows = chartRows(shown), sub = q(".a-sub").value, ck = q(".a-cost").value;
-        gapBars(q(".a-gap"), rows);
         UCharts.bars(q(".a-acc"), rows);
+        UCharts.gapBars(q(".a-gap"), rows);
+        UCharts.roc(q(".a-roc"), q(".a-roc-legend"), rows);
         q(".a-sc-title").textContent = `계산 비용 vs Prediction Gap (${SUB[sub]})`;
-        UCharts.scatter(q(".a-sc"), rows, sub, ck, q(".a-cost").selectedOptions[0].textContent);
+        UCharts.scatter(q(".a-sc"), rows, sub, ck, q(".a-cost").selectedOptions[0].textContent, { W: 780, H: 260 });
+        costTrend(q(".a-cost-upd"), rows, (r) => r.cost && r.cost.gradient_updates, "Gradient Update 수");
+        const hasExplicitBatch = rows.some((r) => r.cost && (r.cost.batches_processed != null || r.cost.total_batches != null || r.cost.batches != null));
+        costTrend(
+          q(".a-cost-batch"),
+          rows,
+          (r) => r.cost && (r.cost.batches_processed ?? r.cost.total_batches ?? r.cost.batches ?? r.cost.gradient_updates),
+          "총 처리한 배치 수",
+        );
+        q(".a-batch-note").innerHTML = hasExplicitBatch
+          ? `<span>점선 = 비례 추세선</span>`
+          : `<span>점선 = 비례 추세선 · 현재 M4 는 1 Update = 1 배치 기준</span>`;
       }
       function show(res) {
         shown = res;

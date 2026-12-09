@@ -347,8 +347,23 @@ Early/Late × M0~M3 8줄. #12에 `experiment_id`로 다시 실행해 끝난 결�
 
 즉, **`data_pipeline/`은 "데이터를 어떻게 나누나", `app.py`는 "요청을 받아 그 결과를 읽고 돌려주나"**, `cnn.py`·`memory_bank.py`는 "모델 계산"으로 나뉩니다. `cnn.py`와 `memory_bank.py`는 Flask를 import 하지 않아서 나중에 B(모델 담당)의 `ml/` 폴더로 옮기기 쉽습니다.
 
-## 다음 단계에서 추가할 것 (Step 4~)
+### #17 `POST /api/holdout/predict` · #18 `POST /api/holdout/evaluate` — 정답 가림 최종 평가 (`holdout_api.py`)
+먼저 `POST /api/holdout/finalize` 로 실험·학습 시점·방법(**M0~M4**, B3 재실행 포함)을 확정합니다 (작업, 최종 모델을 같은 설정·시드로
+다시 만들고 저장된 결과와 비교, 가중치·설정·Memory Bank SHA-256 기록). M4 는 Unlearning 방법 ID 로 실행한 실험에서만 고를 수 있습니다.
+`predict` 는 Holdout PNG 만 읽어 `holdout_predictions.csv`(정답 열 없음)를 만들고(분할 폴더 `predictions/` 에도 복사),
+`evaluate` 는 해시를 확인한 뒤에만 `holdout_labels.csv` 를 열어 Accuracy·Macro-F1·Gap·Gap Reduction 을 계산합니다.
+자세한 절차: [docs/PROTOCOL.md](../docs/PROTOCOL.md) 6절.
 
-- 학생이 직접 학습한 CNN·개선 설정 비교 (B0~B3, Step 4)
-- M4 자체 개선 방법, Ablation, SVHN 반복 (Step 5)
-- Holdout 예측/평가(#17, #18), 결과 내보내기(#19) (Step 5)
+### #19 `GET /api/experiments/<experiment_id>/export` — 실험 내보내기 (`experiment_export_api.py` + `export_api.py`)
+기본(`?format=csv`)·`?format=json` 은 방법별 지표 파일입니다. `?format=zip` 이면 실험 하나의 분할·정답(Holdout 정답 제외)·`dataset_manifest.json`·삭제 요청·설정(`method_config.json` 에 M4 설정 포함,
+`environment.json` 에 패키지 버전·git commit)·배치 일정·노출 로그·Checkpoint 목록·학습 이력·지표·`model_predictions.parquet`·
+`ablation_results.csv`·Holdout 예측(가장 최근 최종 평가, `?evaluation_id=` 로 지정)·재현 스크립트(`reproduce/`)를 zip 으로 바로 내려받습니다.
+화면 `/export` 는 같은 내용을 `POST /api/export/` → `GET /api/export/<id>/download` 로 만들며, Holdout 정답 포함 여부를 고를 수 있습니다.
+
+### ➕ 그 밖의 추가 API
+`/api/improvements`·`/api/baselines`(Step 4 B0~B3), `/api/unlearning-methods`(M4), `/api/ablations`, `/api/cases`(V4),
+`/api/library`, `/api/model-links`. 요청·응답 모양은 `/api/docs` 에 있습니다. DB 표는 [docs/DB.md](../docs/DB.md).
+
+### 분할을 만들 때 함께 생기는 파일
+`POST /api/splits/generate` 는 분할·삭제 요청 파일을 만든 뒤 `data_pipeline/record_dataset.py` 로
+`manifests/dataset_manifest.json`(원본·분할·정답·코드 SHA-256, 시드, 패키지 버전)도 만듭니다 (`app.ensure_dataset_manifest`).

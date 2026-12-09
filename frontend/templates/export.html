@@ -8,10 +8,17 @@
       :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#677085; --line:#dfe3ea; --accent:#2f6fde; --ok:#1f8a4c; --warn:#d98a00; --bad:#c62f2f; }
       * { box-sizing: border-box; }
       body { margin:0; background:var(--bg); color:var(--text); font:14px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
-      header { padding:20px 24px 8px; max-width:1100px; margin:0 auto; }
+      header { padding:18px 24px 8px; max-width:1440px; margin:0 auto; }
       header h1 { margin:0; font-size:20px; }
       header p { margin:4px 0 0; color:var(--muted); line-height:1.5; }
-      main { max-width:1100px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:16px; }
+      main { max-width:1440px; margin:0 auto; padding:12px 16px 40px; }
+      .workspace { display:grid; grid-template-columns:380px minmax(0, 1fr); gap:16px; align-items:start; }
+      .sidebar { position:sticky; top:58px; max-height:calc(100vh - 70px); overflow-y:auto; display:grid; gap:12px; min-width:0; }
+      .sidebar section { padding:14px; }
+      .sidebar select { width:100%; min-width:0; }
+      .workspace-main { min-width:0; display:grid; gap:12px; }
+      @media (max-width: 1120px) { .workspace { grid-template-columns: 270px minmax(0, 1fr); gap: 12px; } }
+      @media (max-width: 700px) { .workspace { grid-template-columns: 1fr; } .sidebar { position:static; max-height:none; } }
       section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; min-width:0; }
       section h2 { margin:0 0 10px; font-size:16px; }
       .step { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; margin-right:6px; }
@@ -47,17 +54,18 @@
         저장소에서 만든 항목을 그대로 고르면 됩니다. 들어간 파일마다 해시가 적힌 목록(export_manifest.json)도 함께 들어갑니다.
       </p>
     </header>
-    <main>
+    <main class="workspace">
+      <aside class="sidebar">
       <section>
-        <h2><span class="step">1</span>무엇을 내보낼까요</h2>
+        <h2 style="font-size:14px"><span class="step">1</span>무엇을 내보낼까요</h2>
         <div class="grid">
           <label>분할 + 삭제 요청 (필수)
             <select id="pair"><option value="">불러오는 중…</option></select>
           </label>
-          <label>실험 (고르면 설정·학습 일정·이력·지표·예측 파일이 같이 들어갑니다)
+          <label>실험 (설정·학습 이력·지표·예측 포함)
             <select id="exp"><option value="">넣지 않음</option></select>
           </label>
-          <label>최종 평가 (고르면 Holdout 예측 파일과 평가 결과가 같이 들어갑니다)
+          <label>최종 평가 (Holdout 예측·결과 포함)
             <select id="evalsel"><option value="">넣지 않음</option></select>
           </label>
         </div>
@@ -65,22 +73,28 @@
       </section>
 
       <section>
-        <h2><span class="step">2</span>Holdout 정답 파일</h2>
-        <div class="warnbox">
-          Holdout 정답은 최종 평가에만 쓰는 값입니다. 예측 파일에는 정답이 들어가지 않습니다.
-          정답 파일은 <b>이 분할로 최종 평가를 한 번이라도 한 경우에만</b>, 아래 두 칸을 모두 체크했을 때만 넣을 수 있습니다.
+        <h2 style="font-size:14px"><span class="step">2</span>Holdout 정답 파일</h2>
+        <div class="warnbox" style="font-size:12.5px">
+          최종 평가를 한 번 이상 완료한 분할만 아래 두 칸을 체크해 정답 파일을 포함할 수 있습니다.
         </div>
         <div class="grid" style="margin-top:10px">
           <label class="check"><input type="checkbox" id="inc" /> Holdout 정답 파일(holdout_labels.csv)도 넣기</label>
-          <label class="check"><input type="checkbox" id="confirm" /> 이 파일에 Holdout 정답이 들어가는 것을 확인했고, 모델을 고르거나 고치는 데 쓰지 않겠습니다</label>
+          <label class="check"><input type="checkbox" id="confirm" /> Holdout 정답 포함을 확인했고, 모델 선택·수정에 쓰지 않겠습니다</label>
         </div>
         <p class="hint" id="eval-info"></p>
       </section>
 
       <section>
-        <h2><span class="step">3</span>내보내기</h2>
-        <button id="go" disabled>zip 만들기</button>
+        <h2 style="font-size:14px"><span class="step">3</span>내보내기</h2>
+        <button id="go" disabled style="width:100%">zip 만들기</button>
         <div class="msg" id="msg"></div>
+      </section>
+      </aside>
+
+      <div class="workspace-main">
+      <section id="export-empty">
+        <h2>만든 zip 파일 목록이 여기에 표시됩니다</h2>
+        <p class="hint" style="font-size:13px">왼쪽에서 분할·삭제 요청(및 선택 항목)을 고르고 <b>zip 만들기</b>를 누르면 포함된 파일 목록과 SHA-256 해시가 여기에 나타납니다.</p>
       </section>
 
       <section id="result" class="hidden">
@@ -92,11 +106,12 @@
           <tbody id="files"></tbody>
         </table>
       </section>
+      </div>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
       const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-      const KIND = { split: "분할", answer: "정답", answer_sensitive: "Holdout 정답", prediction: "예측", config: "설정", experiment: "실험", evaluation: "평가" };
+      const KIND = { split: "분할", answer: "정답", answer_sensitive: "Holdout 정답", prediction: "예측", config: "설정", experiment: "실험", evaluation: "평가", manifest: "기록", reproduce: "재현" };
       let OPT = { pairs: [], experiments: [], evaluations: [] };
       const q = new URLSearchParams(location.search);
 
@@ -147,6 +162,7 @@
         $("msg").className = "msg ok"; $("msg").textContent = "만들었습니다.";
         const m = d.manifest;
         $("result").classList.remove("hidden");
+        $("export-empty").classList.add("hidden");
         $("result-top").innerHTML = `<a class="dl" href="${d.download_url}">zip 내려받기</a> <span class="hint">${esc(m.folder)} · ${m.files.length}개 파일 · 내보내기 ID ${esc(d.export_id)} · <a href="/api/export/${d.export_id}" target="_blank">manifest JSON</a></span>`;
         $("result-notes").innerHTML = (m.notes || []).map((n) => `<div class="warnbox" style="margin-bottom:6px">${esc(n)}</div>`).join("");
         $("files").innerHTML = m.files.map((f) => `<tr><td><span class="tag ${esc(f.kind)}">${esc(KIND[f.kind] || f.kind)}</span></td>

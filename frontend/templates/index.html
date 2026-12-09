@@ -33,7 +33,9 @@
         font-size: 14px;
       }
       header {
-        padding: 20px 24px 8px;
+        padding: 18px 24px 8px;
+        max-width: 1440px;
+        margin: 0 auto;
       }
       header h1 {
         margin: 0;
@@ -44,11 +46,43 @@
         color: var(--muted);
       }
       main {
-        max-width: 1100px;
+        max-width: 1440px;
         margin: 0 auto;
         padding: 12px 16px 40px;
         display: grid;
-        gap: 16px;
+        gap: 14px;
+      }
+      .res-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px;
+      }
+      .res-tabs button {
+        flex: 1 1 180px;
+        background: transparent;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 13.5px;
+        padding: 9px 14px;
+        border-radius: 7px;
+      }
+      .res-tabs button:hover {
+        background: #f2f5fb;
+        color: var(--text);
+      }
+      .res-tabs button.on {
+        background: var(--accent);
+        color: #fff;
+      }
+      .tab-pane {
+        display: none;
+      }
+      .tab-pane.active {
+        display: block;
       }
       section {
         background: var(--card);
@@ -250,8 +284,14 @@
     </header>
 
     <main>
+      <div id="prep-tabs" class="res-tabs" role="tablist">
+        <button type="button" data-pane="pane-dataset" class="on">1. 데이터 고르기</button>
+        <button type="button" data-pane="pane-split">2. 데이터 나누기</button>
+        <button type="button" data-pane="pane-deletion">3. 지울 데이터</button>
+      </div>
+
       <!-- 1. 데이터셋 선택 -->
-      <section>
+      <section id="pane-dataset" class="tab-pane active">
         <h2><span class="step">1</span>데이터 고르기</h2>
         <div class="row">
           <label
@@ -264,7 +304,7 @@
       </section>
 
       <!-- 2. 분할 -->
-      <section>
+      <section id="pane-split" class="tab-pane">
         <h2>
           <span class="step">2</span>데이터 나누기 (학습 / 검증 / 평가 / 보관)
         </h2>
@@ -286,14 +326,14 @@
           /></label>
           <button class="ghost" id="btn-split-get">지난 분할 열기</button>
         </div>
-        <div id="split" class="hidden">
+        <div id="msg-split" class="msg"></div>
+        <div id="split" class="hidden" style="margin-top: 14px">
           <div class="cards" id="split-cards"></div>
         </div>
-        <div id="msg-split" class="msg"></div>
       </section>
 
       <!-- 3. 삭제 요청 -->
-      <section>
+      <section id="pane-deletion" class="tab-pane">
         <h2><span class="step">3</span>지울 데이터 정하기 (삭제 요청)</h2>
         <div class="row">
           <label
@@ -324,12 +364,12 @@
         </div>
         <div id="msg-del" class="msg"></div>
 
-        <div id="deletion" class="hidden">
+        <div id="deletion" class="hidden" style="margin-top: 14px">
           <!-- Summary Card: 삭제 수 · 시나리오 · 시드 -->
           <div class="cards" id="del-cards"></div>
 
           <!-- Image Grid: 삭제 대상 이미지 -->
-          <h3 style="font-size: 13px; margin: 20px 0 0">
+          <h3 style="font-size: 13px; margin: 16px 0 0">
             지울 이미지
             <span
               id="grid-count"
@@ -635,6 +675,13 @@
         gridPage += 1;
         drawGrid();
       });
+
+      document.querySelectorAll("#prep-tabs button").forEach((b) =>
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#prep-tabs button").forEach((x) => x.classList.toggle("on", x === b));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === b.dataset.pane));
+        }),
+      );
 
       loadDatasets().catch((e) => setMsg("msg-summary", e.message, true));
     </script>

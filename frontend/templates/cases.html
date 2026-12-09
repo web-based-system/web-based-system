@@ -13,14 +13,29 @@
       }
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--bg); color: var(--text); font: 14px system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
-      header { padding: 20px 24px 8px; max-width: 1180px; margin: 0 auto; }
+      header { padding: 18px 24px 8px; max-width: 1440px; margin: 0 auto; }
       header h1 { margin: 0; font-size: 20px; }
       header p { margin: 4px 0 0; color: var(--muted); }
       header nav { margin-top: 8px; font-size: 13px; }
       header nav a { color: var(--accent); margin-right: 12px; }
       header nav a.here { color: var(--text); font-weight: 600; text-decoration: none; }
-      main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 40px; display: grid; gap: 16px; }
-      section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+      main { max-width: 1440px; margin: 0 auto; padding: 12px 16px 40px; }
+      .workspace { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+      .sidebar { position: sticky; top: 58px; max-height: calc(100vh - 70px); overflow-y: auto; display: grid; gap: 12px; min-width: 0; }
+      .sidebar section { padding: 14px; }
+      .sidebar label { width: 100%; }
+      .sidebar input[type="text"], .sidebar select { width: 100%; min-width: 0 !important; }
+      .sidebar .tabs { display: grid; gap: 6px; }
+      .sidebar .tab { flex: none; padding: 8px 10px; }
+      .sidebar .tab .big { font-size: 18px; }
+      .workspace-main { min-width: 0; display: grid; gap: 12px; }
+      .res-tabs { display: flex; gap: 6px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; position: sticky; top: 58px; z-index: 20; }
+      .res-tabs button { flex: 1 1 150px; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; padding: 8px 12px; border-radius: 7px; border: 0; cursor: pointer; }
+      .res-tabs button:hover { background: #f2f5fb; color: var(--text); }
+      .res-tabs button.on { background: var(--accent); color: #fff; }
+      .tab-pane { display: none; }
+      .tab-pane.active { display: block; }
+      section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; scroll-margin-top: 96px; }
       section h2 { margin: 0 0 10px; font-size: 16px; }
       h3 { margin: 14px 0 6px; font-size: 13px; }
       .step { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; margin-right: 6px; }
@@ -42,13 +57,19 @@
       .tab .big { font-size: 22px; font-weight: 700; }
       .tab small { color: var(--muted); }
       .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-      .stack { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin: 10px 0 6px; }
-      .stack div { color: #fff; font-size: 11px; line-height: 22px; text-align: center; white-space: nowrap; overflow: hidden; }
       .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-      .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-      .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 150px; }
-      .kpi small { color: var(--muted); display: block; font-size: 11px; }
-      .kpi b { font-size: 16px; }
+      .map-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
+      .donut-title { font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+      .donut svg { display: block; margin: 0 auto; }
+      .donut .seg { cursor: pointer; transition: opacity 0.15s; }
+      .donut .seg:hover { opacity: 0.8; }
+      .dlegend { display: grid; gap: 6px; margin-top: 10px; font-size: 12px; }
+      .dlegend button { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; text-align: left;
+        background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+      .dlegend button.on { border-color: var(--text); font-weight: 600; }
+      .dlegend button.off { opacity: 0.45; }
+      .dlegend small { color: var(--muted); display: block; font-weight: 400; }
+      .dlegend .n { font-variant-numeric: tabular-nums; color: var(--text); }
       .chips { display: flex; gap: 6px; flex-wrap: wrap; }
       .chip { background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
       .chip.on { border-color: currentColor; font-weight: 600; background: #f8fafc; }
@@ -73,24 +94,42 @@
       tr.click:hover { background: #f6f9ff; }
       td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
       .tag { display: inline-block; border-radius: 4px; padding: 1px 6px; color: #fff; font-size: 11px; white-space: nowrap; }
+      .list-box { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+      .list-box > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+      .list-box > summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
       .pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
       .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
       .two > div { min-width: 0; }
       .col-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-      .detail { display: grid; grid-template-columns: 200px 1fr; gap: 18px; }
-      .detail .big-img { width: 192px; height: 192px; image-rendering: pixelated; border-radius: 10px; border: 4px solid var(--line); }
-      .say { background: #f8fafc; border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 6px; line-height: 1.6; margin: 0 0 10px; }
+      .detail { display: grid; gap: 14px; }
+      .detail-head { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start; }
+      .detail-head > div { min-width: 0; }
+      .detail .big-img { width: 140px; height: 140px; image-rendering: pixelated; border-radius: 10px; border: 4px solid var(--line); display: block; }
+      .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+      .detail-meta .sid { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+      .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .detail-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; min-width: 0; display: flex; flex-direction: column; }
+      .detail-card h3 { margin: 0 0 8px; font-size: 13px; }
+      .detail-card .legend { gap: 4px 12px; }
+      .detail-card .table-wrap { overflow-x: auto; }
+      .detail-card table { margin-top: 2px; }
+      .detail-card th, .detail-card td { padding: 5px; }
+      .detail-card td { word-break: keep-all; }
+      .say { background: #f8fafc; border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 6px; line-height: 1.6; margin: 0; }
       .probs { display: grid; grid-template-columns: 90px 1fr; gap: 3px 8px; font-size: 12px; align-items: center; }
       .probs .cls { text-align: right; color: var(--muted); }
       .probs .cls.true { color: var(--text); font-weight: 700; }
       .probs .bars div { height: 7px; margin: 1px 0; border-radius: 3px; min-width: 1px; }
-      .nn { display: flex; gap: 8px; flex-wrap: wrap; }
-      .nn figure { margin: 0; width: 70px; text-align: center; font-size: 10px; color: var(--muted); }
-      .nn img { width: 64px; height: 64px; image-rendering: pixelated; border-radius: 6px; border: 3px solid var(--line); }
+      .nn { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+      .nn figure { margin: 0; text-align: center; font-size: 10px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+      .nn img { width: 100%; max-width: 64px; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; border: 3px solid var(--line); display: block; margin: 0 auto 3px; }
       .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
       .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
       svg text { font-family: inherit; }
-      @media (max-width: 800px) { .two, .detail { grid-template-columns: 1fr; } }
+      @media (max-width: 1120px) { .workspace { grid-template-columns: 250px minmax(0, 1fr); gap: 12px; } }
+      @media (max-width: 700px) { .workspace { grid-template-columns: 1fr; } .sidebar, .res-tabs { position: static; max-height: none; } }
+      @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 800px) { .two, .detail-head, .map-row { grid-template-columns: 1fr; } }
     </style>
   </head>
   <body>
@@ -103,124 +142,116 @@
       </p>
     </header>
 
-    <main>
-      <!-- 1. 실험 고르기 -->
-      <section>
-        <h2><span class="step">1</span>볼 실험 고르기</h2>
-        <div class="row">
-          <label>실험 ID<input id="exp-id" type="text" placeholder="예: exp_3f2a…" /></label>
-          <label>학습 시점
-            <select id="hist">
-              <option value="early">Early</option>
-              <option value="late">Late</option>
-            </select>
-          </label>
-          <label>방법
-            <select id="method">
-              <option value="M1">M1 Memory Deletion</option>
-              <option value="M2" selected>M2 Retain Fine-tuning</option>
-              <option value="M3">M3 Rollback + Replay</option>
-              <option value="M4" id="opt-m4" hidden disabled>M4 History-aware Fine-tuning</option>
-              <option value="M0">M0 Original</option>
-            </select>
-          </label>
-          <button id="btn-load">불러오기</button>
-        </div>
-        <p class="hint">
-          '기준 모델'은 지울 데이터를 처음부터 한 번도 보지 않고 학습한 모델입니다.
-          삭제가 잘 됐다면, 지울 이미지에 대해 기준 모델과 거의 같게 예측해야 합니다.
-        </p>
-        <div id="msg" class="msg"></div>
-      </section>
+    <main class="workspace">
+      <aside class="sidebar">
+        <!-- 1. 실험 고르기 -->
+        <section>
+          <h2 style="font-size: 14px"><span class="step">1</span>볼 실험 고르기</h2>
+          <div class="row">
+            <label>실험 ID<input id="exp-id" type="text" placeholder="예: exp_3f2a…" /></label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%">
+              <label>학습 시점
+                <select id="hist">
+                  <option value="early">Early</option>
+                  <option value="late">Late</option>
+                </select>
+              </label>
+              <label>방법
+                <select id="method">
+                  <option value="M1">M1 Memory Deletion</option>
+                  <option value="M2" selected>M2 Retain Fine-tuning</option>
+                  <option value="M3">M3 Rollback + Replay</option>
+                  <option value="M4" id="opt-m4" hidden disabled>M4 History-aware Fine-tuning</option>
+                  <option value="M0">M0 Original</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-load" style="width: 100%">불러오기</button>
+          </div>
+          <p class="hint">
+            '기준 모델'은 지울 데이터를 처음부터 한 번도 보지 않고 학습한 모델입니다.
+          </p>
+          <div id="msg" class="msg"></div>
+        </section>
 
-      <!-- 2. 집합 고르기 + 요약 -->
-      <section id="sec-sum" class="hidden">
-        <h2><span class="step">2</span>어떤 데이터를 볼까요?</h2>
-        <div class="tabs" id="tabs"></div>
-        <div id="sum"></div>
-      </section>
+        <!-- 2. 집합 고르기 + 검색 -->
+        <section id="sec-sum" class="hidden">
+          <h2 style="font-size: 14px"><span class="step">2</span>어떤 데이터를 볼까요?</h2>
+          <div class="tabs" id="tabs"></div>
+          <div class="row" style="margin-top: 12px">
+            <label>이미지 ID로 찾기
+              <input id="find-id" type="text" placeholder="예: cifar10_train_000123" /></label>
+            <button class="ghost" id="btn-find" style="width: 100%">이 이미지가 잘 삭제됐는지 보기</button>
+          </div>
+        </section>
+      </aside>
 
-      <!-- 3. 예측 차이 지도 -->
-      <section id="sec-scatter" class="hidden">
-        <h2><span class="step">3</span>예측 차이 지도 — 삭제 전 vs 삭제 후</h2>
-        <p class="hint" style="margin-top: 0">
-          점 하나가 이미지 하나입니다. 가로는 <b>삭제 전</b>, 세로는 <b>삭제 후</b> 기준 모델과의 차이(0 = 똑같음, 1 = 완전히 다름)입니다.
-          대각선 <b>아래</b>에 있으면 삭제 뒤 기준 모델에 가까워진 것(개선), <b>위</b>는 멀어진 것(악화)입니다. 점을 누르면 아래에서 자세히 봅니다.
-        </p>
-        <div id="scatter"></div>
-      </section>
+      <div class="workspace-main">
+        <section id="cases-empty">
+          <h2>이미지별 결과가 여기에 표시됩니다</h2>
+          <p class="hint" style="font-size: 13px">
+            왼쪽에서 실험을 불러오면 <b>예측 차이 지도 · 이미지 목록 · 이미지 자세히 보기(2×2) · 나란히 보기</b>를 탭으로 전환해 볼 수 있습니다.
+          </p>
+        </section>
 
-      <!-- 4. 이미지 목록 -->
-      <section id="sec-list" class="hidden">
-        <h2><span class="step">4</span>이미지 목록 — 실패 사례부터 보기</h2>
-        <div class="row">
-          <label>먼저 볼 순서 (우선순위 기준)
-            <select id="criterion"></select>
-          </label>
-          <label>방향
-            <select id="order">
-              <option value="desc">높은 것부터</option>
-              <option value="asc">낮은 것부터</option>
-            </select>
-          </label>
-          <label>개선 / 악화
-            <select id="trend">
-              <option value="">전체</option>
-              <option value="improved">개선된 것만 (기준에 가까워짐)</option>
-              <option value="worsened">악화된 것만 (기준에서 멀어짐)</option>
-              <option value="same">거의 그대로</option>
-            </select>
-          </label>
-          <label>정답 클래스<select id="label"><option value="">전체</option></select></label>
-          <label>보기
-            <select id="view">
-              <option value="grid">이미지 격자</option>
-              <option value="table">순위 표</option>
-            </select>
-          </label>
+        <div id="cases-tabs" class="res-tabs hidden" role="tablist">
+          <button type="button" data-pane="sec-scatter" class="on">예측 차이 지도 · 판정 분포</button>
+          <button type="button" data-pane="sec-list">이미지 목록</button>
+          <button type="button" data-pane="sec-detail" id="tab-detail">이미지 자세히 보기</button>
+          <button type="button" data-pane="sec-tray" id="tab-tray">고른 이미지 나란히 보기</button>
         </div>
-        <p class="hint" id="crit-desc"></p>
-        <div style="margin-top: 8px">
-          <span style="font-size: 12px; color: var(--muted); margin-right: 6px">판정으로 거르기:</span>
-          <span class="chips" id="vchips" style="display: inline-flex"></span>
-        </div>
-        <div id="list"></div>
-        <div class="pager">
-          <button class="ghost" id="prev">← 이전</button>
-          <span id="page-info"></span>
-          <button class="ghost" id="next">다음 →</button>
-        </div>
-        <p class="hint">카드 오른쪽 위 ☆ 를 누르면 아래 ⑦ 에 담아 지울 데이터와 남길 데이터를 나란히 비교할 수 있습니다.</p>
-      </section>
 
-      <!-- 5. 개선 vs 악화 -->
-      <section id="sec-vs" class="hidden">
-        <h2><span class="step">5</span>좋아진 이미지 vs 나빠진 이미지</h2>
-        <p class="hint" style="margin-top: 0">
-          같은 집합 안에서 삭제 뒤 기준 모델에 가장 많이 가까워진 이미지와 가장 많이 멀어진 이미지를 나란히 봅니다.
-        </p>
-        <div class="two">
-          <div><div class="col-title" style="color: var(--ok)">▼ 가장 좋아진 이미지</div><div class="grid" id="vs-good"></div></div>
-          <div><div class="col-title" style="color: var(--bad)">▲ 가장 나빠진 이미지</div><div class="grid" id="vs-bad"></div></div>
-        </div>
-      </section>
+        <!-- 3. 예측 차이 지도 -->
+        <section id="sec-scatter" class="tab-pane">
+          <h2><span class="step">3</span>예측 차이 지도와 판정 분포</h2>
+          <p class="hint" style="margin-top: 0">
+            점 하나가 이미지 하나입니다. 가로는 <b>삭제 전</b>, 세로는 <b>삭제 후</b> 기준 모델과의 차이(0 = 똑같음, 1 = 완전히 다름)입니다.
+            대각선 <b>아래</b>에 있으면 삭제 뒤 기준 모델에 가까워진 것(개선), <b>위</b>는 멀어진 것(악화)입니다. 점을 누르면 자세히 보기로 이동합니다.
+          </p>
+          <div class="map-row">
+            <div id="scatter"></div>
+            <div class="donut"><p class="donut-title" id="donut-title"></p><p class="hint" id="donut-goal" style="margin:0 0 8px"></p><div id="donut"></div></div>
+          </div>
+        </section>
 
-      <!-- 6. 이미지 자세히 -->
-      <section id="sec-detail" class="hidden">
-        <h2><span class="step">6</span>이미지 자세히 보기</h2>
-        <div id="detail"></div>
-      </section>
+        <!-- 이미지 목록 -->
+        <section id="sec-list" class="tab-pane">
+          <h2>이미지 목록 <small id="page-info" style="color:var(--muted);font-weight:400;font-size:13px"></small></h2>
+          <div class="row">
+            <label>먼저 볼 순서
+              <select id="criterion"></select>
+            </label>
+          </div>
+          <p class="hint" id="crit-desc"></p>
+          <div style="margin-top: 8px">
+            <span style="font-size: 12px; color: var(--muted); margin-right: 6px">판정으로 거르기:</span>
+            <span class="chips" id="vchips" style="display: inline-flex"></span>
+          </div>
+          <div id="list"></div>
+          <div class="pager">
+            <button class="ghost" id="prev">← 이전</button>
+            <button class="ghost" id="next">다음 →</button>
+          </div>
+          <p class="hint">이미지를 누르면 '이미지 자세히 보기' 탭으로 이동합니다. ☆ 를 누르면 '고른 이미지 나란히 보기'에 담깁니다.</p>
+        </section>
 
-      <!-- 7. 고른 이미지 나란히 -->
-      <section id="sec-tray" class="hidden">
-        <h2><span class="step">7</span>고른 이미지 나란히 보기</h2>
-        <p class="hint" style="margin-top: 0">위 목록에서 ☆ 로 담은 이미지입니다. 삭제 방법·학습 시점을 바꾸면 값도 같이 바뀝니다.</p>
-        <div class="two">
-          <div><div class="col-title" style="color: var(--forget)">지울 데이터에서 고른 것 — 잘 잊었나?</div><div class="tray" id="tray-forget"></div></div>
-          <div><div class="col-title" style="color: var(--retain)">남길 · 처음 보는 데이터에서 고른 것 — 잘 유지되나?</div><div class="tray" id="tray-keep"></div></div>
-        </div>
-        <p style="margin-top: 10px"><button class="ghost" id="tray-clear">모두 비우기</button></p>
-      </section>
+        <!-- 4. 이미지 자세히 -->
+        <section id="sec-detail" class="tab-pane">
+          <h2><span class="step">4</span>이미지 자세히 보기</h2>
+          <div id="detail"><p class="empty">예측 차이 지도의 점이나 이미지 목록에서 이미지를 눌러 자세히 보세요.</p></div>
+        </section>
+
+        <!-- 5. 고른 이미지 나란히 -->
+        <section id="sec-tray" class="tab-pane">
+          <h2><span class="step">5</span>고른 이미지 나란히 보기</h2>
+          <p class="hint" style="margin-top: 0">목록에서 ☆ 로 담은 이미지입니다. 삭제 방법·학습 시점을 바꾸면 값도 같이 바뀝니다.</p>
+          <div class="two">
+            <div><div class="col-title" style="color: var(--forget)">지울 데이터에서 고른 것 — 잘 잊었나?</div><div class="tray" id="tray-forget"></div></div>
+            <div><div class="col-title" style="color: var(--retain)">남길 · 처음 보는 데이터에서 고른 것 — 잘 유지되나?</div><div class="tray" id="tray-keep"></div></div>
+          </div>
+          <p style="margin-top: 10px"><button class="ghost" id="tray-clear">모두 비우기</button></p>
+        </section>
+      </div>
     </main>
 
     <script>
@@ -296,9 +327,11 @@
           );
           all.forEach((d) => (st.summaries[d.subset] = d));
           st.classNames = all[0].class_names;
-          $("label").innerHTML = `<option value="">전체</option>` + st.classNames.map((c, i) => `<option value="${i}">${i} ${esc(c)}</option>`).join("");
           setMsg(`${METHOD_NAME[st.method]} · ${st.hist === "early" ? "초반에 배운 경우" : "후반에 배운 경우"} 결과입니다.`);
-          ["sec-sum", "sec-scatter", "sec-list", "sec-vs"].forEach((id) => $(id).classList.remove("hidden"));
+          $("cases-empty").classList.add("hidden");
+          $("sec-sum").classList.remove("hidden");
+          $("cases-tabs").classList.remove("hidden");
+          if (!document.querySelector(".tab-pane.active")) setCasesTab("sec-scatter");
           renderTabs();
           await selectSubset(st.subset);
           renderTray();
@@ -326,34 +359,46 @@
         st.verdicts = new Set();
         // 지울 데이터는 '기억 흔적'부터, 남길·처음 보는 데이터는 '예측이 크게 바뀐 것'부터 봅니다
         const crit = k === "forget" ? "memory_score" : "change";
-        if ([...$("criterion").options].some((o) => o.value === crit)) { $("criterion").value = crit; $("order").value = "desc"; }
+        if ([...$("criterion").options].some((o) => o.value === crit)) $("criterion").value = crit;
         document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.subset === k));
         renderSummary();
         renderChips();
-        await Promise.all([loadList(), loadVs()]);
+        await loadList();
       }
 
       function renderSummary() {
-        const d = st.summaries[st.subset];
-        const sm = d.summary;
-        const order = Object.keys(sm.verdicts);
-        const stack = order.map((v) => {
+        renderDonut();  // 판정 분포·집합 설명은 ③ 의 원형 그래프 쪽에 보입니다
+      }
+
+      // 판정 분포 (원형 그래프). 조각·범례를 누르면 그 판정으로 거릅니다 (지도·목록과 같은 필터)
+      function renderDonut() {
+        const sm = st.summaries[st.subset].summary;
+        const order = Object.keys(sm.verdicts), total = sm.total || 1;
+        const R = 78, SW = 30, C = 2 * Math.PI * R, GAP = 2, size = 2 * R + SW + 4, c0 = size / 2;
+        const good = st.subset === "forget" ? "forgotten" : "kept";
+        let acc = 0, segs = "";
+        order.forEach((v) => {
           const n = sm.verdicts[v];
-          const w = (100 * n) / sm.total;
-          return n ? `<div style="width:${w}%;background:${VERDICT[v].color}" title="${VERDICT[v].text} ${n}장">${w > 7 ? `${VERDICT[v].text} ${n}` : ""}</div>` : "";
-        }).join("");
-        const legend = order.map((v) => `<span><span class="dot" style="background:${VERDICT[v].color}"></span>${VERDICT[v].text} ${sm.verdicts[v]}장 — ${esc(VERDICT[v].tip)}</span>`).join("");
-        const isF = st.subset === "forget";
-        $("sum").innerHTML = `
-          <p class="hint" style="margin-top:10px"><b style="color:var(--text)">${SUBSETS[st.subset].name}</b>: ${SUBSETS[st.subset].goal}</p>
-          <div class="stack">${stack}</div><div class="legend">${legend}</div>
-          <div class="kpis">
-            <div class="kpi"><small>정답 확률 평균 · 삭제 전</small><b>${pct(sm.mean_p_true_before)}</b></div>
-            <div class="kpi"><small>정답 확률 평균 · 삭제 후</small><b style="color:var(--after)">${pct(sm.mean_p_true_after)}</b></div>
-            <div class="kpi"><small>정답 확률 평균 · Reference${isF ? " (목표)" : ""}</small><b style="color:var(--ref)">${pct(sm.mean_p_true_reference)}</b></div>
-            <div class="kpi"><small>평균 Prediction Gap (전 → 후)</small><b>${f2(sm.mean_gap_before)} → ${f2(sm.mean_gap_after)}</b></div>
-            <div class="kpi"><small>개선 / 거의 그대로 / 악화</small><b><span style="color:var(--ok)">${sm.trends.improved}</span> / ${sm.trends.same} / <span style="color:var(--bad)">${sm.trends.worsened}</span></b></div>
-          </div>`;
+          if (!n) return;
+          const len = (n / total) * C, dim = st.verdicts.size && !st.verdicts.has(v);
+          segs += `<circle class="seg" data-dv="${v}" cx="${c0}" cy="${c0}" r="${R}" fill="none" stroke="${VERDICT[v].color}" stroke-width="${SW}"
+            stroke-dasharray="${Math.max(len - GAP, 0.5)} ${C}" stroke-dashoffset="${-acc}" opacity="${dim ? 0.2 : 1}"
+            transform="rotate(-90 ${c0} ${c0})"><title>${VERDICT[v].text} ${n}장 (${pct(n / total)}) — ${esc(VERDICT[v].tip)}</title></circle>`;
+          acc += len;
+        });
+        const center = `<text x="${c0}" y="${c0 - 2}" text-anchor="middle" font-size="26" font-weight="700" fill="#1d2330">${pct(sm.verdicts[good] / total)}</text>
+          <text x="${c0}" y="${c0 + 18}" text-anchor="middle" font-size="12" fill="#677085">${VERDICT[good].text} · ${total}장 중</text>`;
+        $("donut-title").textContent = `${SUBSETS[st.subset].name} 판정 분포`;
+        $("donut-goal").textContent = SUBSETS[st.subset].goal;
+        $("donut").innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img"
+            aria-label="${SUBSETS[st.subset].name} 판정 분포">${segs}${center}</svg>
+          <div class="dlegend">${order.map((v) => {
+            const n = sm.verdicts[v], cls = st.verdicts.size ? (st.verdicts.has(v) ? "on" : "off") : "";
+            return `<button class="${cls}" data-dv="${v}" title="누르면 이 판정만 지도·목록에 보입니다">
+              <span class="dot" style="background:${VERDICT[v].color};margin:0"></span>
+              <span>${VERDICT[v].text}<small>${esc(VERDICT[v].tip)}</small></span>
+              <span class="n">${n}장 · ${pct(n / total)}</span></button>`;
+          }).join("")}</div>`;
       }
 
       function renderChips() {
@@ -364,8 +409,7 @@
       // ------------------------------------------------------------------ 목록
       async function loadList() {
         const params = {
-          criterion: $("criterion").value, order: $("order").value, limit: PAGE, offset: st.offset,
-          verdict: [...st.verdicts].join(","), trend: $("trend").value, label: $("label").value,
+          criterion: $("criterion").value, limit: PAGE, offset: st.offset, verdict: [...st.verdicts].join(","),
         };
         const d = await getJSON(`/api/cases/${encodeURIComponent(st.exp)}?${q(params)}`);
         st.page = d;
@@ -373,9 +417,8 @@
         const c = st.criteria.find((x) => x.key === d.criterion);
         $("crit-desc").textContent = c ? c.description : "";
         if (!d.items.length) $("list").innerHTML = `<p class="empty">조건에 맞는 이미지가 없습니다.</p>`;
-        else if ($("view").value === "grid") $("list").innerHTML = `<div class="grid">${d.items.map((it, i) => card(it, d.offset + i + 1)).join("")}</div>`;
-        else $("list").innerHTML = table(d.items, d.offset, d.criterion);
-        $("page-info").textContent = `${d.total}장 중 ${d.total ? d.offset + 1 : 0}–${Math.min(d.offset + d.limit, d.total)}`;
+        else $("list").innerHTML = `<div class="grid">${d.items.map((it, i) => card(it, d.offset + i + 1)).join("")}</div>`;
+        $("page-info").textContent = `— ${SUBSETS[st.subset].name} ${d.total}장 중 ${d.total ? d.offset + 1 : 0}–${Math.min(d.offset + d.limit, d.total)}`;
         $("prev").disabled = d.offset === 0;
         $("next").disabled = d.offset + d.limit >= d.total;
       }
@@ -395,29 +438,6 @@
           <div class="cap"><span class="v" style="color:${v.color}">${v.text}</span> · 정답 ${esc(cls(it.label))} ${pred}</div>
           ${miniBars(it)}</div>`;
       }
-      function critValue(it, crit) {
-        if (crit === "recent") return it.last_step ? `Step ${it.last_step}` : "안 봄";
-        if (crit === "exposure_count") return `${it.exposure_count}회`;
-        if (crit === "confidence") return pct(it.p_true_after);
-        if (crit === "sample_id") return "";
-        const v = it[crit];
-        return (v > 0 && crit !== "gap_after" && crit !== "change" ? "+" : "") + f2(v);
-      }
-      function table(items, offset, crit) {
-        const predCell = (p, y) => `<span style="color:${p === y ? "var(--ok)" : "var(--bad)"}">${esc(cls(p))}</span>`;
-        return `<div style="overflow-x:auto"><table><tr><th>순위</th><th></th><th>sample_id</th><th>정답</th><th>예측 전 → 후 (기준)</th><th>정답 확률 전 → 후 (기준)</th>
-          <th>Gap 전 → 후</th><th title="${esc(CRIT_NAME[crit])}">정렬 기준값</th><th>본 횟수 · 마지막 Step</th><th>판정</th><th></th></tr>
-          ${items.map((it, i) => `<tr class="click" data-sid="${esc(it.sample_id)}">
-            <td class="num">${offset + i + 1}</td><td><img loading="lazy" src="${img(it.sample_id)}" alt=""></td>
-            <td style="font-family:ui-monospace,monospace">${esc(it.sample_id)}</td><td>${esc(cls(it.label))}</td>
-            <td>${predCell(it.pred_before, it.label)} → ${predCell(it.pred_after, it.label)} (${predCell(it.pred_reference, it.label)})</td>
-            <td class="num">${pct(it.p_true_before)} → <b>${pct(it.p_true_after)}</b> (${pct(it.p_true_reference)})</td>
-            <td class="num">${f2(it.gap_before)} → <b style="color:${it.trend === "improved" ? "var(--ok)" : it.trend === "worsened" ? "var(--bad)" : "inherit"}">${f2(it.gap_after)}</b></td>
-            <td class="num"><b>${critValue(it, crit)}</b></td>
-            <td class="num">${it.exposure_count}회 · ${it.last_step ?? "-"}</td><td>${tag(it.verdict)}</td>
-            <td><button class="ghost pin ${pinned(it.sample_id) ? "on" : ""}" style="position:static" data-pin="${esc(it.sample_id)}" data-subset="${st.subset}">☆</button></td></tr>`).join("")}</table></div>`;
-      }
-
       // ------------------------------------------------------------------ 예측 차이 지도 (산점도)
       function renderScatter(sc) {
         const W = 520, H = 340, P = { l: 46, r: 16, t: 12, b: 40 };
@@ -444,22 +464,7 @@
           s += `<circle cx="${x(sc.gap_before[i]).toFixed(1)}" cy="${y(sc.gap_after[i]).toFixed(1)}" r="${sel ? 6 : 3}" fill="${VERDICT[v].color}" fill-opacity="${on ? 0.6 : 0.08}" ${sel ? 'stroke="#111" stroke-width="2"' : ""} data-sid="${esc(sc.sample_id[i])}" style="cursor:pointer"><title>${esc(sc.sample_id[i])} · ${VERDICT[v].text} · ${f2(sc.gap_before[i])} → ${f2(sc.gap_after[i])}</title></circle>`;
         }
         s += `</svg>`;
-        const legend = Object.keys(st.summaries[st.subset].summary.verdicts).map((v) => `<span><span class="dot" style="background:${VERDICT[v].color}"></span>${VERDICT[v].text}</span>`).join("");
-        $("scatter").innerHTML = s + `<div class="legend" style="margin-top:4px">${legend}<span>(판정 거르기를 켜면 해당 점만 진하게 보입니다)</span></div>`;
-      }
-
-      // ------------------------------------------------------------------ 좋아진 vs 나빠진
-      async function loadVs() {
-        const base = `/api/cases/${encodeURIComponent(st.exp)}?`;
-        const [good, bad] = await Promise.all([
-          getJSON(base + q({ criterion: "gap_change", order: "asc", trend: "improved", limit: 6 })),
-          getJSON(base + q({ criterion: "gap_change", order: "desc", trend: "worsened", limit: 6 })),
-        ]);
-        const show = (d, el, none) => ($(el).innerHTML = d.items.length
-          ? d.items.map((it) => card(it, 0).replace(`<div class="cap">`, `<div class="cap"><b style="color:${it.gap_change < 0 ? "var(--ok)" : "var(--bad)"}">차이 ${it.gap_change > 0 ? "+" : ""}${f2(it.gap_change)}</b><br>`)).join("")
-          : `<p class="empty">${none}</p>`);
-        show(good, "vs-good", "기준에 가까워진 이미지가 없습니다 (M0 이면 삭제 전과 같아 변화가 없습니다).");
-        show(bad, "vs-bad", "기준에서 멀어진 이미지가 없습니다.");
+        $("scatter").innerHTML = s + `<p class="hint" style="margin-top:4px">점 색 = 판정 (오른쪽 원형 그래프). 조각이나 범례를 누르면 그 판정의 점만 진하게 보입니다.</p>`;
       }
 
       // ------------------------------------------------------------------ 이미지 자세히
@@ -545,24 +550,41 @@
         }
       }
 
+      function setCasesTab(paneId) {
+        document.querySelectorAll("#cases-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.pane === paneId));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+      }
+      document.querySelectorAll("#cases-tabs button").forEach((b) =>
+        b.addEventListener("click", () => setCasesTab(b.dataset.pane)),
+      );
+
       async function showDetail(sid) {
         st.selected = sid;
         document.querySelectorAll(".card").forEach((c) => c.classList.toggle("sel", c.dataset.sid === sid));
-        $("sec-detail").classList.remove("hidden");
+        setCasesTab("sec-detail");
         $("detail").innerHTML = `<p class="empty">불러오는 중…</p>`;
         try {
           const d = await getDetail(sid);
           const m = d.methods[st.method];
           $("detail").innerHTML = `<div class="detail">
-            <div><img class="big-img" src="${img(sid)}" alt="" style="border-color:${VERDICT[m.verdict].color}">
-              <p style="font-family:ui-monospace,monospace;font-size:12px;margin:6px 0">${esc(sid)}</p>
-              <p style="margin:0">정답 <b>${esc(d.label_name)}</b><br>${SUBSETS[d.subset].name} · ${tag(m.verdict)}</p>
-              <p><button class="ghost pin ${pinned(sid) ? "on" : ""}" data-pin="${esc(sid)}" data-subset="${d.subset}">☆ 나란히 보기에 담기</button></p></div>
-            <div><p class="say">${sentence(d)}</p>
-              <h3>클래스별 확률 — 삭제 전 / 삭제 후 / 기준 모델</h3>${probChart(d)}
-              <h3>삭제 방법마다 비교</h3>${methodTable(d)}
-              <h3>학습 이력 — 학습하면서 정답 확률이 어떻게 변했나</h3>${timeline(d)}
-              <h3>메모리에서 가장 비슷한 이미지 (이웃 5장)</h3><div id="nn-box"><p class="empty">불러오는 중…</p></div></div></div>`;
+            <div class="detail-head">
+              <img class="big-img" src="${img(sid)}" alt="" style="border-color:${VERDICT[m.verdict].color}">
+              <div>
+                <div class="detail-meta">
+                  <span>정답 <b>${esc(d.label_name)}</b></span>
+                  <span>${SUBSETS[d.subset].name} · ${tag(m.verdict)}</span>
+                  <span class="sid">${esc(sid)}</span>
+                  <button class="ghost pin ${pinned(sid) ? "on" : ""}" data-pin="${esc(sid)}" data-subset="${d.subset}" style="margin-left:auto">☆ 나란히 보기에 담기</button>
+                </div>
+                <p class="say">${sentence(d)}</p>
+              </div>
+            </div>
+            <div class="detail-grid">
+              <div class="detail-card"><h3>클래스별 확률 — 삭제 전 / 삭제 후 / 기준 모델</h3>${probChart(d)}</div>
+              <div class="detail-card"><h3>삭제 방법마다 비교</h3><div class="table-wrap">${methodTable(d)}</div></div>
+              <div class="detail-card"><h3>학습 이력 — 학습하면서 정답 확률이 어떻게 변했나</h3>${timeline(d)}</div>
+              <div class="detail-card"><h3>메모리에서 가장 비슷한 이미지 (이웃 5장)</h3><div id="nn-box"><p class="empty">불러오는 중…</p></div></div>
+            </div></div>`;
           neighbors(d);
           renderScatter(st.page.scatter);
         } catch (e) {
@@ -580,8 +602,12 @@
         renderTray();
       }
       async function renderTray() {
-        $("sec-tray").classList.toggle("hidden", !st.tray.length || !st.exp);
-        if (!st.tray.length || !st.exp) return;
+        $("tab-tray").textContent = `고른 이미지 나란히 보기${st.tray.length ? ` (${st.tray.length})` : ""}`;
+        if (!st.tray.length || !st.exp) {
+          $("tray-forget").innerHTML = `<p class="empty">아직 없습니다. 지울 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
+          $("tray-keep").innerHTML = `<p class="empty">아직 없습니다. 남길 데이터 탭에서 ☆ 를 눌러 담으세요.</p>`;
+          return;
+        }
         const one = async (t) => {
           try {
             const d = await getDetail(t.sample_id);
@@ -604,10 +630,11 @@
         if (pin) { e.stopPropagation(); return togglePin(pin.dataset.pin, pin.dataset.subset || "forget"); }
         const tab = e.target.closest(".tab");
         if (tab) return selectSubset(tab.dataset.subset);
-        const chip = e.target.closest(".chip");
+        const chip = e.target.closest(".chip, [data-dv]");
         if (chip) {
-          st.verdicts.has(chip.dataset.v) ? st.verdicts.delete(chip.dataset.v) : st.verdicts.add(chip.dataset.v);
-          st.offset = 0; renderChips(); return loadList();
+          const v = chip.dataset.v || chip.dataset.dv;
+          st.verdicts.has(v) ? st.verdicts.delete(v) : st.verdicts.add(v);
+          st.offset = 0; renderChips(); renderDonut(); return loadList();
         }
         const pick = e.target.closest("[data-sid]");
         if (pick) showDetail(pick.dataset.sid);
@@ -616,10 +643,17 @@
       $("hist").onchange = $("method").onchange = () => st.exp && loadAll();
       $("criterion").onchange = () => {
         const c = st.criteria.find((x) => x.key === $("criterion").value);
-        if (c) $("order").value = c.default_order;
         st.offset = 0; loadList();
       };
-      ["order", "trend", "label", "view"].forEach((id) => ($(id).onchange = () => { st.offset = 0; loadList(); }));
+      // 이미지 ID 로 바로 찾기: 지울·남길·처음 보는 데이터 어디에 있든 ④ 에서 판정을 봅니다
+      async function findImage() {
+        const sid = $("find-id").value.trim();
+        if (!sid || !st.exp) return;
+        await showDetail(sid);
+        $("sec-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      $("btn-find").onclick = findImage;
+      $("find-id").addEventListener("keydown", (e) => e.key === "Enter" && findImage());
       $("prev").onclick = () => { st.offset = Math.max(0, st.offset - PAGE); loadList(); };
       $("next").onclick = () => { st.offset += PAGE; loadList(); };
       $("tray-clear").onclick = () => { st.tray = []; saveTray(); renderTray(); loadList(); };

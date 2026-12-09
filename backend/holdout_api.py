@@ -323,6 +323,10 @@ def register(A):
                                                "probabilities_json"])
             w.writeheader()
             w.writerows(out_rows)
+        # 명세서 3.2 위치(<data_dir>/predictions/holdout_predictions.csv)에도 마지막 예측을 둡니다 (정답 열 없음)
+        spec_dir = root / "predictions"
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        (spec_dir / "holdout_predictions.csv").write_bytes(path.read_bytes())
         p = Pred(predictions_id=pred_id, finalization_id=f.finalization_id, path=A.rel_path(path),
                  sha256=file_sha256(path), n_samples=len(ids))
         db.session.add(p)
@@ -381,7 +385,7 @@ def register(A):
         "experiment_id": fields.String(required=True, description="끝난 실험 (B1/B2 CNN 모델이 정해짐)",
                                        example="exp_3f2a..."),
         "history": fields.String(description="early / late (run_id 를 주면 그 실행의 값)", example="early"),
-        "method": fields.String(description="M0 / M1 / M2 / M3 (run_id 를 주면 그 실행의 값)", example="M2"),
+        "method": fields.String(description="M0 / M1 / M2 / M3 / M4 (run_id 를 주면 그 실행의 값)", example="M2"),
         "run_id": fields.String(description="POST /api/unlearning 로 다시 실행한 결과 (예: 개선 Fine-tuning B3)"),
     })
     fin_model = api.model("HoldoutFinalization", {
@@ -478,6 +482,8 @@ def register(A):
                     "scenario": req.scenario if req else None, "seed": e.config.get("seed"),
                     "split_id": e.split_id, "run_mode": e.run_mode,
                     "model_tag": improve.model_tag(base_config(e)),
+                    "has_m4": bool((e.config or {}).get("m4")),
+                    "m4_name": ((e.config or {}).get("m4") or {}).get("name"),
                     "created_at": e.created_at.isoformat(), "runs": runs,
                     "evaluations": {k: n for k, n in counts.items() if k.startswith(e.experiment_id + "|")},
                 })
