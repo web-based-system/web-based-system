@@ -43,6 +43,17 @@
       .kpi { border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-width:160px; }
       .kpi small { color:var(--muted); display:block; font-size:11px; }
       .kpi b { font-size:18px; }
+      .gen-strip { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-top:12px; }
+      @media (max-width: 780px) { .gen-strip { grid-template-columns:1fr; } }
+      .gen-card { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; padding:9px 12px; background:#f8fbff; display:grid; gap:3px; }
+      .gen-card.ok { border-left-color:var(--ok); background:#f4fbf6; }
+      .gen-card.warn { border-left-color:var(--warn); background:#fffaf0; }
+      .gen-card .g-top { display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--muted); }
+      .gen-card .g-val { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+      .gen-card .g-sub { font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+      .gen-badge { padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:600; background:#e6eefc; color:var(--accent); }
+      .gen-card.ok .gen-badge { background:#d9f2e3; color:var(--ok); }
+      .gen-card.warn .gen-badge { background:#fdecc8; color:#9a5b00; }
       .tag { display:inline-block; border-radius:4px; padding:1px 6px; color:#fff; font-size:11px; background:#6b7280; }
       .stage { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
       .stage div { flex:1 1 200px; border:2px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; }
@@ -360,6 +371,27 @@
           (g.gap_reduction != null ? `<div class="kpi"><small>Gap Reduction (삭제 전 ${num(g.m0_vs_reference)} → ${num(g.final_vs_reference)})</small><b>${num(g.gap_reduction)}</b></div>` : "") +
           `<div class="kpi"><small>macro F1 / Cross-Entropy Loss</small><b>${num(fin.macro_f1, 3)} / ${num(fin.cross_entropy, 3)}</b></div>` +
           `</div>` +
+          (row ? (() => {
+            const tAcc = row.accuracy && row.accuracy.test, hAcc = fin.accuracy;
+            const dAcc = tAcc != null && hAcc != null ? (hAcc - tAcc) * 100 : null;
+            const accCls = dAcc == null ? "" : Math.abs(dAcc) <= 3 ? "ok" : "warn";
+            const accBadge = dAcc == null ? "–" : Math.abs(dAcc) <= 3 ? "일관됨 ✓" : "차이 주의";
+            const tGap = row.gap && row.gap.test, hGap = g.final_vs_reference;
+            const dGap = tGap != null && hGap != null ? hGap - tGap : null;
+            const gapCls = dGap == null ? "" : Math.abs(dGap) <= 0.03 ? "ok" : "warn";
+            const gapBadge = dGap == null ? "–" : Math.abs(dGap) <= 0.03 ? "일관됨 ✓" : "차이 주의";
+            return `<div class="gen-strip">` +
+              `<div class="gen-card ${accCls}"><div class="g-top"><span>Public Test vs Holdout · Accuracy</span><span class="gen-badge">${accBadge}</span></div>` +
+                `<div class="g-val">Test ${pct(tAcc)} → Holdout ${pct(hAcc)}</div>` +
+                `<div class="g-sub">차이(Holdout − Test): ${dAcc == null ? "–" : (dAcc > 0 ? "+" : "") + dAcc.toFixed(1) + "%p"}</div></div>` +
+              `<div class="gen-card ${gapCls}"><div class="g-top"><span>Public Test vs Holdout · Prediction Gap</span><span class="gen-badge">${gapBadge}</span></div>` +
+                `<div class="g-val">Test ${num(tGap, 3)} → Holdout ${num(hGap, 3)}</div>` +
+                `<div class="g-sub">차이(Holdout − Test): ${dGap == null ? "–" : (dGap > 0 ? "+" : "") + num(dGap, 3)}</div></div>` +
+              `<div class="gen-card" id="h-gen-mia"><div class="g-top"><span>Public Test vs Holdout · MIA AUC</span><span class="gen-badge">계산 중</span></div>` +
+                `<div class="g-val">Test ${num(row.mia_auc, 3)} → Holdout …</div>` +
+                `<div class="g-sub">Holdout MIA 계산을 기다리는 중</div></div>` +
+            `</div>`;
+          })() : "") +
           `<div class="row" style="margin-top:14px">` +
             `<label>Gap 기준 (점도표 Y축)<select id="h-cmp-subset"><option value="holdout" selected>Holdout</option><option value="forget">Forget</option><option value="retain">Retain</option><option value="test">Public Test</option></select></label>` +
             `<label>비용 기준 (점도표 X축)<select id="h-cmp-cost"><option value="seconds">실행 시간 (초)</option><option value="gradient_updates">Gradient Update 수</option><option value="checkpoint_bytes">Checkpoint 용량</option></select></label>` +
@@ -384,13 +416,14 @@
             `</div>` +
           `</div>` +
           `<p class="hint" id="h-mia-note" style="margin-top:8px"></p>` +
-          `<h3 style="font-size:13px;margin:16px 0 0">모델별 Holdout Accuracy</h3>` +
+          `<details><summary>세부 수치 표 (모델별 Holdout Accuracy · 기준 모델과의 차이)</summary>` +
+          `<h3 style="font-size:13px;margin:12px 0 0">모델별 Holdout Accuracy</h3>` +
           `<table><thead><tr><th>모델</th><th>결합</th><th>CNN만</th><th>Memory만</th><th>Cross-Entropy Loss (결합)</th><th>macro F1 (결합)</th></tr></thead><tbody>` +
           Object.keys(h.models).map((n) => metricRow(n, h.models[n])).join("") + `</tbody></table>` +
           `<h3 style="font-size:13px;margin:16px 0 0">기준 모델과의 차이 (예측 확률 차이의 평균)</h3>` +
           `<table><thead><tr><th>예측 방식</th><th>최종 vs 기준 모델</th><th>삭제 전 vs 기준 모델</th><th>Gap Reduction</th>${g.final_vs_reference_ft != null ? "<th>최종 vs 기준(추가 학습)</th>" : ""}</tr></thead><tbody>` +
           Object.keys(h.gap).map((k) => `<tr><td>${KIND_TEXT[k]}</td><td class="num">${num(h.gap[k].final_vs_reference)}</td><td class="num">${num(h.gap[k].m0_vs_reference)}</td><td class="num">${num(h.gap[k].gap_reduction)}</td>${g.final_vs_reference_ft != null ? `<td class="num">${num(h.gap[k].final_vs_reference_ft)}</td>` : ""}</tr>`).join("") +
-          `</tbody></table>`;
+          `</tbody></table></details>`;
         const names = r.class_names;
         html += `<details><summary>클래스별 Accuracy (최종 모델, 결합)</summary><table><thead><tr>${names.map((n) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody><tr>${fin.class_accuracy.map((v) => `<td class="num">${pct(v)}</td>`).join("")}</tr></tbody></table></details>`;
         html += `<p class="hint">확인: 모델 파일·예측 파일 해시 일치 ✔ · 재현 확인(저장된 실험 결과와의 최대 차이 ${num(r.checks.reproduction.max_abs_diff, 6)}) ${r.checks.reproduction.passed ? "통과 ✔" : "실패 ✘"} · 정답 파일은 이 단계에서만 열었습니다` +
@@ -509,6 +542,19 @@
             auc: m.auc && m.auc[k], fpr: m.roc[k].fpr, tpr: m.roc[k].tpr,
           }));
           UCharts.roc(rocEl, legEl, rocRows);
+          const genMia = $("h-gen-mia");
+          if (genMia) {
+            const tAuc = m.experiment_auc && m.experiment_auc.final;
+            const hAuc = m.auc && m.auc.final;
+            const dAuc = tAuc != null && hAuc != null ? hAuc - tAuc : null;
+            const cls = dAuc == null ? "" : Math.abs(dAuc) <= 0.05 ? "ok" : "warn";
+            const badge = dAuc == null ? "–" : Math.abs(dAuc) <= 0.05 ? "일관됨 ✓" : "차이 주의";
+            genMia.className = "gen-card " + cls;
+            genMia.innerHTML =
+              `<div class="g-top"><span>Public Test vs Holdout · MIA AUC</span><span class="gen-badge">${badge}</span></div>` +
+              `<div class="g-val">Test ${num(tAuc, 3)} → Holdout ${num(hAuc, 3)}</div>` +
+              `<div class="g-sub">차이(Holdout − Test): ${dAuc == null ? "–" : (dAuc > 0 ? "+" : "") + num(dAuc, 3)}</div>`;
+          }
           if (noteEl) {
             noteEl.innerHTML =
               `Holdout 기준 MIA (Loss 기반, CNN): Member ${m.members}장(지운 이미지) · Non-member ${m.nonmembers}장(Holdout) · 삭제 실험(Public Test 기준) 최종 AUC ${num(m.experiment_auc && m.experiment_auc.final, 3)}` +

@@ -126,6 +126,47 @@
       el.innerHTML = s + "</svg>";
     }
 
+    // Scatter 라벨 겹침 방지 배치기 (8방향 + 수직 확장 + 연결선)
+    function placeScatterLabels(items, bounds) {
+      const placed = [];
+      const overlaps = (a, b) => !(a.x + a.w + 2 < b.x || b.x + b.w + 2 < a.x || a.y + a.h + 1 < b.y || b.y + b.h + 1 < a.y);
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      return items.map((it) => {
+        const w = Math.max(24, String(it.text).length * 7.2 + 6), h = 13;
+        const cands = [
+          [it.cx + 9, it.cy - 6],
+          [it.cx + 9, it.cy + 14],
+          [it.cx - 9 - w, it.cy - 6],
+          [it.cx - 9 - w, it.cy + 14],
+          [it.cx + 10, it.cy + 4],
+          [it.cx - 10 - w, it.cy + 4],
+          [it.cx - w / 2, it.cy - 12],
+          [it.cx - w / 2, it.cy + 19],
+        ];
+        for (const dy of [-24, 26, -38, 40, -52, 54]) {
+          cands.push([it.cx + 9, it.cy + dy], [it.cx - 9 - w, it.cy + dy]);
+        }
+        let chosen = null;
+        for (const [rx, ry] of cands) {
+          const x = clamp(rx, bounds.L + 2, bounds.W - bounds.R - w);
+          const y = clamp(ry, bounds.T + h, bounds.H - bounds.B - 3);
+          const box = { x, y: y - h, w, h };
+          if (!placed.some((p) => overlaps(box, p))) { chosen = { x, y, box }; break; }
+        }
+        if (!chosen) {
+          const x = clamp(it.cx + 9, bounds.L + 2, bounds.W - bounds.R - w);
+          const y = clamp(it.cy - 6, bounds.T + h, bounds.H - bounds.B - 3);
+          chosen = { x, y, box: { x, y: y - h, w, h } };
+        }
+        placed.push(chosen.box);
+        const ax = chosen.x + (it.cx < chosen.x ? 0 : it.cx > chosen.x + w ? w : w / 2);
+        const ay = chosen.y - h / 2;
+        const dist = Math.hypot(ax - it.cx, ay - it.cy);
+        const line = dist > 15 ? `<line x1="${it.cx}" y1="${it.cy}" x2="${ax}" y2="${ay}" stroke="#c2c9d6" stroke-width="1"/>` : "";
+        return line + `<text x="${chosen.x}" y="${chosen.y}" style="fill:var(--text);font-size:10.5px">${it.text}</text>`;
+      }).join("");
+    }
+
     // Scatter Plot: x = 계산 비용, y = Prediction Gap
     function scatter(el, rows, sub, costKey, costLabel, opts = {}) {
       const pts = rows.filter((r) => r.cost && r.cost[costKey] != null && r.gap && r.gap[sub] != null);
@@ -139,12 +180,13 @@
       s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
       s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${costLabel}</text>`;
       s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap (${NAMES[sub]}) ↓ 좋음</text>`;
+      const labelItems = [];
       for (const r of pts) {
         const cx = x(r.cost[costKey]), cy = y(r.gap[sub]);
         s += `<circle cx="${cx}" cy="${cy}" r="7" fill="${r.color}"><title>${r.label} · ${costLabel} ${fmt(r.cost[costKey])} · Gap ${numf(r.gap[sub])}</title></circle>`;
-        const tag = String(r.short ?? "").replace(/\n/g, "·");
-        s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${tag}</text>`;
+        labelItems.push({ cx, cy, text: String(r.short ?? "").replace(/\n/g, "·") });
       }
+      s += placeScatterLabels(labelItems, { W, H, L, R, T, B });
       el.innerHTML = s + "</svg>";
     }
 

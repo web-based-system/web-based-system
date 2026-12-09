@@ -355,6 +355,18 @@
       .metric-group.cost .metric-group-badge { background: #d97706; }
       .metric-group-desc { font-size: 12px; color: var(--muted); }
       .metric-group .three { margin-top: 6px; }
+      .el-gap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 6px; }
+      @media (max-width: 720px) { .el-gap-grid { grid-template-columns: 1fr; } }
+      .el-card { border: 1px solid var(--line); border-radius: 9px; padding: 10px 14px; background: #fff; display: grid; gap: 4px; }
+      .el-card.early { border-left: 4px solid var(--early); background: #f8fbff; }
+      .el-card.late { border-left: 4px solid var(--late); background: #fffaf2; }
+      .el-card .el-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; }
+      .el-card.early .el-top { color: var(--early); }
+      .el-card.late .el-top { color: var(--late); }
+      .el-card .el-main { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+      .el-card .el-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .el-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e6f4ec; color: var(--ok); }
+      .el-diff-note { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
       .two {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -811,6 +823,12 @@
         <h2>삭제 방법별 결과 비교</h2>
         <div class="msg" id="msg-cmp" style="margin-top: 0"></div>
 
+        <!-- Early vs Late 격차 요약 카드 -->
+        <div id="el-gap-wrap" class="hidden">
+          <div id="el-gap-cards" class="el-gap-grid"></div>
+          <p id="el-gap-note" class="el-diff-note"></p>
+        </div>
+
         <!-- 그룹 1: 성능 · 삭제 효과 지표 -->
         <div class="metric-group perf">
           <div class="metric-group-head">
@@ -1023,6 +1041,7 @@
 
       let experiment = null; // GET /api/experiments/{id}
       let pendingExpId = ""; // 실행 중인 실험 ID (다른 화면 다녀와도 이어서 확인)
+      let activeJobId = ""; // 현재 진행 중인 작업 ID (취소 버튼용)
       let history = null; // GET /api/experiments/{id}/history
       let metrics = null; // GET /api/experiments/{id}/metrics
       let selectedStep = 200;
@@ -1031,6 +1050,7 @@
       const SAMPLE_LIMIT = 5;
 
       const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
       // API 를 부르고 JSON 을 돌려줍니다. 실패하면 서버가 보낸 message 를 에러로 던집니다.
@@ -1171,6 +1191,32 @@
         }
       }
 
+      function setRunBtnCancel(on) {
+        const btn = $("btn-run");
+        btn.textContent = on ? "실험 취소" : "실험 실행";
+        btn.style.background = on ? "var(--bad)" : "";
+        btn.disabled = false;
+      }
+
+      async function cancelActiveExperiment() {
+        const jid = activeJobId;
+        if (!jid) return;
+        const btn = $("btn-run");
+        btn.disabled = true;
+        btn.textContent = "취소하는 중…";
+        activeJobId = "";
+        pendingExpId = "";
+        saveRunningExp(null);
+        try {
+          await api("POST", `/api/jobs/${encodeURIComponent(jid)}/cancel`);
+        } catch (e) {}
+        $("job").classList.add("hidden");
+        showMainProgress(false);
+        if (!experiment) $("empty-guide").classList.remove("hidden");
+        setMsg("msg-exp", "실험을 취소했습니다.");
+        setRunBtnCancel(false);
+      }
+
       async function createExperiment() {
         const body = {
           split_id: $("split-id").value.trim(),
@@ -1184,6 +1230,7 @@
         if (umId) body.config.unlearning_method_id = umId; // 있으면 M0~M4, 없으면 M0~M3
         if (!body.split_id || !body.deletion_request_id)
           throw new Error("분할과 삭제 요청을 먼저 골라 주세요.");
+        $("btn-run").disabled = true;
         setMsg("msg-exp", "실험을 시작하는 중…");
         showMainProgress(true, { percent: 0, msg: "실험을 시작하는 중…" });
         let data;
@@ -1191,26 +1238,37 @@
           ({ data } = await api("POST", "/api/experiments/", body));
         } catch (err) {
           showMainProgress(false);
+          setRunBtnCancel(false);
           throw err;
         }
         pendingExpId = data.experiment_id;
+        activeJobId = data.job_id;
+        setRunBtnCancel(true);
         $("exp-id").value = data.experiment_id;
         rememberExperiment(data.experiment_id);
         saveRunningExp({ expId: data.experiment_id, jobId: data.job_id });
         if (window._expPageView) window._expPageView.save();
-        await waitForJob(data.job_id);
+        const doneJob = await waitForJob(data.job_id);
+        activeJobId = "";
         pendingExpId = "";
-        await loadExperiment(data.experiment_id);
+        setRunBtnCancel(false);
+        if (doneJob && doneJob.status === "succeeded") {
+          await loadExperiment(data.experiment_id);
+        }
       }
 
       // 작업이 끝날 때까지 /api/jobs/{id} 를 1.5초마다 확인합니다.
       // (다른 페이지로 이동해 fetch 가 중단될 때는 저장된 실행 정보를 지우지 않습니다)
       async function waitForJob(jobId) {
+        activeJobId = jobId;
+        setRunBtnCancel(true);
         $("job").classList.remove("hidden");
         showMainProgress(true, { percent: 0, msg: "실험 진행 상태를 확인하는 중…", expId: pendingExpId || $("exp-id").value.trim() });
         try {
           for (;;) {
+            if (activeJobId !== jobId) return { status: "cancelled" };
             const { data: job } = await api("GET", `/api/jobs/${jobId}`);
+            if (activeJobId !== jobId) return { status: "cancelled" };
             const p = job.progress || {};
             const percent = p.percent ?? (job.status === "succeeded" ? 100 : 0);
             $("job-bar").style.width = percent + "%";
@@ -1229,6 +1287,12 @@
               saveRunningExp(null);
               return job;
             }
+            if (job.status === "cancelled") {
+              saveRunningExp(null);
+              setMsg("msg-exp", "실험을 취소했습니다.");
+              if (!experiment) $("empty-guide").classList.remove("hidden");
+              return job;
+            }
             if (job.status === "failed") {
               saveRunningExp(null);
               throw new Error(
@@ -1243,6 +1307,10 @@
         } finally {
           $("job").classList.add("hidden");
           showMainProgress(false);
+          if (activeJobId === jobId) {
+            activeJobId = "";
+            setRunBtnCancel(false);
+          }
         }
       }
 
@@ -1585,6 +1653,7 @@
           "msg-cmp",
           rows.length ? "" : "시점과 삭제 방법을 하나 이상 골라 주세요.",
         );
+        drawEarlyLateCards(rows);
         drawGroupedBars(rows);
         drawGapBars(rows);
         drawRoc(rows);
@@ -1593,6 +1662,47 @@
         drawMetricBars("update-bars", rows, (r) => r.cost && r.cost.gradient_updates, "Gradient Update 수", (v) => fmt(Math.round(v)));
         drawCompareTable(rows);
         drawClasswise();
+      }
+
+      // Early vs Late 격차 요약 카드 (삭제 전 Gap → 최고 삭제 방법 Gap 감소량 비교)
+      function drawEarlyLateCards(rows) {
+        const wrap = $("el-gap-wrap");
+        const box = $("el-gap-cards");
+        const note = $("el-gap-note");
+        if (!metrics || !metrics.rows) { wrap.classList.add("hidden"); return; }
+        const activeMethods = new Set(rows.map((r) => r.method));
+        const summarize = (hist) => {
+          const all = metrics.rows.filter((r) => r.history === hist && !r.run_id);
+          const m0 = all.find((r) => r.method === "M0");
+          const cands = all.filter((r) => r.method !== "M0" && activeMethods.has(r.method) && gapOf(r, "forget") != null);
+          const pool = cands.length ? cands : all.filter((r) => r.method !== "M0" && gapOf(r, "forget") != null);
+          if (!m0 || !pool.length) return null;
+          const best = pool.reduce((a, b) => (gapOf(b, "forget") < gapOf(a, "forget") ? b : a), pool[0]);
+          const g0 = gapOf(m0, "forget"), gb = gapOf(best, "forget");
+          const red = g0 != null && gb != null ? g0 - gb : null;
+          return { hist, g0, gb, red, best, auc0: aucOf(m0), aucb: aucOf(best) };
+        };
+        const e = summarize("early"), l = summarize("late");
+        if (!e && !l) { wrap.classList.add("hidden"); return; }
+        const renderCard = (s, cls, title) => {
+          if (!s) return `<div class="el-card ${cls}"><div class="el-top"><span>${title}</span></div><div class="el-sub">표시할 데이터가 없습니다.</div></div>`;
+          const redTxt = s.red == null ? "–" : `${s.red >= 0 ? "-" : "+"}${num(Math.abs(s.red), 3)}`;
+          return `<div class="el-card ${cls}">` +
+            `<div class="el-top"><span>${title}</span><span class="el-pill">최고: ${esc(methodShort(s.best.method))}</span></div>` +
+            `<div class="el-main">Forget Gap ${num(s.g0)} → ${num(s.gb)} <span style="font-size:13px;color:var(--ok)">(${redTxt})</span></div>` +
+            `<div class="el-sub">MIA AUC ${num(s.auc0)} → ${num(s.aucb)} · Retain Acc ${pct(accOf(s.best, "retain"))} · Test Acc ${pct(accOf(s.best, "test"))}</div>` +
+          `</div>`;
+        };
+        box.innerHTML = renderCard(e, "early", "Early (초반 노출)") + renderCard(l, "late", "Late (후반 노출)");
+        if (e && l && e.g0 != null && l.g0 != null) {
+          const d0 = l.g0 - e.g0, db = l.gb - e.gb;
+          note.textContent =
+            `Early vs Late 비교: 삭제 전 Forget Gap 차이(Late − Early) ${d0 >= 0 ? "+" : ""}${num(d0, 3)}, ` +
+            `삭제 후 잔여 Gap 차이 ${db >= 0 ? "+" : ""}${num(db, 3)} (양수일수록 Late 쪽 기억이 더 강하게 남음).`;
+        } else {
+          note.textContent = "";
+        }
+        wrap.classList.remove("hidden");
       }
 
       // Grouped Bar Chart: 학습·방법마다 Forget / Retain / Test 막대 3개
@@ -1743,6 +1853,7 @@
         s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>`;
         s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${costLabel}</text>`;
         s += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap ↓ 좋음</text>`;
+        const labelItems = [];
         for (const r of pts) {
           const key = rowKey(r);
           const cx = x(r.cost[costKey]),
@@ -1757,7 +1868,44 @@
               : `<rect class="clickable" data-key="${key}" x="${cx - size}" y="${cy - size}" width="${size * 2}" height="${size * 2}" transform="rotate(45 ${cx} ${cy})" fill="${c}" ${stroke}>`;
           s += `<title>${rowName(r)} · ${costLabel} ${xl(r.cost[costKey])} · Gap ${num(gapOf(r, sub))}</title>`;
           s += r.history === "early" ? "</circle>" : "</rect>";
-          s += `<text x="${cx + 10}" y="${cy - 8}" style="fill:var(--text)">${r.history === "early" ? "E" : "L"}·${methodShort(r.method)}</text>`;
+          labelItems.push({ cx, cy, text: `${r.history === "early" ? "E" : "L"}·${methodShort(r.method)}` });
+        }
+        // 라벨 겹침 방지 배치 (8방향 + 수직 확장 + 연결선)
+        {
+          const placed = [];
+          const overlaps = (a, b) => !(a.x + a.w + 2 < b.x || b.x + b.w + 2 < a.x || a.y + a.h + 1 < b.y || b.y + b.h + 1 < a.y);
+          const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+          for (const it of labelItems) {
+            const w = Math.max(24, it.text.length * 7.2 + 6), h = 13;
+            const cands = [
+              [it.cx + 9, it.cy - 6], [it.cx + 9, it.cy + 14],
+              [it.cx - 9 - w, it.cy - 6], [it.cx - 9 - w, it.cy + 14],
+              [it.cx + 10, it.cy + 4], [it.cx - 10 - w, it.cy + 4],
+              [it.cx - w / 2, it.cy - 12], [it.cx - w / 2, it.cy + 19],
+            ];
+            for (const dy of [-24, 26, -38, 40, -52, 54]) {
+              cands.push([it.cx + 9, it.cy + dy], [it.cx - 9 - w, it.cy + dy]);
+            }
+            let chosen = null;
+            for (const [rx, ry] of cands) {
+              const lx = clamp(rx, L + 2, W - R - w);
+              const ly = clamp(ry, T + h, H - B - 3);
+              const box = { x: lx, y: ly - h, w, h };
+              if (!placed.some((p) => overlaps(box, p))) { chosen = { x: lx, y: ly, box }; break; }
+            }
+            if (!chosen) {
+              const lx = clamp(it.cx + 9, L + 2, W - R - w);
+              const ly = clamp(it.cy - 6, T + h, H - B - 3);
+              chosen = { x: lx, y: ly, box: { x: lx, y: ly - h, w, h } };
+            }
+            placed.push(chosen.box);
+            const ax = chosen.x + (it.cx < chosen.x ? 0 : it.cx > chosen.x + w ? w : w / 2);
+            const ay = chosen.y - h / 2;
+            if (Math.hypot(ax - it.cx, ay - it.cy) > 15) {
+              s += `<line x1="${it.cx}" y1="${it.cy}" x2="${ax}" y2="${ay}" stroke="#c2c9d6" stroke-width="1"/>`;
+            }
+            s += `<text x="${chosen.x}" y="${chosen.y}" style="fill:var(--text);font-size:10.5px">${it.text}</text>`;
+          }
         }
         $("scatter").innerHTML = s + "</svg>";
         bindClicks($("scatter"));
@@ -2003,9 +2151,18 @@
       );
 
       // ------------------------------------------------------------------ 버튼 연결
-      $("btn-run").addEventListener("click", (e) =>
-        run(e.target, "msg-exp", createExperiment),
-      );
+      $("btn-run").addEventListener("click", async () => {
+        if (activeJobId) {
+          await cancelActiveExperiment();
+          return;
+        }
+        try {
+          await createExperiment();
+        } catch (err) {
+          setMsg("msg-exp", err.message, true);
+          setRunBtnCancel(false);
+        }
+      });
       $("btn-load").addEventListener("click", (e) =>
         run(e.target, "msg-exp", () => loadExperiment($("exp-id").value)),
       );
@@ -2097,11 +2254,16 @@
             if (running && running.expId && running.jobId) {
               pendingExpId = running.expId;
               $("exp-id").value = running.expId;
-              await run($("btn-run"), "msg-exp", async () => {
-                await waitForJob(running.jobId);
+              try {
+                const doneJob = await waitForJob(running.jobId);
                 pendingExpId = "";
-                await loadExperiment(running.expId);
-              });
+                if (doneJob && doneJob.status === "succeeded") {
+                  await loadExperiment(running.expId);
+                }
+              } catch (err) {
+                setMsg("msg-exp", err.message, true);
+                setRunBtnCancel(false);
+              }
               return;
             }
             if (extra && extra.expId && !params.get("id")) {

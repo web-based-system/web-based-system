@@ -151,7 +151,7 @@
           <div class="metric-group cost">
             <div class="metric-group-head">
               <span class="metric-group-badge">계산 비용 · 효율 지표</span>
-              <span class="metric-group-desc">비용 대비 Prediction Gap · 실행 시간 vs Gradient Update · 총 처리한 배치 수</span>
+              <span class="metric-group-desc">비용 대비 Prediction Gap · 실행 시간 vs Gradient Update 수</span>
             </div>
             <div class="row" style="align-items:end;margin-top:6px">
               <h3 class="chart-title a-sc-title" style="margin:0 12px 4px 0">계산 비용 vs Prediction Gap</h3>
@@ -160,17 +160,10 @@
             </div>
             <div class="chart a-sc"></div>
 
-            <div class="two">
-              <div>
-                <h3 class="chart-title">실행 시간 vs Gradient Update 수</h3>
-                <div class="chart a-cost-upd"></div>
-                <div class="legend"><span>점선 = 비례 추세선</span></div>
-              </div>
-              <div>
-                <h3 class="chart-title">실행 시간 vs 총 처리한 배치 수</h3>
-                <div class="chart a-cost-batch"></div>
-                <div class="legend a-batch-note"><span>점선 = 비례 추세선</span></div>
-              </div>
+            <div style="margin-top: 12px">
+              <h3 class="chart-title">실행 시간 vs Gradient Update 수</h3>
+              <div class="chart a-cost-upd"></div>
+              <div class="legend"><span>점선 = 비례 추세선</span></div>
             </div>
           </div>
           <h3 class="chart-title">전체 적용(기준)과의 차이표 <span class="note">Δ = 변형 − 전체 적용. Gap 은 낮을수록, Accuracy 는 높을수록 좋음</span></h3>
@@ -200,16 +193,6 @@
         q(".a-sc-title").textContent = `계산 비용 vs Prediction Gap (${SUB[sub]})`;
         UCharts.scatter(q(".a-sc"), rows, sub, ck, q(".a-cost").selectedOptions[0].textContent, { W: 780, H: 260 });
         costTrend(q(".a-cost-upd"), rows, (r) => r.cost && r.cost.gradient_updates, "Gradient Update 수");
-        const hasExplicitBatch = rows.some((r) => r.cost && (r.cost.batches_processed != null || r.cost.total_batches != null || r.cost.batches != null));
-        costTrend(
-          q(".a-cost-batch"),
-          rows,
-          (r) => r.cost && (r.cost.batches_processed ?? r.cost.total_batches ?? r.cost.batches ?? r.cost.gradient_updates),
-          "총 처리한 배치 수",
-        );
-        q(".a-batch-note").innerHTML = hasExplicitBatch
-          ? `<span>점선 = 비례 추세선</span>`
-          : `<span>점선 = 비례 추세선 · 현재 맞춤 삭제는 1 Update = 1 배치 기준</span>`;
       }
       function show(res) {
         shown = res;

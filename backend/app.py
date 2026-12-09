@@ -1296,6 +1296,13 @@ def new_id(prefix):
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
+_cancelled_jobs = set()
+
+
+class JobCancelled(Exception):
+    """사용자가 실행 중인 작업을 취소했을 때 발생합니다."""
+
+
 def start_job(job_id, work):
     """work(report) 를 백그라운드에서 실행하고, 상태를 Job 테이블에 기록합니다.
 
@@ -1305,12 +1312,19 @@ def start_job(job_id, work):
 
     def update(**values):
         job = db.session.get(Job, job_id)
+        if job is None:
+            return
         for key, value in values.items():
             setattr(job, key, value)
         job.updated_at = utc_now()
         db.session.commit()
 
+    def check_cancelled():
+        if job_id in _cancelled_jobs:
+            raise JobCancelled("사용자가 작업을 취소했습니다")
+
     def report(stage, fraction, message=""):
+        check_cancelled()
         update(
             progress={
                 "stage": stage,
@@ -1321,13 +1335,21 @@ def start_job(job_id, work):
 
     def run():
         with app.app_context():  # 스레드 안에서도 DB 를 쓰기 위해
-            update(status="running")
             try:
+                check_cancelled()
+                update(status="running")
                 result = work(report)
+                check_cancelled()
                 update(
                     status="succeeded",
                     result=result,
                     progress={"stage": "done", "percent": 100, "message": "완료"},
+                )
+            except JobCancelled as e:
+                db.session.rollback()
+                update(
+                    status="cancelled",
+                    error={"code": "JobCancelled", "message": str(e)},
                 )
             except (
                 Exception
@@ -1336,6 +1358,8 @@ def start_job(job_id, work):
                 update(
                     status="failed", error={"code": type(e).__name__, "message": str(e)}
                 )
+            finally:
+                _cancelled_jobs.discard(job_id)
 
     _executor.submit(run)
 
@@ -2111,6 +2135,26 @@ class JobItem(Resource):
                 )
             },
         }
+
+
+@ns_jobs.route("/<string:job_id>/cancel")
+@ns_jobs.param("job_id", "작업 ID (job_...)")
+@ns_jobs.response(404, "그 ID 의 작업이 없습니다")
+class JobCancel(Resource):
+    @ns_jobs.doc("실행 중인 작업 취소")
+    def post(self, job_id):
+        """실행 중이거나 대기 중인 백그라운드 작업을 취소합니다."""
+        job = db.session.get(Job, job_id)
+        if job is None:
+            ns_jobs.abort(404, f"{job_id} 작업이 없습니다")
+        if job.status in ("succeeded", "failed", "cancelled"):
+            return {"schema_version": SCHEMA_VERSION, "job_id": job_id, "status": job.status}
+        _cancelled_jobs.add(job_id)
+        job.status = "cancelled"
+        job.error = {"code": "JobCancelled", "message": "사용자가 작업을 취소했습니다"}
+        job.updated_at = utc_now()
+        db.session.commit()
+        return {"schema_version": SCHEMA_VERSION, "job_id": job_id, "status": "cancelled"}
 
 
 # =============================================================== unlearning (#12)

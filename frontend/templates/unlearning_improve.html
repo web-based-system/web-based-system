@@ -199,20 +199,7 @@
           <div id="m4-branch-banner" class="branch-banner hidden"></div>
           <div id="m4-kpi" class="kpi-grid hidden"></div>
 
-          <div class="table-wrap hidden" id="try-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>방법</th><th class="num">Forget Acc</th><th class="num">Retain Acc</th><th class="num">Test Acc</th>
-                  <th class="num">Prediction Gap (Forget)</th><th class="num">Gap Reduction</th><th class="num">MIA AUC</th>
-                  <th class="num">Gradient Update</th><th class="num">시간(초)</th>
-                </tr>
-              </thead>
-              <tbody id="try-table"></tbody>
-            </table>
-          </div>
-
-          <div class="row hidden" id="try-csv-row" style="margin-top: 12px">
+          <div class="row hidden" id="try-csv-row" style="margin-top: 8px">
             <button id="btn-try-csv">비교표 내려받기 (CSV)</button>
           </div>
 
@@ -651,16 +638,6 @@
         renderM4Summary(hist, rows);
         renderBaselineDiffTable(rows);
         drawCharts();
-        $("try-table").innerHTML = rows.map((x) => {
-          const c = x.cost || {}, name = x.method === "M4" ? `<span class="tag m4">맞춤 삭제</span> ${esc(mid)}` : x.method === "M2" ? "남길 데이터 재학습" : "삭제 전 (원본)";
-          const gr = x.method === "M0" ? null : (x.gap_reduction || {}).forget;
-          const binTxt = x.m4 ? (x.m4.bin === "older" ? "앞쪽 노출" : x.m4.bin === "recent" ? "뒤쪽 노출" : x.m4.bin) : "";
-          return `<tr><td>${name}${x.m4 ? ` <span class="tag">${binTxt} · lr ${x.m4.applied.lr} · ${x.m4.applied.steps} Update</span>` : ""}</td>
-            <td class="num">${pct(x.accuracy.forget)}</td><td class="num">${pct(x.accuracy.retain)}</td><td class="num">${pct(x.accuracy.test)}</td>
-            <td class="num">${num(x.gap.forget)}</td><td class="num ${gr > 0 ? "ok" : gr < 0 ? "bad" : ""}">${gr == null ? "–" : (gr > 0 ? "+" : "") + num(gr)}</td>
-            <td class="num">${num(x.mia && x.mia.auc)}</td><td class="num">${c.gradient_updates ?? "–"}</td><td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td></tr>`;
-        }).join("");
-        $("try-wrap").classList.remove("hidden");
         setMsg("msg-try", `끝났습니다 (${unlearningId}). 같은 실험의 삭제 전 · 기본 재학습 결과와 나란히 보여 줍니다.`);
         if (window._m4PageView) window._m4PageView.save();
       }
