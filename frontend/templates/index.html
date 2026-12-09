@@ -477,6 +477,10 @@
       }
 
       // ------------------------------------------------------------------ 2. 분할
+      function showSplitNickname() {
+        $("split-card-nickname").textContent = currentSplit.nickname || "닉네임 없음";
+      }
+
       function showSplit(split, status) {
         currentSplit = split;
         $("split-id").value = split.split_id;
@@ -487,6 +491,7 @@
         const ok = split.checks.duplicate_ids === 0 && split.checks.sizes_ok;
         $("split-cards").innerHTML =
           card("분할 ID", split.split_id) +
+          card("분할 닉네임", '<span id="split-card-nickname"></span>') +
           card("데이터셋", `${split.dataset_id} ${split.dataset_version}`) +
           card("시드", split.seed) +
           card(
@@ -499,6 +504,7 @@
             split.checks.sizes_ok ? "통과" : "실패",
             ok ? "ok" : "bad",
           );
+        showSplitNickname();
         $("split").classList.remove("hidden");
         const note =
           status === 201
@@ -513,6 +519,7 @@
       }
 
       async function createSplit() {
+        const nick = $("split-nick").value.trim();
         setMsg("msg-split", "분할을 만드는 중…");
         $("split-seed").dataset.posted = "1";
         const { status, data } = await api("POST", "/api/splits/generate", {
@@ -522,18 +529,21 @@
         });
         showSplit(data, status);
         // 닉네임을 적었으면 저장소에 붙입니다. 이 분할의 삭제 요청에도 같은 닉네임이 자동으로 붙습니다.
-        const nick = $("split-nick").value.trim();
         if (nick && data.split_id) {
           await api("PUT", `/api/library/split-nickname/${data.split_id}`, { nickname: nick });
-          setMsg("msg-split", `분할 ${data.split_id} · 닉네임 "${nick}" 저장됨 (삭제 요청에도 자동으로 붙습니다)`);
+          if (currentSplit.split_id === data.split_id) {
+            currentSplit.nickname = nick;
+            showSplitNickname();
+            setMsg("msg-split", `분할 ${data.split_id} · 닉네임 "${nick}" 저장됨 (삭제 요청에도 자동으로 붙습니다)`);
+          }
         }
       }
 
-      async function getSplit() {
+      async function getSplit(splitId = $("split-id").value) {
         delete $("split-seed").dataset.posted;
         const { status, data } = await api(
           "GET",
-          `/api/splits/${$("split-id").value}`,
+          `/api/splits/${encodeURIComponent(splitId.trim())}`,
         );
         showSplit(data, status);
       }

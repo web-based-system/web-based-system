@@ -893,6 +893,7 @@ split_model = api.model(
             description="분할 ID (split_ + 해시 앞 16자)",
             example="split_20835ba5092846d1",
         ),
+        "nickname": fields.String(readonly=True, description="저장소에 지정한 분할 닉네임. 없으면 null"),
         "dataset_id": fields.String(description="데이터셋 id", example="cifar10"),
         "dataset_version": fields.String(description="데이터 버전", example="v1"),
         "seed": fields.Integer(description="분할 시드", example=21),
@@ -918,9 +919,11 @@ split_model = api.model(
 def split_view(split):
     """DB 의 Split 한 줄을 내보낼 모양으로 바꿉니다."""
     root = split.data_dir
+    nickname = db.session.get(LibrarySplitNickname, split.split_id)
     return {
         "schema_version": SCHEMA_VERSION,
         "split_id": split.split_id,
+        "nickname": nickname.nickname if nickname else None,
         "dataset_id": split.dataset_id,
         "dataset_version": split.dataset_version,
         "seed": split.seed,
