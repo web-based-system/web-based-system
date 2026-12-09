@@ -313,6 +313,7 @@
       .item-list button.rm { padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
       .item-list button.gap-btn { padding: 4px 12px; background: var(--accent); }
       .item-list button.gap-btn.on { background: #e9eef8; color: var(--accent); }
+      button.danger { padding: 2px 9px; background: #fbe7e7; color: var(--bad); }
       .item-list button.gap-btn:disabled { background: #e3e7ee; color: #8a93a5; opacity: 1; cursor: not-allowed; }
     </style>
   </head>
@@ -665,16 +666,94 @@
         </div>
       </section>
 
-      <!-- 4. B3 는 Unlearning 개선 화면으로 이동 -->
-      <section id="sec-b3-link">
+      <!-- 4. B3: 일반 M2 설정 바꿔 다시 실행 (③ 에서 고른 실험과 연결) -->
+      <section id="sec-b3">
         <h2><span class="step">4</span>재학습(M2) 설정 바꿔 보기 (B3)</h2>
         <p class="note" style="margin-top: 0">
           B3 = 개선한 CNN(B1/B2)에 M2 설정(Step 수 · 학습률 · 계층 범위 · Retain 선택 · 조기 종료)만 바꿔 다시 돌린 결과입니다.
-          이 작업은 <b>Unlearning 개선</b> 화면의 <b>"일반 M2 설정 바꾸기 (B3)"</b> 로 옮겼습니다. 거기서 다시 실행하면
-          결과가 같은 방식으로 저장되어 위 3번 비교표에 B3 행으로 나타납니다.
+          끝난 실험의 Original 모델에서 시작해 Fine-tuning 설정을 바꾼 M2 를 다시 실행하고, 결과는 같은 실험에 B3 행으로 저장됩니다.
+          위 ③에서 <b>Gap · MIA 보기</b>로 실험을 고르면 아래 실험 ID 와 학습 시점이 자동으로 채워지고,
+          여기서 실행하거나 삭제하면 ③ 비교표와 그래프도 자동으로 새로 고쳐집니다.
         </p>
         <div class="row">
-          <a id="b3-link" href="/unlearning-improve?mode=b3"><button type="button">일반 M2 설정 바꾸기 (B3) 열기 →</button></a>
+          <label
+            >실험 ID
+            <input id="b3-exp" class="wide" type="text" list="recent-exps" placeholder="exp_..."
+          /></label>
+          <button class="ghost" id="b3-from-compare" type="button">③에서 고른 실험 가져오기</button>
+          <label
+            >학습 시점
+            <select id="b3-history">
+              <option value="early">Early</option>
+              <option value="late">Late</option>
+            </select>
+          </label>
+        </div>
+        <div class="row" style="margin-top: 10px">
+          <label>Step 수<input id="b3-steps" class="short" type="number" min="1" max="1000" value="50" /></label>
+          <label>학습률<input id="b3-lr" class="short" type="number" step="0.00001" value="0.0001" /></label>
+          <label
+            >계층 범위
+            <select id="b3-layers">
+              <option value="all">전체</option>
+              <option value="last">마지막 특징 층 + 분류기</option>
+              <option value="classifier">분류기만</option>
+            </select>
+          </label>
+          <label
+            >Retain 선택
+            <select id="b3-retain">
+              <option value="random">무작위 (기존 M2)</option>
+              <option value="class_balanced">클래스 균형</option>
+              <option value="episode_classes">Episode 클래스 절반</option>
+            </select>
+          </label>
+          <label class="check"><input id="b3-es" type="checkbox" />조기 종료</label>
+          <label>확인 간격<input id="b3-es-every" class="short" type="number" min="1" max="100" value="10" /></label>
+          <label>참는 횟수<input id="b3-es-patience" class="short" type="number" min="1" max="20" value="2" /></label>
+        </div>
+        <div class="row" style="margin-top: 12px">
+          <button id="b3-run">이 설정으로 재학습</button>
+          <button id="b3-load" class="ghost">이 실험의 결과 불러오기</button>
+        </div>
+        <div id="b3-job" class="hidden"><div class="progress"><div id="b3-job-bar"></div></div></div>
+        <div id="msg-b3" class="msg"></div>
+
+        <h3>설정별 결과 (M0 · 실험 기본 M2 · 다시 실행한 M2 = B3)</h3>
+        <div class="row">
+          <label
+            >예측 기준
+            <select id="b3-basis">
+              <option value="combined">결합 (CNN 0.8 + Memory 0.2)</option>
+              <option value="cnn">CNN 만</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>실행</th>
+                <th>설정</th>
+                <th class="num">Forget Acc</th>
+                <th class="num">Test Acc</th>
+                <th class="num">Gap (F)</th>
+                <th class="num">MIA AUC</th>
+                <th class="num">Step (계획)</th>
+                <th class="num">시간 (초)</th>
+                <th>조기 종료</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody id="b3-table"></tbody>
+          </table>
+        </div>
+        <h3>설정별 Forget Gap · Public Test Accuracy</h3>
+        <div class="chart" id="b3-chart"></div>
+        <div class="legend">
+          <span><i style="background: var(--forget)"></i>Prediction Gap (Forget) ↓ 좋음</span>
+          <span><i style="background: var(--test)"></i>Public Test Accuracy ↑ 좋음</span>
         </div>
       </section>
     </main>
@@ -710,7 +789,7 @@
       const deletingModels = new Set();
       let compare = null; // GET /api/improvements/compare
       let view;
-      const revisions = { "msg-train": 0, "msg-models": 0, "msg-mdl": 0, "msg-compare": 0 };
+      const revisions = { "msg-train": 0, "msg-models": 0, "msg-mdl": 0, "msg-compare": 0, "msg-b3": 0 };
       let training = null;
       let loadedSplit = null;
       let pendingSplit = null;
@@ -1311,7 +1390,7 @@
           comparedIds = pendingCompareIds = null;
           $("cmp-ids").value = "";
           $("cmp-body").classList.add("hidden");
-          updateB3Link();
+          syncB3FromCompare();
           return;
         }
         $("cmp-ids").value = [...new Set(on.map((p) => p.expId))].join(", ");
@@ -1399,7 +1478,7 @@
         $("exp-panel").classList.remove("hidden");
         $("cmp-body").classList.remove("hidden");
         drawCompareAll();
-        if (showMessage) updateB3Link();
+        if (showMessage) syncB3FromCompare();
       }
 
       // 비교할 행: B0 + (B1/B2 실험의 고른 방법 행) + (B3 = 개선 Fine-tuning 으로 다시 실행한 M2 행)
@@ -1547,16 +1626,168 @@
           .join("");
       }
 
-      // ------------------------------------------------------------------ 4. B3 는 /unlearning-improve?mode=b3 에서 실행합니다
-      function updateB3Link() {
-        const ids = $("cmp-ids").value.split(",").map((x) => x.trim()).filter(Boolean);
+      // ------------------------------------------------------------------ 4. B3 : 일반 M2 설정 바꿔 다시 실행 (③ 과 연결)
+      let b3Exp = null; // GET /api/improvements/compare 에서 받은 실험 하나
+      let b3Job = null;
+      let b3Read = null; // 불러오는 중인 실험 ID
+      let b3Lookup = 0;
+      let b3Manual = false; // 실험 ID 를 직접 고쳤으면 ③ 을 바꿔도 덮어쓰지 않음
+      const deletingB3Runs = new Set();
+
+      const b3Hist = () => $("b3-history").value;
+      const b3Cnn = () => $("b3-basis").value === "cnn";
+      const b3Acc = (r, k) => (b3Cnn() ? ((r.cnn || {}).accuracy || {})[k] : (r.accuracy || {})[k]);
+      const b3Gap = (r, k) => (b3Cnn() ? ((r.cnn || {}).gap || {})[k] : (r.gap || {})[k]);
+      const b3Auc = (r) => (b3Cnn() ? (r.cnn || {}).mia_auc : r.mia && r.mia.auc);
+
+      // ③ 에서 지금 보고 있는 실험 (결과가 있는 첫 실험, 없으면 입력칸의 첫 ID)
+      function compareExpId() {
         const ok = compare && compare.experiments.find((e) => e.status === "succeeded");
-        const exp = ok ? ok.experiment_id : ids[0];
-        setB3Link(exp, $("cmp-history").value);
+        return ok ? ok.experiment_id : compareInputIds()[0] || "";
       }
 
-      function setB3Link(exp, hist) {
-        $("b3-link").href = "/unlearning-improve?mode=b3" + (exp ? `&exp=${encodeURIComponent(exp)}&history=${hist === "late" ? "late" : "early"}` : "");
+      // ③ → ④ : 실험 ID · 학습 시점 · 예측 기준을 맞춥니다 (실행 중이거나 직접 고친 실험 ID 는 그대로 둠)
+      function syncB3FromCompare(force = false) {
+        $("b3-history").value = $("cmp-history").value;
+        $("b3-basis").value = $("cmp-basis").value;
+        const exp = compareExpId();
+        if (exp && !b3Job && !b3Read && (force || !b3Manual)) {
+          $("b3-exp").value = exp;
+          b3Manual = false;
+        }
+        drawB3();
+        view?.save();
+      }
+
+      function readB3() {
+        const cfg = { ft_steps: Number($("b3-steps").value), ft_lr: Number($("b3-lr").value), ft_layers: $("b3-layers").value, ft_retain: $("b3-retain").value };
+        if ($("b3-es").checked) cfg.ft_early_stopping = { check_every: Number($("b3-es-every").value), patience: Number($("b3-es-patience").value) };
+        return cfg;
+      }
+
+      async function loadB3(exp = $("b3-exp").value.trim(), showMessage = true) {
+        if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
+        const serial = ++b3Lookup;
+        const revision = revisions["msg-b3"];
+        if (showMessage && b3Job && b3Job.exp !== exp) b3Job.showResult = false;
+        b3Read = exp;
+        try {
+          const d = await api("GET", `/api/improvements/compare?experiment_ids=${encodeURIComponent(exp)}`);
+          if (serial !== b3Lookup) return;
+          b3Exp = d.experiments.find((e) => e.experiment_id === exp) || null;
+          remember("step3-exps", exp);
+          showRecent();
+          drawB3();
+          if (showMessage && revision === revisions["msg-b3"]) {
+            if (b3Exp && b3Exp.status !== "succeeded") setMsg("msg-b3", `이 실험은 아직 결과가 없습니다 (${b3Exp.status}).`, true);
+            else setMsg("msg-b3", "");
+          }
+        } catch (e) {
+          if (serial === b3Lookup) throw e;
+        } finally {
+          if (serial === b3Lookup) { b3Read = null; view?.save(); }
+        }
+      }
+
+      // B3 를 실행하거나 지운 뒤 ③ 비교표 · 그래프를 다시 불러옵니다 (③ 에 보이는 실험이 있을 때만).
+      async function refreshCompareAfterB3() {
+        const ids = (comparedIds && comparedIds.length ? comparedIds : pendingCompareIds) || [];
+        if (!ids.length || $("exp-panel").classList.contains("hidden")) return;
+        try {
+          await loadCompare(ids, false);
+        } catch (e) {
+          setMsg("msg-compare", `③ 비교를 새로 고치지 못했습니다: ${e.message}`, true);
+        }
+      }
+
+      async function runB3() {
+        const revision = revisions["msg-b3"];
+        const lookup = b3Lookup;
+        const exp = $("b3-exp").value.trim();
+        if (!exp) throw new Error("실험 ID 를 먼저 넣어 주세요.");
+        const body = { experiment_id: exp, history: b3Hist(), method: "M2", config: readB3() };
+        setMsg("msg-b3", "재학습하는 중…");
+        const r = await api("POST", "/api/unlearning", body);
+        if (revision !== revisions["msg-b3"]) return;
+        b3Job = { exp, hist: body.history, jobId: r.job_id, runId: r.unlearning_id, showResult: lookup === b3Lookup };
+        view?.save();
+        await finishB3(b3Job, revision);
+      }
+
+      async function finishB3(job, revision) {
+        try {
+          if (!(await waitForJob(job.jobId, "b3-job-bar", "b3-job", "msg-b3", revision))) return;
+          if (job.showResult) await loadB3(job.exp, false);
+          await refreshCompareAfterB3();
+          if (revision === revisions["msg-b3"]) setMsg("msg-b3", `재학습을 마쳤습니다 (${job.runId}). ③ 비교도 새로 불러왔습니다.`);
+        } finally {
+          if (b3Job === job) { b3Job = null; view?.save(); }
+        }
+      }
+
+      async function deleteB3Run(experimentId, runId) {
+        if (deletingB3Runs.has(runId)) return;
+        if (!window.confirm(`실험 ${experimentId}의 B3 실행 ${runId}에 대한 DB 기록과 전용 결과 파일을 영구 삭제할까요?`)) return;
+        deletingB3Runs.add(runId);
+        try {
+          const data = await api("DELETE", `/api/experiments/${encodeURIComponent(experimentId)}/runs/${encodeURIComponent(runId)}`);
+          if (b3Exp?.experiment_id === experimentId) {
+            b3Exp.rows = b3Exp.rows.filter((row) => row.run_id !== runId);
+            drawB3();
+          }
+          const cleanup = data.cleanup_pending ? data.cleanup_message : `결과 파일 ${fmt(data.deleted_files)}개를 삭제했습니다.`;
+          setMsg("msg-b3", `B3 실행 ${runId}의 DB 기록을 삭제했습니다. ${cleanup}`, data.cleanup_pending);
+          await refreshCompareAfterB3();
+        } finally {
+          deletingB3Runs.delete(runId);
+        }
+      }
+
+      function b3Rows() {
+        if (!b3Exp) return [];
+        return (b3Exp.rows || []).filter((r) => r.history === b3Hist() && (r.method === "M2" || r.method === "M0"));
+      }
+
+      function drawB3() {
+        const rows = b3Rows();
+        if (!rows.length) {
+          $("b3-table").innerHTML = `<tr><td colspan="11" class="note">실험 ID 를 넣고 "이 실험의 결과 불러오기" 를 누르거나 재학습을 실행하면 설정별 결과가 여기에 나옵니다.</td></tr>`;
+          $("b3-chart").innerHTML = "";
+          return;
+        }
+        $("b3-table").innerHTML = rows.map((r) => {
+          const c = r.cost || {};
+          const remove = r.method === "M2" && r.run_id
+            ? `<button class="danger" type="button" data-delete-b3-run="${esc(r.run_id)}" data-experiment="${esc(b3Exp.experiment_id)}" aria-label="B3 실행 ${esc(r.run_id)} 삭제"${deletingB3Runs.has(r.run_id) ? " disabled" : ""}>삭제</button>`
+            : "";
+          return `<tr><td>${tagCell(r.model_tag)}</td><td>${r.method}${r.run_id ? ` <span class="tag">${short(r.run_id)}</span>` : " (실험 기본)"}</td>
+            <td style="white-space:normal;max-width:260px">${r.method === "M0" ? "삭제 전" : esc(ftSummary(r.config || {}))}</td>
+            <td class="num">${pct(b3Acc(r, "forget"))}</td><td class="num">${pct(b3Acc(r, "test"))}</td>
+            <td class="num">${num(b3Gap(r, "forget"))}</td><td class="num">${num(b3Auc(r))}</td>
+            <td class="num">${fmt(c.gradient_updates)}${c.planned_steps ? ` (${c.planned_steps})` : ""}</td>
+            <td class="num">${c.seconds != null ? num(c.seconds, 1) : "–"}</td>
+            <td>${c.stopped_early ? `<span class="tag">${c.best_step}번째로 되돌림 · 검증 ${pct(c.best_val_accuracy)}</span>` : c.best_val_accuracy != null ? `<span class="tag">끝까지 진행 · 가장 좋았던 때 ${c.best_step}번째</span>` : "–"}</td><td>${remove}</td></tr>`;
+        }).join("");
+        // Bar Chart: 설정별 Forget Gap (왼쪽 축) 과 Public Test Accuracy (오른쪽 축)
+        const W = 900, H = 240, L = 46, R = 46, T = 12, B = 40;
+        const gmax = Math.max(...rows.map((r) => b3Gap(r, "forget") || 0), 0.01) * 1.15;
+        const yg = scale(0, gmax, H - B, T), ya = scale(0, 1, H - B, T);
+        const gw = (W - L - R) / rows.length, bw = Math.min(26, (gw - 12) / 2);
+        let g = svgOpen(W, H);
+        for (let i = 0; i <= 4; i++) {
+          const v = (gmax * i) / 4;
+          g += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${yg(v)}" y2="${yg(v)}"/><text x="${L - 6}" y="${yg(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`;
+        }
+        g += `<text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Prediction Gap (Forget)</text>`;
+        for (const t of [0, 0.5, 1]) g += `<text x="${W - R + 6}" y="${ya(t) + 4}">${t * 100}%</text>`;
+        rows.forEach((r, i) => {
+          const cx = L + i * gw + gw / 2, gv = b3Gap(r, "forget"), av = b3Acc(r, "test");
+          if (gv != null) g += `<rect x="${cx - bw}" y="${yg(gv)}" width="${bw - 2}" height="${H - B - yg(gv)}" fill="var(--forget)"><title>Gap ${num(gv)}</title></rect>`;
+          if (av != null) g += `<rect x="${cx}" y="${ya(av)}" width="${bw - 2}" height="${H - B - ya(av)}" fill="var(--test)"><title>Test ${pct(av)}</title></rect>`;
+          g += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle" style="fill:${(TAGS[r.model_tag] || {}).color || "#888"};font-weight:700">${r.model_tag} ${r.method}</text>`;
+          g += `<text x="${cx}" y="${H - B + 29}" text-anchor="middle">${r.run_id ? short(r.run_id).slice(4) : "기본"}</text>`;
+        });
+        $("b3-chart").innerHTML = g + "</svg>";
       }
 
       // ------------------------------------------------------------------ 연결
@@ -1579,14 +1810,34 @@
       for (const id of ["cmp-history", "cmp-method", "cmp-subset", "cmp-basis", "sc-x", "sc-y"])
         $(id).addEventListener("change", () => {
           drawCompareAll();
-          updateB3Link();
+          if (id === "cmp-history" || id === "cmp-basis") syncB3FromCompare();
         });
+      // ④ → ③ : 학습 시점 · 예측 기준을 ④ 에서 바꾸면 ③ 도 같이 바뀝니다.
+      for (const [b3Id, cmpId] of [["b3-history", "cmp-history"], ["b3-basis", "cmp-basis"]])
+        $(b3Id).addEventListener("change", () => {
+          $(cmpId).value = $(b3Id).value;
+          if (compare) drawCompareAll();
+          drawB3();
+          view?.save();
+        });
+      $("b3-exp").addEventListener("input", () => { b3Manual = $("b3-exp").value.trim() !== "" && $("b3-exp").value.trim() !== compareExpId(); });
+      $("b3-from-compare").addEventListener("click", () => {
+        if (!compareExpId()) return setMsg("msg-b3", "③ 에서 실험이 있는 모델의 [Gap · MIA 보기]를 먼저 눌러 주세요.", true);
+        syncB3FromCompare(true);
+        setMsg("msg-b3", "");
+      });
+      $("b3-run").addEventListener("click", (e) => run(e.target, "msg-b3", runB3));
+      $("b3-load").addEventListener("click", (e) => run(e.target, "msg-b3", loadB3));
+      $("b3-table").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-delete-b3-run]");
+        if (button) run(button, "msg-b3", () => deleteB3Run(button.dataset.experiment, button.dataset.deleteB3Run));
+      });
 
       fillForm(PRESETS.B1);
       showRecent();
       loadModelNames();
       renderPicked();
-      updateB3Link();
+      drawB3();
       const params = new URLSearchParams(location.search);
 
       function resetNotice(msg, ...buttons) {
@@ -1631,15 +1882,26 @@
         renderPickedAll();
       }
 
+      function clearB3() {
+        resetNotice("msg-b3", "b3-run", "b3-load");
+        $("b3-job").classList.add("hidden");
+        $("b3-job-bar").style.width = "0%";
+        b3Lookup++;
+        b3Exp = b3Read = null;
+        b3Manual = false;
+        if (b3Job) b3Job.showResult = false;
+        b3Job = null;
+        syncB3FromCompare();
+      }
+
       function snapshotView() {
         const notices = Object.fromEntries(Object.keys(revisions).map((id) => [id, {
           text: $(id).textContent, error: $(id).classList.contains("error"),
         }]));
-        const link = new URL($("b3-link").href, location.href);
         return { notices, training, loadedSplit, pendingSplit, shown: [...shownModels],
           picked: picked.map(({ id, expId, gap }) => ({ id, expId, gap })), pendingModel,
           comparedIds, pendingCompareIds, compareVisible: !$("exp-panel").classList.contains("hidden"),
-          b3Target: { exp: link.searchParams.get("exp"), hist: link.searchParams.get("history") } };
+          b3Result: b3Exp && b3Exp.experiment_id, b3Job, b3Read };
       }
 
       async function restorePicked(entries, revision) {
@@ -1655,6 +1917,15 @@
         drawExperimentPicks();
       }
 
+      async function restoreB3(saved) {
+        const revision = revisions["msg-b3"];
+        if (saved.b3Result) {
+          try { await loadB3(saved.b3Result, false); }
+          catch (e) { if (revision === revisions["msg-b3"]) setMsg("msg-b3", e.message, true); }
+        }
+        if (saved.b3Read && revision === revisions["msg-b3"]) await run($("b3-load"), "msg-b3", () => loadB3(saved.b3Read));
+      }
+
       async function restoreView(saved) {
         if (!saved) {
           try {
@@ -1667,18 +1938,23 @@
             if (note) setMsg(id, note.text, note.error);
           }
           for (const id of saved.shown || []) shownModels.add(id);
-          setB3Link(saved.b3Target?.exp, saved.b3Target?.hist);
+          b3Job = saved.b3Job;
           $("exp-panel").classList.toggle("hidden", !saved.compareVisible);
           training = saved.training;
         }
 
         const linkedSplit = params.get("split_id"), linkedRequest = params.get("deletion_request_id"), linkedCompare = params.get("experiment_ids");
+        const linkedHistory = params.get("history");
         if (linkedSplit) $("split-id").value = linkedSplit;
         if (linkedRequest) $("del-id").value = linkedRequest;
         if (linkedCompare) $("cmp-ids").value = linkedCompare;
-        if (linkedSplit || linkedRequest || linkedCompare) {
+        if (linkedHistory === "early" || linkedHistory === "late") {
+          $("cmp-history").value = linkedHistory;
+          $("b3-history").value = linkedHistory;
+        }
+        if (linkedSplit || linkedRequest || linkedCompare || linkedHistory) {
           const url = new URL(location.href);
-          for (const key of ["split_id", "deletion_request_id", "experiment_ids"]) url.searchParams.delete(key);
+          for (const key of ["split_id", "deletion_request_id", "experiment_ids", "history"]) url.searchParams.delete(key);
           history.replaceState(history.state, "", url);
         }
         showPreview();
@@ -1705,9 +1981,15 @@
           if (revisions["msg-compare"] === compareRevision && saved.pendingCompareIds?.length) await loadCompare(saved.pendingCompareIds);
         }));
 
+        if (saved?.b3Result || saved?.b3Read) reads.push(restoreB3(saved));
+
         if (training) {
           const job = training, revision = revisions["msg-train"];
           run($("btn-train"), "msg-train", () => finishTraining(job, revision));
+        }
+        if (b3Job) {
+          const job = b3Job, revision = revisions["msg-b3"];
+          run($("b3-run"), "msg-b3", () => finishB3(job, revision));
         }
         await Promise.allSettled(reads);
       }
@@ -1717,7 +1999,7 @@
           { selector: "#sec-model-train", clear: clearTraining },
           { selector: "#sec-models", clear: clearModels },
           { selector: "#sec-model-compare", clear: clearComparison },
-          { selector: "#sec-b3-link", clear: () => setB3Link() },
+          { selector: "#sec-b3", clear: clearB3 },
         ],
         snapshot: snapshotView,
         restore: restoreView,

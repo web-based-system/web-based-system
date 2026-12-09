@@ -21,7 +21,7 @@ Step 1 화면 위쪽에 다른 화면으로 가는 링크가 있습니다.
 | 데이터 준비 (`/`) | 분할 또는 삭제 요청 | DB 등록을 삭제합니다. 공용 CSV와 원본 이미지는 보관합니다. |
 | 삭제 실험 (`/experiments`) | 실험 | 실험의 DB 기록, 전용 결과 파일과 연결된 재실행을 함께 삭제합니다. |
 | 모델 개선 (`/improve`) | 학습한 모델 | 모델 목록의 삭제 버튼이나 모델 ID 입력으로 DB 기록, 전용 결과 파일과 연결된 M1 실행을 삭제합니다. |
-| Unlearning 개선 (`/unlearning-improve?mode=b3`) | B3 재실행 | B3 탭에서 실험 결과를 불러오고 해당 행의 삭제 버튼으로 재실행 기록과 전용 파일을 삭제합니다. |
+| 모델 개선 ④ (`/improve#sec-b3`) | B3 재실행 | ④에서 실험 결과를 불러오고 해당 행의 삭제 버튼으로 재실행 기록과 전용 파일을 삭제합니다. 삭제 후 ③ 비교도 자동으로 새로 불러옵니다. |
 
 확인창에는 대상 ID와 삭제 범위가 표시됩니다. 실행 중인 작업이나 다른 항목이 참조하는 기록은 서버가 삭제를 거절하고 화면에 이유를 표시합니다. DB 기록을 지운 뒤 파일 정리가 지연되면 완료 메시지에 파일 정리 안내가 표시됩니다.
 
@@ -112,7 +112,7 @@ def new_page():
 1. `/improve` ①에서 B1, B2 모델을 학습합니다 (같은 분할·삭제 요청으로).
 2. ②에서 두 모델의 학습 곡선과 Validation 정확도를 비교합니다.
 3. `/experiments` ①의 **"Base 모델 ID"** 에 B1, B2 모델 ID를 각각 넣고 실험을 실행합니다.
-4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. ④의 링크로 `/unlearning-improve`의 **일반 M2 설정 바꾸기 (B3)** 로 가서 M2 설정을 바꿔 B3를 만듭니다. (B0 등록 구역은 화면에서 뺐습니다. 이미 등록된 B0는 ③ 비교에 계속 나옵니다.)
+4. `/improve` ③에 두 실험 ID를 넣고 B0~B3를 비교합니다. 같은 화면 ④에서 M2 설정을 바꿔 B3를 만듭니다 (③에서 고른 실험과 학습 시점이 ④에 자동으로 채워집니다). (B0 등록 구역은 화면에서 뺐습니다. 이미 등록된 B0는 ③ 비교에 계속 나옵니다.)
 
 ### `/improve` ① CNN 학습 설정과 실행
 
@@ -146,9 +146,9 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 | **"Gap · 비용 기준 집합"** · **"예측 기준"** | Gap 값과 그림이 Forget/Retain/Test, 결합/CNN 만 기준으로 바뀜 | Step 3 화면과 같은 의미 |
 | **학습 시간 대비 성능**의 **"x 축"** (CNN 학습 시간 / Unlearning 시간 / Gradient Update 수) · **"y 축"** (Public Test Accuracy / Prediction Gap / MIA AUC) | 산점도, 점 색 = 모델 구분 | 개선한 모델이 **시간을 더 쓴 만큼** 성능이 올랐는지 (학습 시간 대비 성능 변화) |
 
-### `/improve` ④ → `/unlearning-improve` 일반 M2 설정 바꾸기 (B3)
+### `/improve` ④ 재학습(M2) 설정 바꿔 보기 (B3)
 
-`/improve` ④는 안내 문구와 **"일반 M2 설정 바꾸기 (B3) 열기"** 링크만 남았습니다. 링크는 `/unlearning-improve?mode=b3&exp=<실험 ID>&history=<early|late>` 로 열려서, ③에서 고른 실험이 바로 채워집니다. 기능은 그대로 **Unlearning 개선** 화면의 "일반 M2 설정 바꾸기 (B3)" 탭으로 옮겼습니다 (같은 `POST /api/unlearning`, `method: "M2"` + `ft_*` 설정이라 결과는 전과 똑같이 B3 행으로 저장되어 ③ 비교, `/compare`, 저장소, 내보내기에서 그대로 보입니다).
+B3 설정 · 실행 · 결과표 · 그래프가 `/improve` ④에 있습니다 (`/unlearning-improve` 는 M4 만 남았습니다. 예전 `?mode=b3` 주소는 `/improve#sec-b3` 로 자동 이동합니다). ③에서 **Gap · MIA 보기**로 고른 실험, 학습 시점, 예측 기준이 ④에 자동으로 채워지고, ④에서 학습 시점 · 예측 기준을 바꾸면 ③도 같이 바뀝니다. 실험 ID 를 직접 고치면 ③이 바뀌어도 덮어쓰지 않으며, **③에서 고른 실험 가져오기** 로 다시 맞출 수 있습니다. B3 를 실행하거나 삭제하면 `loadCompare()` 가 자동으로 ③ 비교표 · 그래프를 새로 불러옵니다. 같은 `POST /api/unlearning`, `method: "M2"` + `ft_*` 설정이라 결과는 전과 똑같이 B3 행으로 저장되어 ③ 비교, `/compare`, 저장소, 내보내기에서 그대로 보입니다.
 
 | 누르는 것 | 나오는 것 | 무엇을 설명하나 |
 |---|---|---|
@@ -177,5 +177,5 @@ SVHN(숫자)은 좌우 뒤집기를 하면 다른 숫자처럼 보일 수 있어
 | ① | `fillForm()`, `readForm()`, `showPreview()`, `startTraining()` | `POST /api/models/train`, `GET /api/jobs/<id>` |
 | ② | `loadModels()`, `drawModelTable()`, `drawCurve()` | `GET /api/models/?split_id=...`, `GET /api/models/<id>` |
 | ③ | `loadCompare()`, `compareRows()`, `drawCompareBars()`, `drawCompareTable()`, `drawScatter()` | `GET /api/improvements/compare?experiment_ids=...` |
-| ④ | `updateB3Link()` (링크만. B3 실행 코드는 `unlearning_improve.html`의 `readB3()`, `runB3()`, `drawB3()`) | `POST /api/unlearning {"method": "M2", "config": {...}}` |
+| ④ | `syncB3FromCompare()`, `readB3()`, `loadB3()`, `runB3()`, `deleteB3Run()`, `drawB3()`, `refreshCompareAfterB3()` | `POST /api/unlearning {"method": "M2", "config": {...}}` |
 | `/compare` | `loadMulti()`, `multiRows()`, `drawMulti()` (`compare.html`) | `GET /api/improvements/compare?experiment_ids=...` |
